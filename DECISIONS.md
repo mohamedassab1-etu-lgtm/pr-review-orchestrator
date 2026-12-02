@@ -1,0 +1,143 @@
+# DECISIONS.md
+
+**Project:** Agent orchestrator for code review and detection of architectural regressions
+**Module:** AI Agentique, Master 2 AI Systems Engineering, FSBM (Pr. Chemlal)
+**Date:** 2026-11-27 (revised 2026-12-02: 2-week plan, no Docker)
+**Status:** Baseline revised for a 2-week schedule. Update the "Revisit if" lines and the log at the bottom whenever a decision changes.
+
+---
+
+## Summary
+
+| # | Decision | Choice |
+|---|----------|--------|
+| 1 | Target language | Python only (MVP); JavaScript/TypeScript = stretch |
+| 2 | Agent framework | LangGraph |
+| 3 | LLM provider(s) | Two model classes (small for extraction/triage, large for synthesis); provider chosen by free tier or local model (see D3) |
+| 4 | Tool exposure | Plain Python functions first; MCP servers as an upgrade |
+| 5 | Definition of "architectural regression" | Closed taxonomy AR1 to AR8 (see D5); AR1, AR2, AR3, AR4, AR6 implemented in the 2-week scope |
+| 6 | Architecture rules | `architecture.yaml` per analysed repo (layers, forbidden edges, thresholds) |
+| 7 | Ground truth for evaluation | Mutation injection into real PRs; small manually annotated natural set only if time remains |
+| 8 | Where analysis runs | Host process with process-level safeguards. **No Docker until the whole project is finished** |
+| 9 | Delivery surface | CLI + JSON/Markdown report; GitHub comment only after everything else |
+| 10 | Scope of "done" | 2-week MVP = 3 analysts + synthesizer + injection benchmark with baselines B0, B1, B3 and ablation A2 |
+
+---
+
+## D1. Target language(s)
+
+- **Choice:** Python only for the MVP.
+- **Alternatives:** Python + JS/TS; Java.
+- **Rationale:** SWE-bench is Python-only; tree-sitter, Semgrep, radon/lizard and import-linter all support Python well; one language keeps import resolution tractable.
+- **Consequences:** Repos in other languages are skipped with a visible notice. Language adapters stay behind an interface so JS/TS can be added later.
+- **Revisit if:** The MVP, evaluation and report are finished before Day 14 and time remains.
+
+## D2. Agent framework
+
+- **Choice:** LangGraph.
+- **Alternatives:** CrewAI, AutoGen (both listed in the catalogue).
+- **Rationale:** Explicit state graph, reducers for parallel branches, conditional edges, checkpointing for HITL. The control flow is written by me, which matches the low-autonomy design (Ch.1) and is easy to explain at the defense.
+- **Consequences:** Pin the version; copy patterns only from the documentation of that version.
+- **Revisit if:** The professor requires a different framework.
+
+## D3. LLM provider(s)
+
+- **Choice:** Model routing (Ch.1): a small, cheap model for explainers, triage and verifier; a larger model for the final synthesis. All calls go through one wrapper (`llm.py`) with token accounting and JSON validation.
+- **Provider:** to be fixed on Day 1 after checking available free tiers or a local model (Ollama). The wrapper keeps the provider swappable.
+- **Rationale:** Cost and latency (a 5-call workflow costs about 5 times one call); model quality matters most at synthesis.
+- **Consequences:** Temperature 0 for extraction and triage; model versions pinned in the run config; LLM outputs cached by hash of (prompt, model, params).
+- **Revisit if:** Budget or rate limits block the evaluation runs.
+
+## D4. How tools are exposed
+
+- **Choice:** Plain Python functions first. Wrap them in MCP servers (`graph-analysis`, `semgrep-scan`, `github-pr`) only once the pipeline works.
+- **Rationale:** MCP standardises plumbing but does not change what the pipeline does (Ch.4). Starting with it adds risk and no new capability.
+- **Consequences:** Tool functions have typed signatures and good docstrings from day 1 so wrapping them later is mechanical. Few coarse tools, not many micro-tools (Ch.3 and Ch.5).
+- **Revisit if:** Time remains after the evaluation and the report are done.
+
+## D5. Definition of "architectural regression"
+
+- **Choice:** A closed taxonomy, each type with a deterministic signal:
+
+| ID | Type | Deterministic signal |
+|----|------|----------------------|
+| AR1 | New dependency cycle | New strongly connected component / witness cycle in head graph |
+| AR2 | Layer violation | Edge matching a forbidden or upward rule in `architecture.yaml` |
+| AR3 | Coupling increase / hub | Delta of fan-in, fan-out, instability beyond thresholds |
+| AR4 | Blast-radius explosion | Transitive dependents of changed modules above ratio threshold |
+| AR5 | God module | Size, complexity and import-domain signals, then LLM judgment |
+| AR6 | Cross-boundary shortcut | Layer-skipping edge |
+| AR7 | Public API break | Signature diff of public symbols with existing dependents |
+| AR8 | New infrastructure dependency | Manifest diff and import classification |
+
+- **Rule:** A type is in scope only if its detection signal can be written without asking an LLM. The LLM interprets, filters and explains.
+- **2-week scope:** AR1, AR2, AR3, AR4, AR6 are implemented. AR5, AR7, AR8 stay in the taxonomy but are deferred and reported as future work.
+- **Revisit if:** A type proves undetectable in practice; drop it and say so in the report.
+
+## D6. Architecture rules of a target repo
+
+- **Choice:** One `architecture.yaml` per analysed repo: `source_roots`, ordered `layers`, `forbidden` edges, `thresholds`.
+- **Degraded mode:** Without a config, only cycles, coupling deltas and blast radius are reported. An LLM-inferred config may be proposed but is marked "inferred" and needs human confirmation.
+- **Consequences:** Ship one example config per toy repo and per evaluation repo. Ablation A5 (deferred) would measure the loss without config.
+
+## D7. Ground truth for evaluation
+
+- **Choice:** Labels by construction. AST-aware mutation scripts inject known regressions (AR1, AR2/AR6, AR3, SEC in the 2-week scope) into the head of real PRs or toy repos; neutral mutations and unmodified PRs serve as negative controls.
+- **Supplements (only if time remains):** about 30 natural PRs mined from the GitHub API and annotated by hand (second annotator, Cohen's kappa); import-linter as an independent oracle for cycles and layers; CodeReviewer for taxonomy mining and the review-quality rubric.
+- **Splits:** 50 % development (tune thresholds, prompts, weights), 50 % test (frozen, reported once per configuration).
+- **Rationale:** None of SWE-bench, CodeReviewer or the GitHub API labels architectural regressions. Using my own detectors to create labels would be circular.
+- **Known limit:** Synthetic injections; stated as a threat to validity.
+
+## D8. Where analysis runs
+
+- **Choice (revised 2026-12-02):** No Docker in the MVP. Analysis runs on the host as normal processes with process-level safeguards. Docker is a possible increment only after the whole project (code, evaluation, report, demo) is finished.
+- **Rules:**
+  - Never install, import or run the analysed repository's code. Only parse it (tree-sitter) and run Semgrep.
+  - Subprocesses use argument lists (never `shell=True`), timeouts, and a minimal environment (no API keys passed to them).
+  - Worktrees are read-only by convention: analysers only read them. Resolve paths, ignore symlinks leaving the tree, cap file sizes and counts, put timeouts on parsing.
+  - Semgrep runs with `--metrics=off` and vendored local rules (no registry download at run time).
+  - LLM calls, GitHub calls and OSV lookups happen only in the orchestrator process. Secrets are redacted and never put in prompts.
+- **Rationale:** Analysed code and PR text are untrusted (Ch.3: four attack vectors, `rm *.py` incident, indirect prompt injection). With 2 weeks, container setup is a risk with no effect on the evaluation results. The analysed repositories come from known sources (own toy repos, SWE-bench), which lowers the residual risk.
+- **Consequences:** The report states plainly that there is no container isolation and that analysers are written as pure functions of two directories, so a container can be added later without redesign.
+- **Revisit if:** All deliverables are done and time remains (then add a Docker sandbox with `--network none`, read-only mounts and resource limits).
+
+## D9. Delivery surface
+
+- **Choice:** CLI producing a `FinalReview` JSON and a Markdown report. Posting a GitHub review comment (`POST /repos/{owner}/{repo}/pulls/{n}/reviews`) comes last, dry-run by default, behind human approval (HITL).
+- **Optional:** small dashboard or MCP packaging if time remains.
+- **Rationale:** The evaluation does not need GitHub integration; the bot must not be built before the evaluation exists.
+
+## D10. Scope of "done"
+
+- **MVP (must, 2 weeks):** CLI on local repos with two SHAs; Dependency Analyst (AR1, AR2, AR3, AR4, AR6), Technical-Debt Detector (complexity delta, tests-touched), Security Reviewer (Semgrep baseline, secrets) in parallel; rule-based router; Synthesizer with formula-based score and verdict; evidence mandatory on every finding; budgets and timeouts; process-level safeguards (D8); injection benchmark (AR1, AR2/AR6, AR3, SEC + controls, about 60 to 80 examples, dev/test split) with baselines B0, B1, B3 and ablation A2; bootstrap CIs; traces; cost and latency report; README that reproduces the main table; report and demo.
+- **Target (should, if on schedule):** Verifier with external evidence (Ch.2) and ablation A1; small SWE-bench false-positive/scale check on 10 to 20 triples.
+- **Stretch (could, after Day 14 deliverables):** Docker sandbox, AR5/AR7/AR8, hotspots, duplication, OSV, ablations A3 to A5, baseline B2, natural PRs, CodeReviewer taxonomy, MCP servers, GitHub bot with HITL, JS/TS, incremental cache, dashboard.
+- **Non-goals:** automatic code fixing; running the PR's tests; proving correctness; supporting every language; replacing human reviewers.
+
+---
+
+## Design invariants (not up for debate without a logged change)
+
+1. Deterministic first, LLM second: anything measurable is computed by code.
+2. Every finding carries machine-checkable evidence; the synthesizer cannot add findings.
+3. Judge a PR on its delta (base vs head), not on pre-existing debt.
+4. Verdict and impact score are computed by code, never by the LLM.
+5. Everything is bounded: tokens, files, tool turns, loops (at most 1), timeouts.
+6. A failing analyst yields a partial report, not a crash.
+7. Typed contracts (pydantic) at every boundary.
+
+## Open questions to confirm with the professor
+
+- [ ] Submission format (report length, code, slides) and deadline (the plan assumes 2 weeks from 2026-12-02)
+- [ ] Is a specific framework mandatory (LangGraph / CrewAI / AutoGen)?
+- [ ] Is a live demo expected?
+- [ ] Any restriction on LLM provider or use of external APIs?
+
+## Decision log
+
+| Date | Decision | Change | Reason |
+|------|----------|--------|--------|
+| 2026-11-27 | D1 to D10 | Initial baseline | Project kickoff |
+| 2026-12-02 | Tooling | Development environment: Antigravity IDE with AGENTS.md, `.agents/rules` and `.agents/workflows`; datasets downloaded by `scripts/download_datasets.py` | Agent-assisted implementation with explicit rules |
+| 2026-12-02 | D8 | Docker sandbox removed from the MVP; replaced by process-level safeguards. Docker only after the whole project is finished | Student request: avoid Docker setup risk, finish the project first |
+| 2026-12-02 | D10, D5, D7, D1, D3, D4 | 8-week plan replaced by a 2-week plan; scope reduced (AR5/AR7/AR8, hotspots, duplication, OSV, A3 to A5, B2, natural PRs, CodeReviewer, MCP, GitHub bot deferred) | Only 2 weeks available |

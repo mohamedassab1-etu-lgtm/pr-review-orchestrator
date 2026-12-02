@@ -1,0 +1,18 @@
+# Architecture rules for the TOY repository `myapp` (example / template).
+# One such file exists per analysed repository (decision D6). Copy and adapt it for every evaluation repo.
+source_roots: ["src"]          # where top-level packages live ("." if packages are at the repo root)
+
+layers:                        # ordered TOP -> BOTTOM. A layer may import itself and layers BELOW it.
+  - {name: interface,      modules: ["myapp.api", "myapp.cli"]}
+  - {name: application,    modules: ["myapp.services"]}
+  - {name: domain,         modules: ["myapp.domain"]}
+  - {name: infrastructure, modules: ["myapp.db", "myapp.clients"]}
+
+forbidden:                     # extra rules beyond layering
+  - {from: "*", to: ["myapp.legacy"], reason: "no new dependency on legacy code"}
+
+thresholds:
+  max_new_fanout: 8            # new outgoing imports added to one module
+  max_new_fanin: 10            # new importers of one module
+  max_blast_radius_ratio: 0.30 # share of all modules transitively depending on changed modules
+  instability_shift: 0.25      # absolute change of I = Ce / (Ca + Ce)
