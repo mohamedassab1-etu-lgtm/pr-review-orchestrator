@@ -17,13 +17,13 @@ ablations A3–A5, baseline B2, natural-PR mining, CodeReviewer study, MCP, GitH
 
 ## Phase 1 — Foundations (Days 1–2)
 - [ ] DECISIONS.md reviewed; open questions sent to the professor (format, deadline, framework, demo, provider limits)
-- [ ] LLM provider chosen (D3): small + large model, or a local model
-- [ ] Repo skeleton: `pyproject.toml`, src layout, ruff, pytest, `.env.example`, `requirements.lock`
-- [ ] `schemas.py` (spec section 4), `config.py`, `llm.py` with `call_json` + `FakeLLM`, `observability/trace.py`, budget guard
-- [ ] Local-mode ingestion: worktrees, changed files with renames, changed line ranges, file filtering
-- [ ] Toy repo generator (`/make-toy-repo`): layered `myapp`, ~10 commits, branches with one planted regression each + 4 harmless
-- [ ] `prreview ingest --repo PATH --base SHA --head SHA` prints a valid `PRContext`
-- [ ] Datasets: SWE-bench lite + subset manifest + 2–3 repos (docs/DATASETS.md); skip CodeReviewer for now
+- [x] LLM provider chosen (D3): small + large model, or a local model
+- [x] Repo skeleton: `pyproject.toml`, src layout, ruff, pytest, `.env.example`, `requirements.lock`
+- [x] `schemas.py` (spec section 4), `config.py`, `llm.py` with `call_json` + `FakeLLM`, `observability/trace.py`, budget guard
+- [x] Local-mode ingestion: worktrees, changed files with renames, changed line ranges, file filtering
+- [x] Toy repo generator (`/make-toy-repo`): layered `myapp`, ~10 commits, branches with one planted regression each + 4 harmless
+- [x] `prreview ingest --repo PATH --base SHA --head SHA` prints a valid `PRContext`
+- [x] Datasets: SWE-bench lite + subset manifest + 2–3 repos (docs/DATASETS.md); skip CodeReviewer for now
 **Exit test:** `ingest` works on every toy branch; unit tests pass; `PRContext` validates.
 
 ## Phase 2 — Dependency Analyst (Days 3–4)

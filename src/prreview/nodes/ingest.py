@@ -460,6 +460,7 @@ def ingest_local(
     tool_timeout_s: int | None = None,
     title: str = "",
     description: str = "",
+    cleanup_on_error: bool = False,
 ) -> PRContext:
     """Ingest a local repository PR (`base_sha`..`head_sha`) into a validated `PRContext`.
 
@@ -471,6 +472,7 @@ def ingest_local(
         tool_timeout_s: Subprocess timeout in seconds (defaults to `TOOL_TIMEOUT_S`).
         title: Optional untrusted PR title.
         description: Optional untrusted PR description.
+        cleanup_on_error: If ``True``, remove newly ensured worktrees when a later step fails.
 
     Returns:
         Validated ``PRContext`` with worktree paths, kept ``file_details``, and ``skipped_files``.
@@ -487,52 +489,63 @@ def ingest_local(
     slug = _repo_slug(resolved_repo)
     base_wt = effective_workdir / slug / resolved_base
     head_wt = effective_workdir / slug / resolved_head
-    base_dir = ensure_worktree(resolved_repo, resolved_base, base_wt, timeout_s)
-    head_dir = ensure_worktree(resolved_repo, resolved_head, head_wt, timeout_s)
+    created_worktrees: list[Path] = []
+    try:
+        base_dir = ensure_worktree(resolved_repo, resolved_base, base_wt, timeout_s)
+        created_worktrees.append(base_dir)
+        head_dir = ensure_worktree(resolved_repo, resolved_head, head_wt, timeout_s)
+        created_worktrees.append(head_dir)
 
-    diff_range = f"{resolved_base}...{resolved_head}"
-    name_status_proc = _run_git(
-        ["diff", "--name-status", "-M", "-z", "--no-ext-diff", "--no-textconv", diff_range],
-        cwd=resolved_repo,
-        timeout_s=timeout_s,
-    )
-    diff_entries = _parse_name_status_z(name_status_proc.stdout)
-
-    u0_proc = _run_git(
-        ["diff", "-U0", "-M", "--no-ext-diff", "--no-textconv", f"{resolved_base}...{resolved_head}"],
-        cwd=resolved_repo,
-        timeout_s=timeout_s,
-    )
-    ranges_by_path = _parse_changed_ranges_u0(u0_proc.stdout)
-
-    language_counts: Counter[str] = Counter()
-    candidates: list[ChangedFile] = []
-    skipped: list[SkippedFile] = []
-
-    for status, rel_path, old_path in sorted(diff_entries, key=lambda row: row[1]):
-        inspect_root = base_dir if status == "D" else head_dir
-        inspect_path = safe_resolve_in_worktree(inspect_root, rel_path)
-        if old_path is not None:
-            safe_resolve_in_worktree(base_dir, old_path)
-
-        ext = Path(rel_path).suffix.lower() or "(no_ext)"
-        language_counts[ext] += 1
-
-        reason = _filter_reason(rel_path, inspect_path)
-        if reason is not None:
-            skipped.append(SkippedFile(path=rel_path, reason=reason))
-            continue
-
-        changed_ranges = [] if status == "D" else ranges_by_path.get(rel_path, [])
-        candidates.append(
-            ChangedFile(
-                path=rel_path,
-                old_path=old_path,
-                status=status,
-                category=_classify_kept_file(rel_path),
-                changed_ranges=changed_ranges,
-            )
+        diff_range = f"{resolved_base}...{resolved_head}"
+        name_status_proc = _run_git(
+            ["diff", "--name-status", "-M", "-z", "--no-ext-diff", "--no-textconv", diff_range],
+            cwd=resolved_repo,
+            timeout_s=timeout_s,
         )
+        diff_entries = _parse_name_status_z(name_status_proc.stdout)
+
+        u0_proc = _run_git(
+            ["diff", "-U0", "-M", "--no-ext-diff", "--no-textconv", diff_range],
+            cwd=resolved_repo,
+            timeout_s=timeout_s,
+        )
+        ranges_by_path = _parse_changed_ranges_u0(u0_proc.stdout)
+
+        language_counts: Counter[str] = Counter()
+        candidates: list[ChangedFile] = []
+        skipped: list[SkippedFile] = []
+
+        for status, rel_path, old_path in sorted(diff_entries, key=lambda row: row[1]):
+            inspect_root = base_dir if status == "D" else head_dir
+            inspect_path = safe_resolve_in_worktree(inspect_root, rel_path)
+            if old_path is not None:
+                safe_resolve_in_worktree(base_dir, old_path)
+
+            ext = Path(rel_path).suffix.lower() or "(no_ext)"
+            language_counts[ext] += 1
+
+            reason = _filter_reason(rel_path, inspect_path)
+            if reason is not None:
+                skipped.append(SkippedFile(path=rel_path, reason=reason))
+                continue
+
+            changed_ranges = [] if status == "D" else ranges_by_path.get(rel_path, [])
+            candidates.append(
+                ChangedFile(
+                    path=rel_path,
+                    old_path=old_path,
+                    status=status,
+                    category=_classify_kept_file(rel_path),
+                    changed_ranges=changed_ranges,
+                )
+            )
+    except Exception:
+        if cleanup_on_error and created_worktrees:
+            try:
+                cleanup_worktrees(resolved_repo, created_worktrees, timeout_s=timeout_s)
+            except IngestError:
+                logger.warning("Cleanup after ingestion failure did not complete cleanly")
+        raise
 
     kept_details = _apply_caps(candidates, skipped)
     skipped_sorted = sorted(skipped, key=lambda item: item.path)
