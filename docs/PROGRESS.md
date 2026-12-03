@@ -3,8 +3,8 @@
 ## Current status
 - Plan: 2 weeks (14 days), assumed start 2026-12-02, Day 14 = 2026-12-15 (confirm the real deadline). No Docker until the project is finished.
 - Day / phase: Day 1 — Phase 1 (Foundations)
-- Done: workspace created (AGENTS.md, rules, workflows, specs, dataset script); plan and docs revised to the 2-week, no-Docker version; datasets downloaded and SWE-bench subset manifest (`eval/datasets/swebench_subset.json`) committed; LLM provider configured for local Ollama (`qwen2.5-coder:7b`) in `.env.example`; Phase 1 Step 1 (Skeleton) and Step 2 (`src/prreview/schemas.py` + 14 contract tests, 16 tests passing) complete.
-- Next: Phase 1 Step 3 (`config.py`, `llm.py` with `call_json` + `FakeLLM`, `observability/trace.py`, `observability/budget.py`).
+- Done: workspace created (AGENTS.md, rules, workflows, specs, dataset script); plan and docs revised to the 2-week, no-Docker version; datasets downloaded and SWE-bench subset manifest (`eval/datasets/swebench_subset.json`) committed; LLM provider configured for local Ollama (`qwen2.5-coder:7b`) in `.env.example`; Phase 1 Step 1 (Skeleton), Step 2 (`src/prreview/schemas.py`), and Step 3 (`config.py`, `observability/budget.py`, `llm.py`, `observability/trace.py`; 44 unit tests passing) complete.
+- Next: Phase 1 Step 4 (Local-mode ingestion in `src/prreview/nodes/ingest.py`).
 - Open problems: none.
 - Decisions needing approval: D3 set to local Ollama (`qwen2.5-coder:7b`); confirm open questions in `DECISIONS.md` with the professor.
 
@@ -16,3 +16,4 @@
 | 2026-12-03 | Datasets downloaded (`swebench_subset.json` committed); docs/rules aligned with no-Docker safeguards and `.env.example` | Phase 1 Step 1 (Skeleton) | Local Ollama `qwen2.5-coder:7b` |
 | 2026-12-03 | Phase 1 Step 1 (Skeleton): package stubs, CLI stub, smoke tests (`pytest -q` 2 passed); ruff config fixed (`extend-exclude = ["scripts"]`) and `src/tests` formatted | Phase 1 Step 2 (Contracts) | `prreview` already editable-installed in `~/.venvs/prreview` |
 | 2026-12-03 | Phase 1 Step 2 (Contracts): `schemas.py` per spec §4 + `ChangedFile`/`SkippedFile`/`make_finding_id` (`pytest -q` 16 passed, `ruff`, `mypy` clean) | Phase 1 Step 3 (Infrastructure) | `make_finding_id` rejects non-JSON types |
+| 2026-12-03 | Phase 1 Step 3 (Infrastructure): `config.py`, `budget.py`, `llm.py` (`OllamaLLM`, `FakeLLM`, `LLMCache`, `call_json`), `trace.py` (`traced()`); `pytest -q` 44 passed, `ruff`, `mypy` clean | Phase 1 Step 4 (Ingestion) | Integration marker registered in `pyproject.toml` |

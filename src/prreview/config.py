@@ -1,1 +1,117 @@
-"""Runtime configuration, thresholds, and budget settings (implemented in Step 3)."""
+"""Runtime configuration loaded from `.env` and environment variables."""
+
+from __future__ import annotations
+
+import math
+import os
+from collections.abc import Mapping
+from dataclasses import dataclass, field
+from pathlib import Path
+
+from dotenv import dotenv_values
+
+
+@dataclass(frozen=True)
+class Settings:
+    """Immutable runtime settings for PR review orchestration (invariant 5)."""
+
+    llm_provider: str = "ollama"
+    llm_base_url: str = "http://localhost:11434"
+    llm_model_small: str = "qwen2.5-coder:7b"
+    llm_model_large: str = "qwen2.5-coder:7b"
+    llm_temperature: float = 0.0
+    llm_num_ctx: int = 4096
+    llm_timeout_s: int = 300
+    llm_cache_dir: Path = Path(".cache/llm")
+    max_tokens_per_pr: int = 40000
+    max_files_per_agent: int = 200
+    tool_timeout_s: int = 120
+    run_timeout_s: int = 900
+    prreview_workdir: Path = field(default_factory=lambda: Path("~/prreview-work").expanduser())
+    trace_dir: Path = Path("reports/traces")
+    github_token: str = field(default="", repr=False)
+
+
+def _parse_positive_int(raw: str | None, var_name: str, default: int) -> int:
+    if raw is None or raw.strip() == "":
+        return default
+    try:
+        value = int(raw)
+    except ValueError as exc:
+        raise ValueError(f"{var_name} must be a positive integer, got {raw!r}") from exc
+    if value <= 0:
+        raise ValueError(f"{var_name} must be > 0, got {value}")
+    return value
+
+
+def _parse_non_negative_float(raw: str | None, var_name: str, default: float) -> float:
+    if raw is None or raw.strip() == "":
+        return default
+    try:
+        value = float(raw)
+    except ValueError as exc:
+        raise ValueError(f"{var_name} must be a non-negative float, got {raw!r}") from exc
+    if not math.isfinite(value) or value < 0.0:
+        raise ValueError(f"{var_name} must be finite and >= 0, got {value}")
+    return value
+
+
+def _parse_str(raw: str | None, default: str) -> str:
+    if raw is None or raw.strip() == "":
+        return default
+    return raw.strip()
+
+
+def _parse_path(raw: str | None, default: str) -> Path:
+    text = _parse_str(raw, default)
+    return Path(text).expanduser()
+
+
+def load_settings(
+    env_file: Path | str | None = Path(".env"),
+    environ: Mapping[str, str] | None = None,
+) -> Settings:
+    """Load settings from an optional `.env` file and process environment.
+
+    Environment variables in ``environ`` take precedence over ``env_file``, which
+    takes precedence over built-in defaults.
+
+    Args:
+        env_file: Path to a `.env` file, or ``None`` to skip `.env` loading.
+        environ: Mapping of environment variables (defaults to ``os.environ``).
+
+    Returns:
+        Frozen ``Settings`` instance with validated numbers and expanded paths.
+
+    Raises:
+        ValueError: If any numeric setting is unparseable or out of range.
+    """
+    merged: dict[str, str | None] = {}
+    if env_file is not None:
+        env_path = Path(env_file)
+        if env_path.is_file():
+            merged.update(dotenv_values(env_path))
+
+    source_env = os.environ if environ is None else environ
+    for key, val in source_env.items():
+        merged[key] = val
+
+    return Settings(
+        llm_provider=_parse_str(merged.get("LLM_PROVIDER"), "ollama"),
+        llm_base_url=_parse_str(merged.get("LLM_BASE_URL"), "http://localhost:11434"),
+        llm_model_small=_parse_str(merged.get("LLM_MODEL_SMALL"), "qwen2.5-coder:7b"),
+        llm_model_large=_parse_str(merged.get("LLM_MODEL_LARGE"), "qwen2.5-coder:7b"),
+        llm_temperature=_parse_non_negative_float(merged.get("LLM_TEMPERATURE"), "LLM_TEMPERATURE", 0.0),
+        llm_num_ctx=_parse_positive_int(merged.get("LLM_NUM_CTX"), "LLM_NUM_CTX", 4096),
+        llm_timeout_s=_parse_positive_int(merged.get("LLM_TIMEOUT_S"), "LLM_TIMEOUT_S", 300),
+        llm_cache_dir=_parse_path(merged.get("LLM_CACHE_DIR"), ".cache/llm"),
+        max_tokens_per_pr=_parse_positive_int(merged.get("MAX_TOKENS_PER_PR"), "MAX_TOKENS_PER_PR", 40000),
+        max_files_per_agent=_parse_positive_int(
+            merged.get("MAX_FILES_PER_AGENT"), "MAX_FILES_PER_AGENT", 200
+        ),
+        tool_timeout_s=_parse_positive_int(merged.get("TOOL_TIMEOUT_S"), "TOOL_TIMEOUT_S", 120),
+        run_timeout_s=_parse_positive_int(merged.get("RUN_TIMEOUT_S"), "RUN_TIMEOUT_S", 900),
+        prreview_workdir=_parse_path(merged.get("PRREVIEW_WORKDIR"), "~/prreview-work"),
+        trace_dir=_parse_path(merged.get("TRACE_DIR"), "reports/traces"),
+        github_token=(merged.get("GITHUB_TOKEN") or "").strip(),
+    )
