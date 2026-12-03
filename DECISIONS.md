@@ -13,7 +13,7 @@
 |---|----------|--------|
 | 1 | Target language | Python only (MVP); JavaScript/TypeScript = stretch |
 | 2 | Agent framework | LangGraph |
-| 3 | LLM provider(s) | Two model classes (small for extraction/triage, large for synthesis); provider chosen by free tier or local model (see D3) |
+| 3 | LLM provider(s) | Local Ollama (`qwen2.5-coder:7b`, CPU) for both small and large roles; no API key (see D3) |
 | 4 | Tool exposure | Plain Python functions first; MCP servers as an upgrade |
 | 5 | Definition of "architectural regression" | Closed taxonomy AR1 to AR8 (see D5); AR1, AR2, AR3, AR4, AR6 implemented in the 2-week scope |
 | 6 | Architecture rules | `architecture.yaml` per analysed repo (layers, forbidden edges, thresholds) |
@@ -42,11 +42,11 @@
 
 ## D3. LLM provider(s)
 
-- **Choice:** Model routing (Ch.1): a small, cheap model for explainers, triage and verifier; a larger model for the final synthesis. All calls go through one wrapper (`llm.py`) with token accounting and JSON validation.
-- **Provider:** to be fixed on Day 1 after checking available free tiers or a local model (Ollama). The wrapper keeps the provider swappable.
-- **Rationale:** Cost and latency (a 5-call workflow costs about 5 times one call); model quality matters most at synthesis.
-- **Consequences:** Temperature 0 for extraction and triage; model versions pinned in the run config; LLM outputs cached by hash of (prompt, model, params).
-- **Revisit if:** Budget or rate limits block the evaluation runs.
+- **Choice:** Model routing interface (`LLM_MODEL_SMALL` and `LLM_MODEL_LARGE` kept in `config.py` / `.env.example` so roles stay swappable), using one local model for both roles in the MVP. All calls go through one wrapper (`llm.py`) with token accounting and JSON validation.
+- **Provider (final):** Runtime LLM is local Ollama (`qwen2.5-coder:7b`, CPU), the same model for small and large roles; no API key (`LLM_BASE_URL=http://localhost:11434`, `LLM_NUM_CTX=4096`).
+- **Rationale:** Zero API cost or rate limits during evaluation runs on a CPU-only laptop; keeping both model settings preserves model routing if a larger remote model is added later.
+- **Consequences:** Temperature 0 for extraction and triage; model versions pinned in the run config; LLM outputs cached by hash of `(prompt, model, params)`.
+- **Revisit if:** Budget or hardware permits a separate larger synthesis model.
 
 ## D4. How tools are exposed
 
@@ -141,3 +141,4 @@
 | 2026-12-02 | Tooling | Development environment: Antigravity IDE with AGENTS.md, `.agents/rules` and `.agents/workflows`; datasets downloaded by `scripts/download_datasets.py` | Agent-assisted implementation with explicit rules |
 | 2026-12-02 | D8 | Docker sandbox removed from the MVP; replaced by process-level safeguards. Docker only after the whole project is finished | Student request: avoid Docker setup risk, finish the project first |
 | 2026-12-02 | D10, D5, D7, D1, D3, D4 | 8-week plan replaced by a 2-week plan; scope reduced (AR5/AR7/AR8, hotspots, duplication, OSV, A3 to A5, B2, natural PRs, CodeReviewer, MCP, GitHub bot deferred) | Only 2 weeks available |
+| 2026-12-03 | D3 | D3 final: runtime LLM is local Ollama (`qwen2.5-coder:7b`, CPU), the same model for small and large roles; no API key | Offline reproducibility, zero API cost/rate limits on CPU laptop |
