@@ -2,6 +2,7 @@
 .env
 .venv/
 venv/
+
 # python
 __pycache__/
 *.pyc
@@ -9,10 +10,12 @@ __pycache__/
 .pytest_cache/
 .ruff_cache/
 .mypy_cache/
+
 # project data and generated output (never commit raw datasets or cloned repos)
 data/*
 !data/.gitkeep
 reports/
-.llm_cache/
+.cache/
 trace*.jsonl
+
 # NOTE: do NOT ignore .agents/ (Antigravity must index rules and workflows) and keep eval/datasets/ manifests tracked
