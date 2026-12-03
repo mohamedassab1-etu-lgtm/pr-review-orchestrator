@@ -6,7 +6,7 @@ You are helping a Master 2 student (Mohamed Assab, FSBM Casablanca) build a proj
 simple, explicit, well-commented code over clever code. Reply in English. Comments and docstrings in English.
 
 ## Schedule and hard constraints (read this first)
-- **The project has only 2 weeks (14 days)**, assumed start 2026-12-02. The plan is in `docs/ROADMAP.md`. Respect its scope:
+- **The project has only 2 weeks**, start 2026-12-02, **hard deadline 2026-12-14, internal deadline 2026-12-13**. The plan is in `docs/ROADMAP.md`. Respect its scope:
   items marked deferred are NOT to be built. When in doubt, choose the smaller scope and finish the evaluation and report.
 - **No Docker.** Do not create a Dockerfile, a `docker/` folder, docker commands or container-based tests. Docker is only
   considered after every deliverable of the roadmap is finished, and only if the student asks. Isolation is done with
@@ -24,9 +24,9 @@ Rules in `.agents/rules/` load automatically. Slash workflows live in `.agents/w
 Input: a repo + base SHA + head SHA. Three analysts run in parallel: **Dependency Analyst** (module import
 graph base vs head: cycles, layer violations, coupling, blast radius), **Technical-Debt Detector**
 (complexity delta, tests touched), **Security Reviewer** (Semgrep baseline + secrets + LLM triage). Then
-**Synthesizer** (and an optional **Verifier** if on schedule) -> `FinalReview` (JSON + Markdown) with a verdict
+**Synthesizer** (after the required **Verifier**) -> `FinalReview` (JSON + Markdown) with a verdict
 and an impact score 0–100 computed by code. Orchestration: LangGraph, a fixed graph written by us
-(low autonomy): ingest -> plan -> 3 parallel analysts -> join -> (verify) -> synthesize.
+(low autonomy): ingest -> plan -> 3 parallel analysts -> join -> verify -> synthesize.
 Deferred (not in the 2-week scope): AR5/AR7/AR8, hotspots, duplication, OSV, API diff.
 
 ## Non-negotiable invariants (details: `.agents/rules/01-design-invariants.md`)

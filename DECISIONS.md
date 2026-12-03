@@ -12,15 +12,15 @@
 | # | Decision | Choice |
 |---|----------|--------|
 | 1 | Target language | Python only (MVP); JavaScript/TypeScript = stretch |
-| 2 | Agent framework | LangGraph |
-| 3 | LLM provider(s) | Local Ollama (`qwen2.5-coder:7b`, CPU) for both small and large roles; no API key (see D3) |
+| 2 | Agent framework | LangGraph (confirmed by professor: no framework imposed) |
+| 3 | LLM provider(s) | Local Ollama (`qwen2.5-coder:7b`, CPU) for both small and large roles; no API key (see D3; accepted by professor) |
 | 4 | Tool exposure | Plain Python functions first; MCP servers as an upgrade |
 | 5 | Definition of "architectural regression" | Closed taxonomy AR1 to AR8 (see D5); AR1, AR2, AR3, AR4, AR6 implemented in the 2-week scope |
 | 6 | Architecture rules | `architecture.yaml` per analysed repo (layers, forbidden edges, thresholds) |
 | 7 | Ground truth for evaluation | Mutation injection into real PRs; small manually annotated natural set only if time remains |
 | 8 | Where analysis runs | Host process with process-level safeguards. **No Docker until the whole project is finished** |
 | 9 | Delivery surface | CLI + JSON/Markdown report; GitHub comment only after everything else |
-| 10 | Scope of "done" | 2-week MVP = 3 analysts + synthesizer + injection benchmark with baselines B0, B1, B3 and ablation A2 |
+| 10 | Scope of "done" | 2-week MVP (hard deadline 2026-12-14) = 3 analysts + Verifier + synthesizer + injection benchmark (B0, B1, B3, A2, A1) + live demo |
 
 ---
 
@@ -34,16 +34,16 @@
 
 ## D2. Agent framework
 
-- **Choice:** LangGraph.
+- **Choice (confirmed):** LangGraph.
 - **Alternatives:** CrewAI, AutoGen (both listed in the catalogue).
-- **Rationale:** Explicit state graph, reducers for parallel branches, conditional edges, checkpointing for HITL. The control flow is written by me, which matches the low-autonomy design (Ch.1) and is easy to explain at the defense.
+- **Rationale:** The course imposes no framework (Ch.1–2 name none; Ch.3 `aisuite` is only a provider abstraction; Ch.4 covers the MCP SDK; Ch.5 cites AutoGen/ChatDev only as examples); the catalogue header lists LangGraph/CrewAI/AutoGen and project 18 names no framework. LangGraph's explicit state graph, reducers for parallel branches, and conditional edges match the course's supervisor topology and bounded loops, and are easy to explain at the defense.
 - **Consequences:** Pin the version; copy patterns only from the documentation of that version.
-- **Revisit if:** The professor requires a different framework.
+- **Revisit if:** Locked for the MVP (professor confirmed no specific framework is imposed).
 
 ## D3. LLM provider(s)
 
 - **Choice:** Model routing interface (`LLM_MODEL_SMALL` and `LLM_MODEL_LARGE` kept in `config.py` / `.env.example` so roles stay swappable), using one local model for both roles in the MVP. All calls go through one wrapper (`llm.py`) with token accounting and JSON validation.
-- **Provider (final):** Runtime LLM is local Ollama (`qwen2.5-coder:7b`, CPU), the same model for small and large roles; no API key (`LLM_BASE_URL=http://localhost:11434`, `LLM_NUM_CTX=4096`).
+- **Provider (final, reaffirmed):** Runtime LLM is local Ollama (`qwen2.5-coder:7b`, CPU), the same model for small and large roles; no API key (`LLM_BASE_URL=http://localhost:11434`, `LLM_NUM_CTX=4096`). The professor accepts a local Ollama model.
 - **Rationale:** Zero API cost or rate limits during evaluation runs on a CPU-only laptop; keeping both model settings preserves model routing if a larger remote model is added later.
 - **Consequences:** Temperature 0 for extraction and triage; model versions pinned in the run config; LLM outputs cached by hash of `(prompt, model, params)`.
 - **Revisit if:** Budget or hardware permits a separate larger synthesis model.
@@ -109,9 +109,9 @@
 
 ## D10. Scope of "done"
 
-- **MVP (must, 2 weeks):** CLI on local repos with two SHAs; Dependency Analyst (AR1, AR2, AR3, AR4, AR6), Technical-Debt Detector (complexity delta, tests-touched), Security Reviewer (Semgrep baseline, secrets) in parallel; rule-based router; Synthesizer with formula-based score and verdict; evidence mandatory on every finding; budgets and timeouts; process-level safeguards (D8); injection benchmark (AR1, AR2/AR6, AR3, SEC + controls, about 60 to 80 examples, dev/test split) with baselines B0, B1, B3 and ablation A2; bootstrap CIs; traces; cost and latency report; README that reproduces the main table; report and demo.
-- **Target (should, if on schedule):** Verifier with external evidence (Ch.2) and ablation A1; small SWE-bench false-positive/scale check on 10 to 20 triples.
-- **Stretch (could, after Day 14 deliverables):** Docker sandbox, AR5/AR7/AR8, hotspots, duplication, OSV, ablations A3 to A5, baseline B2, natural PRs, CodeReviewer taxonomy, MCP servers, GitHub bot with HITL, JS/TS, incremental cache, dashboard.
+- **MVP (must, hard deadline 2026-12-14):** CLI on local repos with two SHAs; Dependency Analyst (AR1, AR2, AR3, AR4, AR6), Technical-Debt Detector (complexity delta, tests-touched), Security Reviewer (Semgrep baseline, secrets) in parallel; rule-based router; **Verifier** (reflection with external evidence, max 1 loop); Synthesizer with formula-based score and verdict; evidence mandatory on every finding; budgets and timeouts; process-level safeguards (D8); injection benchmark (AR1, AR2/AR6, AR3, SEC + controls, about 60 to 80 examples, dev/test split) with baselines B0, B1, B3 and ablations **A2 and A1**; bootstrap CIs; traces; cost and latency report; README that reproduces the main table; report and **live demo** in front of the professor.
+- **Target (should, if on schedule):** Small SWE-bench false-positive/scale check on 10 to 20 triples.
+- **Stretch (could, after deliverables):** Docker sandbox, AR5/AR7/AR8, hotspots, duplication, OSV, ablations A3 to A5, baseline B2, natural PRs, CodeReviewer taxonomy, MCP servers, GitHub bot with HITL, JS/TS, incremental cache, dashboard.
 - **Non-goals:** automatic code fixing; running the PR's tests; proving correctness; supporting every language; replacing human reviewers.
 
 ---
@@ -128,10 +128,10 @@
 
 ## Open questions to confirm with the professor
 
-- [ ] Submission format (report length, code, slides) and deadline (the plan assumes 2 weeks from 2026-12-02)
-- [ ] Is a specific framework mandatory (LangGraph / CrewAI / AutoGen)?
-- [ ] Is a live demo expected?
-- [ ] Any restriction on LLM provider or use of external APIs?
+- [x] Submission format (report length, code, slides) and deadline — **Answered:** format and length free; hard deadline **2026-12-14**
+- [x] Is a specific framework mandatory (LangGraph / CrewAI / AutoGen)? — **Answered:** no framework imposed; LangGraph kept
+- [x] Is a live demo expected? — **Answered:** yes, live demo in front of the professor required
+- [x] Any restriction on LLM provider or use of external APIs? — **Answered:** local Ollama accepted
 
 ## Decision log
 
@@ -142,3 +142,4 @@
 | 2026-12-02 | D8 | Docker sandbox removed from the MVP; replaced by process-level safeguards. Docker only after the whole project is finished | Student request: avoid Docker setup risk, finish the project first |
 | 2026-12-02 | D10, D5, D7, D1, D3, D4 | 8-week plan replaced by a 2-week plan; scope reduced (AR5/AR7/AR8, hotspots, duplication, OSV, A3 to A5, B2, natural PRs, CodeReviewer, MCP, GitHub bot deferred) | Only 2 weeks available |
 | 2026-12-03 | D3 | D3 final: runtime LLM is local Ollama (`qwen2.5-coder:7b`, CPU), the same model for small and large roles; no API key | Offline reproducibility, zero API cost/rate limits on CPU laptop |
+| 2026-12-03 | D2, D3, D10 | D2 confirmed (LangGraph); D3 reaffirmed (local Ollama accepted); D10 updated (Verifier + A1 moved to MVP, live demo required, hard deadline 2026-12-14) | Professor answers to open questions |

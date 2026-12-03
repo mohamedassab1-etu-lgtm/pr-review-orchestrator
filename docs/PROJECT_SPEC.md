@@ -16,10 +16,10 @@ Evaluate the impact of a pull request on the global architecture of a Python rep
 evidence-backed review with a verdict and an impact score.
 - **MVP (2 weeks):** CLI on local repos (`repo + base SHA + head SHA`), 3 analysts in parallel (Dependency: AR1, AR2,
   AR3, AR4, AR6; Debt: complexity delta + tests-touched; Security: Semgrep baseline + secrets), rule-based router,
-  synthesizer, formula-based score/verdict, mandatory evidence, budgets, process-level safeguards (section 13),
-  injection benchmark (AR1, AR2/AR6, AR3, SEC + controls, ~60–80 examples) with baselines B0, B1, B3 and ablation A2.
-- **Target (if on schedule):** Verifier with external evidence (Ch.2) and ablation A1; small SWE-bench
-  false-positive/scale check (10–20 triples).
+  Verifier with external evidence (Ch.2, ablation A1), synthesizer, formula-based score/verdict, mandatory evidence,
+  budgets, process-level safeguards (section 13), injection benchmark (AR1, AR2/AR6, AR3, SEC + controls, ~60–80
+  examples) with baselines B0, B1, B3 and ablations A2 and A1.
+- **Target (if on schedule):** small SWE-bench false-positive/scale check (10–20 triples).
 - **Stretch (after the Day 14 deliverables):** Docker sandbox, AR5/AR7/AR8, hotspots, duplication, OSV, ablations A3–A5,
   baseline B2, natural PRs, CodeReviewer taxonomy, MCP servers, GitHub bot with HITL, JS/TS, incremental cache, dashboard.
 - **Non-goals:** auto-fixing, running the PR's tests, proving correctness, all languages, replacing reviewers.
@@ -49,7 +49,7 @@ PR input (repo, base SHA, head SHA)            [red]
        Tech-Debt Detector  (lizard/radon, tests-touched)               [green tools (+ slate judge, optional)]
        Security Reviewer   (Semgrep baseline, secrets, triage)         [green tools + slate triage]
   -> Join (collect reports, partial-result policy)                     [green]
-  -> Verifier (optional, Day 9: re-check each top finding, keep/downgrade/drop)  [slate + green]
+  -> Verifier (required, Dec 9: re-check each top finding, keep/downgrade/drop)   [slate + green]
   -> Synthesizer (dedupe, cluster, rank, score by code; LLM writes prose)   [green + slate]
   -> Delivery (JSON + Markdown; GitHub comment behind HITL is stretch) [green]
 Cross-cutting: budget guard, JSONL trace, partial-result policy, LLM cache.
@@ -152,7 +152,7 @@ class ReviewState(TypedDict, total=False):
 Rule: `evidence` is mandatory. Pydantic guarantees form, not meaning; the Verifier and evaluation check meaning.
 
 ## 5. Workflow (LangGraph; fixed graph)
-Stages: 0 validate request → 1 ingest → 2 plan → 3 fan-out (3 analysts) → 4 join → 5 verify (top-N findings, optional) →
+Stages: 0 validate request → 1 ingest → 2 plan → 3 fan-out (3 analysts) → 4 join → 5 verify (top-N findings, required) →
 6 optional single re-run if evidence is weak (max 1 loop) → 7 synthesize → 8 HITL gate (stretch) → 9 deliver + trace.
 - Skipped analysts still run as nodes and return an empty "skipped" report (keeps the fan-in edge simple).
 - Join waits for all three: `graph.add_edge(["dependency","debt","security"], "join")`.
@@ -298,11 +298,10 @@ provided findings; keep ids; do not change severities or verdict).
 once; log tokens/latency; raise after retry so the node falls back to deterministic output.
 Model routing: small for explainers/triage/verifier, large for synthesizer; temperature 0.
 
-## 12. Verifier (Chapter 2 reflection with external evidence) — optional, only if on schedule (Day 9)
+## 12. Verifier (Chapter 2 reflection with external evidence) — required (Dec 9)
 Input: one finding + evidence + minimal context. Deterministic re-check with the narrowest tool call (recompute the
 cycle on cited edges; re-run the single Semgrep rule on the single file; re-measure the cited function) → LLM decides
-keep/downgrade/drop. One pass per finding; top-N by severity only; total loop cap 1. Ablation A1 measures its value;
-if the Verifier is not built, A1 is dropped and reported as future work.
+keep/downgrade/drop. One pass per finding; top-N by severity only; total loop cap 1. Ablation A1 measures its value.
 
 ## 13. Safeguards instead of a sandbox (decision D8: no Docker)
 Analysed code is untrusted. Without a container, the protection comes from these rules, all enforced in code and tests:
