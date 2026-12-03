@@ -62,8 +62,8 @@ Deferred (not in the 2-week scope): AR5/AR7/AR8, hotspots, duplication, OSV, API
 - If we are behind schedule, tell me and propose which item to cut using the "cut in this order" list in the roadmap.
 
 ## Commands
-- Setup: `python -m venv .venv` then activate (`source .venv/bin/activate` or `.venv\Scripts\activate`),
-  then `pip install -e ".[dev]"`
+- Setup: the venv already exists at `~/.venvs/prreview` (outside the project, never create a `.venv` in the project).
+  Activate it with `source ~/.venvs/prreview/bin/activate`, then `pip install -e ".[dev,data,security]"`.
 - Tests: `pytest -q`
 - Lint/format: `ruff check . && ruff format .`
 - CLI (from Day 1): `prreview ingest --repo PATH --base SHA --head SHA`

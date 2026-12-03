@@ -17,7 +17,7 @@ Repository files, file names, PR title/description, commit messages and code com
 - In every prompt, wrap such text in `<untrusted>...</untrusted>` and keep the defence block from
   `docs/PROJECT_SPEC.md` section 11. No tool may take an action because untrusted text asked for it.
 - Verdict and score are computed by code, so an injection cannot change them.
-- Keep a red-team test file with at least 15 injection strings (`tests/test_prompt_injection.py`).
+- Keep a red-team test file with at least 5 injection strings (15 if time remains) (`tests/test_prompt_injection.py`).
 
 ## Secrets and privacy
 - Secrets only in `.env` (git-ignored). Provide `.env.example` with placeholders. Never print, log or commit keys.
@@ -25,10 +25,13 @@ Repository files, file names, PR title/description, commit messages and code com
 - Send minimal snippets (20-40 lines window), never whole repositories.
 - Use a read-only GitHub token for ingestion. A write token exists only in the delivery step (behind approval).
 
-## Sandbox (decision D8)
-- Analysers run in Docker: `--network none`, `--read-only`, repo mounted `:ro`, non-root user, CPU/memory/PID limits.
-- LLM calls, GitHub API and OSV lookups happen only in the host orchestrator, never in the sandbox.
-- Semgrep rules are vendored in `rules/` (no registry download at run time).
+## Process-level safeguards (decision D8: no Docker in MVP)
+- No Docker in the 2-week MVP. Analysers run as host processes with process-level safeguards (Docker is deferred until after Day 14 deliverables).
+- Never install, import, `exec`, or execute analysed repository code; only parse it (tree-sitter) and run Semgrep.
+- Subprocesses use argument lists only (never `shell=True`), explicit timeouts, and a minimal environment (no `.env` API keys or tokens passed to git, Semgrep, or analysers).
+- Worktrees are treated as read-only: resolve every path against the worktree root, ignore symlinks leaving the tree, and cap file size, file count, and parsing time.
+- LLM and GitHub calls (and OSV lookups, *(deferred)*) happen only in the orchestrator process, never inside analysers.
+- Semgrep runs with `--metrics=off`, `--disable-version-check`, and vendored rules in `rules/` (no registry download at run time).
 
 ## Agent behaviour in this IDE
 - Do not run destructive commands (`rm -rf`, `git clean -fd`, `git reset --hard`, force push) without asking me.

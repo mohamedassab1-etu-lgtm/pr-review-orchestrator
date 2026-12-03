@@ -19,7 +19,8 @@ description: The 7 design invariants and the AR1-AR8 taxonomy of the PR Review O
 6. **Partial results beat crashes.** Each analyst returns an `AgentReport` with `status` in {ok, partial, failed}.
    One failing analyst never hides the others. Catch exceptions at node boundaries and log them.
 7. **Typed contracts.** Every boundary uses pydantic v2 models (`src/prreview/schemas.py`). LLM JSON is validated;
-   on validation error retry ONCE with the error message, then fall back to deterministic output.
+   on validation error `call_json` retries ONCE with the error message and raises if it still fails, so the calling node
+   falls back to deterministic output.
 
 ## Taxonomy (closed). A regression type exists only if a non-LLM signal detects it
 AR1 new dependency cycle | AR2 layer violation | AR3 coupling increase / hub | AR4 blast-radius explosion |

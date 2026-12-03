@@ -108,6 +108,17 @@ class Plan(BaseModel):
     skip_reasons: dict[AgentName, str] = {}
     max_files_per_agent: int = Field(default=200, ge=1, le=2000)
 
+class ChangedFile(BaseModel):
+    path: str
+    old_path: str | None = None
+    status: Literal["added", "modified", "deleted", "renamed"]
+    category: Literal["source", "test", "config", "docs", "build", "other"] = "source"
+    changed_ranges: list[tuple[int, int]] = Field(default_factory=list)
+
+class SkippedFile(BaseModel):
+    path: str
+    reason: str
+
 class PRContext(BaseModel):
     repo: str
     pr_number: int | None = None
@@ -119,6 +130,8 @@ class PRContext(BaseModel):
     languages: dict[str, int]
     title: str = ""        # UNTRUSTED
     description: str = ""  # UNTRUSTED
+    file_details: list[ChangedFile] = Field(default_factory=list)
+    skipped_files: list[SkippedFile] = Field(default_factory=list)
 
 class FinalReview(BaseModel):
     verdict: Literal["approve", "comment", "request_changes", "block"]
