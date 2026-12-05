@@ -8,9 +8,9 @@ simple, explicit, well-commented code over clever code. Reply in English. Commen
 ## Schedule and hard constraints (read this first)
 - **The project has only 2 weeks**, start 2026-12-02, **hard deadline 2026-12-14, internal deadline 2026-12-13**. The plan is in `docs/ROADMAP.md`. Respect its scope:
   items marked deferred are NOT to be built. When in doubt, choose the smaller scope and finish the evaluation and report.
-- **No Docker.** Do not create a Dockerfile, a `docker/` folder, docker commands or container-based tests. Docker is only
-  considered after every deliverable of the roadmap is finished, and only if the student asks. Isolation is done with
-  process-level safeguards (decision D8, `docs/PROJECT_SPEC.md` section 13).
+- **Docker scope (D8):** Docker is used **only for the analysers' sandbox**; nothing else runs in containers
+  (not the orchestrator app, not Ollama, not git ingestion, and not pure-logic tests). `SANDBOX_MODE=docker` is the
+  default; `SANDBOX_MODE=none` is the explicit dev fallback (host-side process safeguards from `docs/PROJECT_SPEC.md` section 13).
 
 ## Read first (in this order) at the start of every session
 1. `DECISIONS.md` — frozen decisions D1–D10 and 7 design invariants. Source of truth.
@@ -48,9 +48,9 @@ Deferred (not in the 2-week scope): AR5/AR7/AR8, hotspots, duplication, OSV, API
 ## How to work with me
 - Small steps. For each task: state the goal, propose a short plan, WAIT for my approval on anything larger
   than one file, then implement, add/adjust tests, run tests, show me a summary of the diff.
-- Never install, import or execute code from analysed repositories (see `02-security-sandbox.md`; with no Docker,
-  its rules are applied as process-level safeguards: argument-list subprocesses, timeouts, minimal environment,
-  path checks, read-only use of worktrees).
+- Never install, import or execute code from analysed repositories (see `02-security-sandbox.md`). Analysers run inside
+  the ephemeral Docker sandbox (`SANDBOX_MODE=docker`) or with process-level safeguards (`SANDBOX_MODE=none`):
+  argument-list subprocesses, timeouts, minimal environment, path checks, read-only use of worktrees.
 - Dependencies: install from `pyproject.toml`; after installing, record exact versions in `requirements.lock`
   (`pip freeze`). Do not add a dependency without telling me why.
 - If a library API differs from the skeletons in `docs/PROJECT_SPEC.md`, trust the installed version's
@@ -68,5 +68,6 @@ Deferred (not in the 2-week scope): AR5/AR7/AR8, hotspots, duplication, OSV, API
 - Lint/format: `ruff check . && ruff format .`
 - CLI (from Day 1): `prreview ingest --repo PATH --base SHA --head SHA`
 - Datasets: `python scripts/download_datasets.py --help`  (see `docs/DATASETS.md`)
-- Semgrep does not run natively on Windows: use WSL2. If Semgrep is unavailable, the Security agent returns a partial
-  report (secret scan only). No Docker.
+- Semgrep runs inside the analyser Docker container (or natively in WSL2 when `SANDBOX_MODE=none`). If Semgrep is
+  unavailable, the Security agent returns a partial report (secret scan only). Docker is used only for the analysers'
+  sandbox; nothing else runs in containers.

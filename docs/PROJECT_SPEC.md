@@ -44,10 +44,10 @@ Deferred types remain in the `Category` literal (schemas stay stable) but no det
 PR input (repo, base SHA, head SHA)            [red]
   -> Ingestion (git worktrees, changed files)  [green]
   -> Router/Plan (rules only in the MVP)       [green]
-  -> parallel fan-out:
-       Dependency Analyst  (tree-sitter, networkx, layer rules)        [green tools + slate explainer]
-       Tech-Debt Detector  (lizard/radon, tests-touched)               [green tools (+ slate judge, optional)]
-       Security Reviewer   (Semgrep baseline, secrets, triage)         [green tools + slate triage]
+  -> parallel fan-out (deterministic tools run inside ephemeral Docker sandbox; LLM steps run on host):
+       Dependency Analyst  (tree-sitter, networkx, layer rules)        [green tools (sandbox) + slate explainer (host)]
+       Tech-Debt Detector  (lizard/radon, tests-touched)               [green tools (sandbox) (+ slate judge, cut/optional)]
+       Security Reviewer   (Semgrep double-scan, secrets, triage)      [green tools (sandbox) + slate triage (host)]
   -> Join (collect reports, partial-result policy)                     [green]
   -> Verifier (required, Dec 9: re-check each top finding, keep/downgrade/drop)   [slate + green]
   -> Synthesizer (dedupe, cluster, rank, score by code; LLM writes prose)   [green + slate]
@@ -225,30 +225,33 @@ God-module judge are *(deferred)*.
 ## 9. Repository layout (target)
 ```
 pr-review-orchestrator/
-├── AGENTS.md  DECISIONS.md  README.md  FIRST_PROMPT.md  pyproject.toml  architecture.yaml  .env.example  .gitignore
+├── AGENTS.md  DECISIONS.md  README.md  FIRST_PROMPT.md  pyproject.toml  architecture.yaml  .env.example  .gitignore  .dockerignore
 ├── .agents/rules/*.md   .agents/workflows/*.md
+├── docker/                      # ephemeral analyser sandbox image (Dockerfile.sandbox, requirements.sandbox.txt)
 ├── docs/ (PROJECT_SPEC.md ROADMAP.md EVALUATION.md DATASETS.md SETUP.md PROGRESS.md)
 ├── rules/                       # vendored Semgrep rules (offline)
 ├── src/prreview/
-│   ├── cli.py  config.py  llm.py  schemas.py  graph.py
+│   ├── cli.py  config.py  llm.py  schemas.py  sandbox.py  sandbox_entry.py  graph.py
 │   ├── nodes/        (ingest.py plan.py join.py verify.py synthesize.py deliver.py)
 │   ├── agents/dependency/ (parse.py resolve.py metrics.py layers.py agent.py)   # api_diff.py deferred
 │   ├── agents/debt/       (complexity.py agent.py)                              # duplication.py churn.py deferred
 │   ├── agents/security/   (semgrep_runner.py secrets.py agent.py)               # osv.py deferred
 │   ├── prompts/   mcp_servers/ (stretch)   observability/ (trace.py budget.py)
 ├── eval/ (make_injections.py run_benchmark.py judge.py datasets/)   # datasets/ holds committed manifests
-├── tests/ (fixtures/toy_repo_* , test_*.py)
-├── scripts/download_datasets.py
+├── tests/ (fixtures/toy_repo.py , test_*.py)
+├── scripts/ (download_datasets.py make_toy_repo.py)
 ├── data/            # git-ignored: raw datasets and cloned repos
 └── reports/         # generated results, traces
 ```
-No `docker/` folder in the 2-week plan (it can be created later if a Docker sandbox is added).
+Docker is used ONLY for the analyser sandbox (`docker/Dockerfile.sandbox`); the orchestrator, ingestion, Ollama/LLM calls, and pure-logic tests stay on the host.
 
 ## 10. Security Reviewer and scoring
-**Security Reviewer:** Semgrep `--baseline-commit <base_sha>` in the head worktree (or scan both and diff fingerprints:
-rule id + path + normalised snippet, not line numbers). JSON fields: `check_id, path, start.line, end.line,
-extra.severity, extra.message, extra.metadata.cwe`. Read code snippets from the file by line range (the matched-lines
-field may be a placeholder when not logged in). Run offline from vendored `rules/` (no registry download at run time).
+**Security Reviewer:** Scan both base and head worktrees and diff fingerprints (rule id + path + normalised snippet,
+not line numbers). *(Design note: inside the ephemeral sandbox container, `.git` is absent and worktree `.git`
+pointers reference unmounted host paths, so `--baseline-commit` cannot run inside the container; always use the
+double-scan + fingerprint-diff strategy.)* JSON fields: `check_id, path, start.line, end.line, extra.severity,
+extra.message, extra.metadata.cwe`. Read code snippets from the file by line range (the matched-lines field may be a
+placeholder when not logged in). Run offline from vendored `rules/` (no registry download at run time).
 Semgrep runs on Linux/macOS/WSL2; if it is unavailable the agent returns a `partial` report (secret scan only).
 *(Deferred)* OSV: diff `requirements*.txt` / `pyproject.toml`; for each added/upgraded pinned package POST
 `https://api.osv.dev/v1/query` `{"package":{"name":..,"ecosystem":"PyPI"},"version":..}` (only package
@@ -303,21 +306,30 @@ Input: one finding + evidence + minimal context. Deterministic re-check with the
 cycle on cited edges; re-run the single Semgrep rule on the single file; re-measure the cited function) → LLM decides
 keep/downgrade/drop. One pass per finding; top-N by severity only; total loop cap 1. Ablation A1 measures its value.
 
-## 13. Safeguards instead of a sandbox (decision D8: no Docker)
-Analysed code is untrusted. Without a container, the protection comes from these rules, all enforced in code and tests:
-- Never install, import, `exec` or run the analysed repository's code (no `pip install -e`, no `pytest` on it). Only parse
-  (tree-sitter) and run Semgrep.
-- Subprocesses: argument lists only (never `shell=True`), timeouts on every call, minimal environment (do not pass `.env`
-  secrets or API keys to Semgrep, git or any analyser).
-- Worktrees are treated as read-only: analysers only read them. Resolve every path against the worktree root, ignore
-  symlinks that leave the tree, cap file size and file count, put timeouts on parsing.
-- Semgrep: `--metrics=off`, `--disable-version-check`, vendored rules in `rules/` (no network needed at run time).
-- LLM, GitHub and OSV calls happen only in the orchestrator process, never inside analysers. Secrets are redacted and
-  never put in prompts. PR text is delimited as untrusted data; verdict and score are computed by code.
-- The report states this limitation: no container isolation in the MVP.
-Docker isolation (no network, read-only mounts, resource limits) is a *(deferred)* increment for after the whole project
-is finished. Do NOT create a Dockerfile or `docker/` folder now. Keeping analysers as pure functions of two directories
-makes wrapping them in a container later mechanical.
+## 13. Analyser sandbox and host safeguards (decision D8)
+Analysed code is untrusted. In `SANDBOX_MODE=docker` (default), deterministic analysers run inside an ephemeral
+Docker container (`docker/Dockerfile.sandbox`) while ingestion, LangGraph orchestration, Verifier, Synthesizer, and
+all LLM/GitHub/OSV calls stay on the host:
+- **Container hardening:** `--rm -i --pull=never --network none --read-only --tmpfs /tmp:rw,size=256m,noexec,nosuid`,
+  `--cap-drop ALL --security-opt no-new-privileges`, `--cpus 2 --memory 2g --memory-swap 2g --pids-limit 256`,
+  `--user 10001:10001`, `--label org.prreview.sandbox=1`, minimal explicit env (`HOME=/tmp`, `PYTHONDONTWRITEBYTECODE=1`,
+  telemetry disabled, no host env or secrets).
+- **Read-only mounts:** only `base` (`/work/base`), `head` (`/work/head`), and optional `architecture.yaml`
+  (`/work/architecture.yaml`) via `--mount type=bind,...,readonly`; sources must resolve inside `PRREVIEW_WORKDIR`.
+  Never mount the project directory, home directory, `.env`, `.ssh`, or `docker.sock`; never use `--privileged`.
+- **Output & timeout bounds:** host reads stdout/stderr incrementally (5 MB stdout / 256 KB stderr caps), validates
+  `AgentReport` with Pydantic, enforces `SANDBOX_TIMEOUT_S` + `docker rm -f` in `finally`, plus `signal.alarm`
+  inside the container entrypoint.
+- **Host-side process safeguards (always active, including ingestion and `SANDBOX_MODE=none`):**
+  - Never install, import, `exec`, or run the analysed repository's code. Only parse it (tree-sitter, lizard/radon)
+    and run Semgrep.
+  - Subprocesses use argument lists only (never `shell=True`), timeouts, minimal environment, `-c core.hooksPath=/dev/null`,
+    `--no-ext-diff`, `--no-textconv`.
+  - Resolve every path inside the worktree, ignore symlinks leaving it, cap file size/count/lines.
+  - Semgrep uses `--metrics=off`, `--disable-version-check`, and vendored `rules/`. Secrets are redacted and never sent
+    to an LLM. PR text is delimited as `<untrusted>` data; verdict and score are computed by code.
+  - `SANDBOX_MODE=none` runs the same analyser function in-process with a visible warning and `metrics["sandboxed"] = 0`
+    (never silently falls back when `SANDBOX_MODE=docker` fails).
 
 ## 14. Optimisation checklist
 Zero-token path for clean PRs · model routing · compact inputs · batching findings in one triage call · LLM and tool

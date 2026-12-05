@@ -1,18 +1,16 @@
 # ROADMAP.md — 2-week plan (hard deadline 2026-12-14) with exit tests
 
 Order matters more than dates: **deterministic core first, LLM second, evaluation early, extras last.**
-Start: **2026-12-02 = Day 1**. **Internal deadline: 2026-12-13. Hard submission deadline: 2026-12-14** (buffer only on Dec 14). Check boxes as items are completed (the agent updates this file and `docs/PROGRESS.md`).
+Start: **2026-12-02 = Day 1**. Re-dated on **2026-12-05** to fit Phase 1.5 (analyser sandbox). **Internal deadline: 2026-12-13. Hard submission deadline: 2026-12-14** (buffer only on Dec 14). Check boxes as items are completed (the agent updates this file and `docs/PROGRESS.md`).
 
-**No Docker in this plan (decision D8).** Isolation is done with process-level safeguards (see
-`docs/PROJECT_SPEC.md` section 13). Docker is a post-MVP increment, only after every deliverable below is done.
+**Docker scope (decision D8):** Docker is used ONLY as an ephemeral sandbox for the analysers that read PR code (`SANDBOX_MODE=docker`, default). Ingestion, LangGraph, Ollama/LLM calls, Verifier, Synthesizer, and pure-logic tests stay on the host. `SANDBOX_MODE=none` remains an explicit fallback.
 
 ## What was cut to fit the deadline
-Kept (MVP): ingestion, Dependency Analyst (AR1, AR2, AR3, AR4, AR6), Debt Detector (complexity delta + tests-touched),
-Security Reviewer (Semgrep baseline + secrets), rule-based router, **Verifier** (reflection with external evidence,
-max 1 loop), synthesizer with code-computed score and verdict, injection benchmark (AR1, AR2/AR6, AR3, SEC + negative
-controls), baselines B0, B1, B3, ablations **A2 and A1**, and live demo.
-Deferred (listed as future work in the report): AR5, AR7, AR8 detectors, hotspots, duplication, OSV, LLM router,
-ablations A3–A5, baseline B2, natural-PR mining, CodeReviewer study, MCP, GitHub bot, JS/TS, **Docker**.
+Kept (MVP): ingestion, ephemeral Docker analyser sandbox, Dependency Analyst (AR1, AR2, AR3, AR4, AR6), Debt Detector (deterministic complexity delta + tests-touched), Security Reviewer (Semgrep double-scan + secrets + triage), rule-based router, **Verifier** (reflection with external evidence, max 1 loop), synthesizer with code-computed score and verdict, injection benchmark (AR1, AR2/AR6, AR3, SEC + negative controls), baselines B0, B1, B3, ablations **A2 and A1**, and live demo (`SANDBOX_MODE=docker`).
+Cut from the cut-list on Dec 5 to accommodate Phase 1.5 and finish Phase 2 by Dec 6:
+1. **Cut #1:** LLM step of the Debt agent (Debt Detector stays purely deterministic).
+2. **Cut #2 (partial):** LLM steps of the SWE-bench check (the deterministic-only 10-triple sandboxed check is kept on Dec 12).
+Deferred (listed as future work in the report): Debt LLM step, SWE-bench LLM steps, AR5, AR7, AR8 detectors, hotspots, duplication, OSV, LLM router, ablations A3–A5, baseline B2, natural-PR mining, CodeReviewer study, MCP, GitHub bot, JS/TS.
 
 ## Phase 1 — Foundations (Dec 2–3 — Done)
 - [x] DECISIONS.md reviewed; open questions sent to the professor (format, deadline, framework, demo, provider limits)
@@ -25,7 +23,14 @@ ablations A3–A5, baseline B2, natural-PR mining, CodeReviewer study, MCP, GitH
 - [x] Datasets: SWE-bench lite + subset manifest + 2–3 repos (docs/DATASETS.md); skip CodeReviewer for now
 **Exit test:** `ingest` works on every toy branch; unit tests pass; `PRContext` validates.
 
-## Phase 2 — Dependency Analyst (Dec 4–5)
+## Phase 1.5 — Analyser Sandbox (Dec 5 — Done)
+- [x] `docker/Dockerfile.sandbox` + `docker/requirements.sandbox.txt` + `.dockerignore` (non-root uid `10001`, hash label)
+- [x] `src/prreview/sandbox.py` + `src/prreview/sandbox_entry.py` (`--network none`, `--read-only`, `--mount readonly`, `--pull=never`, output caps 5 MB / 256 KB, `docker rm -f` cleanup, `SANDBOX_MODE=docker|none`, `signal.alarm`)
+- [x] `prreview sandbox build`, `prreview sandbox selftest`, `prreview sandbox cleanup`
+- [x] Unit tests (no Docker) + `@pytest.mark.docker` integration tests (selftest isolation + forced timeout cleanup)
+**Exit test:** image builds cleanly, `prreview sandbox selftest` passes all isolation assertions, and unit + `@pytest.mark.docker` tests pass.
+
+## Phase 2 — Dependency Analyst (Dec 5–6)
 - [ ] tree-sitter import extraction (typing-only and lazy tagging), module index, resolution, stdlib/third-party classification
 - [ ] Graph build for base and head; delta (added/removed edges, new cycles with witness path), instability, blast radius
 - [ ] `architecture.yaml` loader, layer/forbidden checker (new-in-head only), AR3/AR4 thresholds
@@ -33,19 +38,17 @@ ablations A3–A5, baseline B2, natural-PR mining, CodeReviewer study, MCP, GitH
 - [ ] Optional: cross-check with `import-linter` on the toy repo
 **Exit test:** 100 % of planted AR1 and AR2/AR6 regressions found on toy repos, 0 on clean branches.
 
-## Phase 3 — Debt + Security, deterministic then LLM (Dec 6–7)
-- [ ] Dec 6, Debt: function metrics before/after (lizard or radon), repository-relative threshold, tests-touched
-- [ ] Dec 6, Security: small vendored Semgrep rule set in `rules/` (SQL concat, `shell=True`, unsafe `yaml.load`, `eval`,
-      weak hash), baseline scan, fingerprint diff, snippet reading, secret scan on added lines with redaction
-- [ ] Semgrep needs Linux/macOS/WSL2. If it is unavailable the Security agent returns a `partial` report with the
-      secret scan only (invariant 6), and says so
-- [ ] Dec 7: LLM explainer for dependency findings, LLM triage for security (closed schemas, FakeLLM tests),
+## Phase 3 — Debt + Security, deterministic then LLM (Dec 7)
+- [ ] Debt (deterministic only; cut #1): function metrics before/after (lizard or radon), repository-relative threshold, tests-touched
+- [ ] Security: small vendored Semgrep rule set in `rules/` (SQL concat, `shell=True`, unsafe `yaml.load`, `eval`,
+      weak hash), double-scan + fingerprint diff inside sandbox, snippet reading, secret scan on added lines with redaction
+- [ ] LLM explainer for dependency findings, LLM triage for security (closed schemas, FakeLLM tests),
       mini prompt-injection test suite (at least 5 strings)
 **Exit test:** each analyst runs standalone on every toy branch: planted vulnerabilities found, clean branches quiet.
 
 ## Phase 4 — Orchestration & Verifier (Dec 8–9)
-- [ ] Dec 8: LangGraph assembly, rule-based router, 3 parallel analysts, join, merge pipeline, synthesizer,
-      scoring and verdict by code, Markdown report, CLI `prreview review`
+- [ ] Dec 8: LangGraph assembly, rule-based router, 3 parallel analysts (via `run_agent_sandboxed`), join, merge pipeline,
+      synthesizer, scoring and verdict by code, Markdown report, CLI `prreview review`
 - [ ] Dec 9: **Verifier** (required: deterministic re-check + LLM keep/downgrade/drop, max 1 loop) +
       failure-policy tests (kill a tool, invalid JSON, budget exceeded, oversized PR) + first full review
 **Exit test:** one command gives the full review on a toy branch in under ~1 minute; killing a tool gives a partial report.
@@ -58,24 +61,27 @@ ablations A3–A5, baseline B2, natural-PR mining, CodeReviewer study, MCP, GitH
 
 ## Phase 6 — Final evaluation (Dec 12)
 - [ ] Dec 12: Collect B3, A2, and A1 results on TEST, compute bootstrap CIs, cost and latency (p50/p95) from traces,
-      small SWE-bench check (10–20 triples for false-positive rate, cost and latency), README one-command reproduce
+      minimal SWE-bench check (10 triples from `data/swe-bench/triples.json`, deterministic analysers only through
+      the sandbox, no LLM: report false-positive rate of severity >= medium per gold PR, time per PR, and number of
+      modules), README one-command reproduce
 **Exit test:** all tables generated by one script; written error analysis.
 
 ## Phase 7 — Report, live demo & submission (Dec 13–14)
 - [ ] Dec 13 (internal deadline): Report (limitations stated honestly: Python only, synthetic injections, deferred items,
-      no container isolation), slides, live-demo rehearsal with warm Ollama and pre-filled LLM cache, release tag.
+      host-only ingestion/LLM with sandboxed analysers), slides, live-demo rehearsal with `SANDBOX_MODE=docker`, warm
+      Ollama, and pre-filled LLM cache, release tag.
       **Demo-readiness checklist:**
-      - [ ] Toy repo verified on clean branch, cycle branch (`regress/ar1-cycle`), and SQL injection branch (`regress/sec-sql-injection`)
+      - [ ] Toy repo verified on clean branch, cycle branch (`regress/ar1-cycle`), and SQL injection branch (`regress/sec-sql-injection`) with `SANDBOX_MODE=docker`
+      - [ ] `prreview sandbox selftest` passes and sandbox image is built
       - [ ] `OLLAMA_KEEP_ALIVE` set (model kept warm in memory)
       - [ ] LLM cache pre-filled for demo branches
       - [ ] Fallback screen recording ready
 - [ ] Dec 14 (hard submission deadline): submission day, buffer only.
 **Exit test:** a clean clone reproduces the main table; defense rehearsed.
 
-## If you fall behind (cut in this order)
-1. LLM step of the Debt agent  2. SWE-bench check  3. AR3 from the benchmark  4. benchmark size down to about 40 examples.
-Never cut: the Verifier (with A1), the injection benchmark, the evaluation table, the report, the live demo.
+## If you fall behind further (remaining cut order)
+1. ~~LLM step of the Debt agent~~ *(already cut on Dec 5)*  2. Minimal deterministic SWE-bench check  3. AR3 from the benchmark  4. benchmark size down to about 40 examples.
+Never cut: the analyser sandbox, the Verifier (with A1), the injection benchmark, the evaluation table, the report, the live demo.
 
 ## After Dec 14 (only if everything above is done)
-Docker sandbox · AR5/AR7/AR8 · hotspots and duplication · OSV · ablations A3–A5 and baseline B2 · natural PRs from the
-GitHub API · CodeReviewer taxonomy (50–200 comments) · MCP servers · GitHub bot with HITL · JS/TS.
+Debt LLM step · SWE-bench LLM steps · AR5/AR7/AR8 · hotspots and duplication · OSV · ablations A3–A5 and baseline B2 · natural PRs from the GitHub API · CodeReviewer taxonomy (50–200 comments) · MCP servers · GitHub bot with HITL · JS/TS.

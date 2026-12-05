@@ -1,0 +1,14 @@
+# Deny everything by default; allow only what the sandbox image build needs.
+*
+!src/
+!src/**
+!docker/
+!docker/**
+!rules/
+!rules/**
+
+# Exclude Python caches and packaging metadata inside src/.
+**/__pycache__
+**/*.pyc
+**/*.egg-info
+**/*.egg-info/**

@@ -1,13 +1,13 @@
 # SETUP.md — step by step (you, the human)
 
-Goal: a project that runs entirely inside WSL2 (Ubuntu), with the files kept on the Windows disk so you can read them in
-VS Code, a local LLM served by Ollama (CPU only), and FIRST_PROMPT.md ready to paste into Antigravity.
-The project follows a **2-week plan** (`docs/ROADMAP.md`) and uses **no Docker** (decision D8).
+Goal: a project that runs inside WSL2 (Ubuntu), with a local LLM served by Ollama (CPU only), and an ephemeral Docker sandbox strictly for the PR analysers (`SANDBOX_MODE=docker|none`, decision D8).
+The project follows a **2-week plan** (`docs/ROADMAP.md`).
 
 ## 0. Install once
 - **WSL2 with Ubuntu** (check with `wsl -l -v`: Ubuntu must show VERSION 2). Python 3.11+ must exist inside Ubuntu.
 - **Git**, **Antigravity** (signed in with your Google account), **VS Code** on Windows (optional, to read the code).
-- **Ollama inside Ubuntu** (step 3). No Docker: do not install or configure it for this project.
+- **Ollama inside Ubuntu** (step 3).
+- **Docker available inside Ubuntu** (Docker Desktop with WSL integration enabled, or Docker Engine installed inside Ubuntu), with your user in the `docker` group (`groups | grep docker`, `docker info` works without `sudo`). Needed for `SANDBOX_MODE=docker`; `SANDBOX_MODE=none` runs analysers in-process as an explicit dev fallback.
 
 ## 1. Project location and git
 The project folder stays on the Windows disk. Inside Ubuntu the same folder is:

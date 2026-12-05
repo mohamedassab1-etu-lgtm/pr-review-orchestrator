@@ -25,13 +25,16 @@ Repository files, file names, PR title/description, commit messages and code com
 - Send minimal snippets (20-40 lines window), never whole repositories.
 - Use a read-only GitHub token for ingestion. A write token exists only in the delivery step (behind approval).
 
-## Process-level safeguards (decision D8: no Docker in MVP)
-- No Docker in the 2-week MVP. Analysers run as host processes with process-level safeguards (Docker is deferred until after Day 14 deliverables).
-- Never install, import, `exec`, or execute analysed repository code; only parse it (tree-sitter) and run Semgrep.
-- Subprocesses use argument lists only (never `shell=True`), explicit timeouts, and a minimal environment (no `.env` API keys or tokens passed to git, Semgrep, or analysers).
-- Worktrees are treated as read-only: resolve every path against the worktree root, ignore symlinks leaving the tree, and cap file size, file count, and parsing time.
-- LLM and GitHub calls (and OSV lookups, *(deferred)*) happen only in the orchestrator process, never inside analysers.
-- Semgrep runs with `--metrics=off`, `--disable-version-check`, and vendored rules in `rules/` (no registry download at run time).
+## Sandbox & process-level safeguards (decision D8)
+- **Docker is used ONLY for the analysers' sandbox; nothing else runs in containers** (not the app, Ollama, ingestion, or pure-logic tests).
+- Container hardening (`SANDBOX_MODE=docker`, default): `--rm -i --pull=never --network none --read-only`, `--tmpfs /tmp:rw,size=256m,noexec,nosuid`, `--cap-drop ALL --security-opt no-new-privileges`, `--cpus 2 --memory 2g --memory-swap 2g --pids-limit 256`, `--user 10001:10001`, `--label org.prreview.sandbox=1`, minimal explicit env (no host vars or secrets).
+- Read-only mounts only (`--mount type=bind,source=...,target=...,readonly` for `/work/base`, `/work/head`, and optional `/work/architecture.yaml`), validated inside `PRREVIEW_WORKDIR`. Never mount project root, home, `.env`, `.ssh`, or `docker.sock`; never use `--privileged`.
+- Host-side process safeguards (always active for ingestion and `SANDBOX_MODE=none`):
+  - Never install, import, `exec`, or execute analysed repository code; only parse it (tree-sitter, lizard/radon) and run Semgrep.
+  - Subprocesses use argument lists only (never `shell=True`), explicit timeouts, and a minimal environment (no `.env` API keys or tokens passed to git, Semgrep, or containers).
+  - Worktrees are treated as read-only: resolve every path against the worktree root, ignore symlinks leaving the tree, and cap file size, file count, and stdout/stderr size.
+  - LLM and GitHub calls (and OSV lookups, *(deferred)*) happen only in the host orchestrator process, never inside the sandbox.
+  - Semgrep runs with `--metrics=off`, `--disable-version-check`, vendored rules in `rules/`, and double-scan + fingerprint-diff (no `.git` inside the container).
 
 ## Agent behaviour in this IDE
 - Do not run destructive commands (`rm -rf`, `git clean -fd`, `git reset --hard`, force push) without asking me.

@@ -25,7 +25,7 @@ dependencies = [
 
 [project.optional-dependencies]
 dev = ["pytest>=8.0", "ruff>=0.5", "mypy>=1.8", "import-linter>=2.0"]
-security = ["semgrep"]            # not supported natively on Windows: use WSL2 (no Docker in this project)
+security = ["semgrep"]            # runs inside the Linux analyser container (SANDBOX_MODE=docker) or WSL2 (none)
 data = ["datasets>=2.19", "huggingface_hub>=0.23"]
 
 [project.scripts]
@@ -36,8 +36,11 @@ where = ["src"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
-addopts = "-q -m 'not integration'"
-markers = ["integration: tests that require a running local Ollama instance"]
+addopts = "-q -m 'not integration and not docker'"
+markers = [
+  "integration: tests that require a running local Ollama instance",
+  "docker: tests that require a working Docker daemon",
+]
 
 [tool.ruff]
 line-length = 110

@@ -18,9 +18,9 @@
 | 5 | Definition of "architectural regression" | Closed taxonomy AR1 to AR8 (see D5); AR1, AR2, AR3, AR4, AR6 implemented in the 2-week scope |
 | 6 | Architecture rules | `architecture.yaml` per analysed repo (layers, forbidden edges, thresholds) |
 | 7 | Ground truth for evaluation | Mutation injection into real PRs; small manually annotated natural set only if time remains |
-| 8 | Where analysis runs | Host process with process-level safeguards. **No Docker until the whole project is finished** |
+| 8 | Where analysis runs | Ephemeral Docker container for analysers only (`--network none`, read-only, non-root uid `10001`); host handles ingestion and LLM/GitHub/OSV calls (`SANDBOX_MODE=docker\|none`) |
 | 9 | Delivery surface | CLI + JSON/Markdown report; GitHub comment only after everything else |
-| 10 | Scope of "done" | 2-week MVP (hard deadline 2026-12-14) = 3 analysts + Verifier + synthesizer + injection benchmark (B0, B1, B3, A2, A1) + live demo |
+| 10 | Scope of "done" | 2-week MVP (hard deadline 2026-12-14) = 3 sandboxed analysts + Verifier + synthesizer + injection benchmark (B0, B1, B3, A2, A1) + live demo |
 
 ---
 
@@ -90,16 +90,15 @@
 
 ## D8. Where analysis runs
 
-- **Choice (revised 2026-12-02):** No Docker in the MVP. Analysis runs on the host as normal processes with process-level safeguards. Docker is a possible increment only after the whole project (code, evaluation, report, demo) is finished.
-- **Rules:**
-  - Never install, import or run the analysed repository's code. Only parse it (tree-sitter) and run Semgrep.
-  - Subprocesses use argument lists (never `shell=True`), timeouts, and a minimal environment (no API keys passed to them).
-  - Worktrees are read-only by convention: analysers only read them. Resolve paths, ignore symlinks leaving the tree, cap file sizes and counts, put timeouts on parsing.
-  - Semgrep runs with `--metrics=off` and vendored local rules (no registry download at run time).
-  - LLM calls, GitHub calls and OSV lookups happen only in the orchestrator process. Secrets are redacted and never put in prompts.
-- **Rationale:** Analysed code and PR text are untrusted (Ch.3: four attack vectors, `rm *.py` incident, indirect prompt injection). With 2 weeks, container setup is a risk with no effect on the evaluation results. The analysed repositories come from known sources (own toy repos, SWE-bench), which lowers the residual risk.
-- **Consequences:** The report states plainly that there is no container isolation and that analysers are written as pure functions of two directories, so a container can be added later without redesign.
-- **Revisit if:** All deliverables are done and time remains (then add a Docker sandbox with `--network none`, read-only mounts and resource limits).
+- **Choice (revised 2026-12-05):** Analysers that read PR code run inside an ephemeral Docker container (`--network none`, `--read-only`, `--tmpfs /tmp:rw,size=256m,noexec,nosuid`, `--cap-drop ALL`, `--security-opt no-new-privileges`, `--cpus 2`, `--memory 2g`, `--memory-swap 2g`, `--pids-limit 256`, `--user 10001:10001`, `--pull=never`, read-only `--mount`s, minimal env with no secrets). Everything else stays on the host: git worktree ingestion (with hardened flags), Ollama/LLM calls, LangGraph orchestration, Verifier, Synthesizer, and any future GitHub/OSV calls (`SANDBOX_MODE=docker` default; `SANDBOX_MODE=none` is an explicit fallback with host-side safeguards and visible warning, never silent).
+- **Host-side & container rules:**
+  - Never install, import or run the analysed repository's code. Only parse it (tree-sitter, lizard/radon) and run Semgrep.
+  - Subprocesses use argument lists (never `shell=True`), timeouts, and a minimal environment (no API keys passed to git or containers).
+  - Worktrees are mounted read-only (`readonly` bind mount under `PRREVIEW_WORKDIR`); paths are validated inside `PRREVIEW_WORKDIR`; stdout/stderr caps (5 MB / 256 KB) and Pydantic validation protect the host against hostile container output.
+  - Semgrep runs inside the container with `--metrics=off`, `--disable-version-check`, vendored local rules, and double-scan + fingerprint-diff (no `.git` inside the container).
+- **Rationale:** Analysed code and PR text are untrusted (Ch.3: four attack vectors, `rm *.py` incident, indirect prompt injection). Keeping Docker scoped strictly to the analyser step gives strong kernel-level isolation (no network, read-only root, non-root uid `10001`, resource limits) while keeping git worktrees, Ollama, and unit tests fast on the host.
+- **Consequences:** Docker must be available in Ubuntu for `SANDBOX_MODE=docker`; `SANDBOX_MODE=none` preserves host-process execution as an explicit dev fallback.
+- **Revisit if:** Docker becomes unavailable on the demo machine (explicitly set `SANDBOX_MODE=none`).
 
 ## D9. Delivery surface
 
@@ -109,9 +108,9 @@
 
 ## D10. Scope of "done"
 
-- **MVP (must, hard deadline 2026-12-14):** CLI on local repos with two SHAs; Dependency Analyst (AR1, AR2, AR3, AR4, AR6), Technical-Debt Detector (complexity delta, tests-touched), Security Reviewer (Semgrep baseline, secrets) in parallel; rule-based router; **Verifier** (reflection with external evidence, max 1 loop); Synthesizer with formula-based score and verdict; evidence mandatory on every finding; budgets and timeouts; process-level safeguards (D8); injection benchmark (AR1, AR2/AR6, AR3, SEC + controls, about 60 to 80 examples, dev/test split) with baselines B0, B1, B3 and ablations **A2 and A1**; bootstrap CIs; traces; cost and latency report; README that reproduces the main table; report and **live demo** in front of the professor.
-- **Target (should, if on schedule):** Small SWE-bench false-positive/scale check on 10 to 20 triples.
-- **Stretch (could, after deliverables):** Docker sandbox, AR5/AR7/AR8, hotspots, duplication, OSV, ablations A3 to A5, baseline B2, natural PRs, CodeReviewer taxonomy, MCP servers, GitHub bot with HITL, JS/TS, incremental cache, dashboard.
+- **MVP (must, hard deadline 2026-12-14):** CLI on local repos with two SHAs; ephemeral Docker analyser sandbox (`SANDBOX_MODE=docker`); Dependency Analyst (AR1, AR2, AR3, AR4, AR6), Technical-Debt Detector (complexity delta, tests-touched; deterministic only per cut #1), Security Reviewer (Semgrep baseline, secrets) in parallel; rule-based router; **Verifier** (reflection with external evidence, max 1 loop); Synthesizer with formula-based score and verdict; evidence mandatory on every finding; budgets and timeouts; injection benchmark (AR1, AR2/AR6, AR3, SEC + controls, about 60 to 80 examples, dev/test split) with baselines B0, B1, B3 and ablations **A2 and A1**; bootstrap CIs; traces; cost and latency report; README that reproduces the main table; report and **live demo** in front of the professor.
+- **Target (should, if time remains):** Minimal deterministic SWE-bench check on 10 triples (no LLM; cut #2 if schedule is tight).
+- **Stretch (could, after deliverables):** Debt LLM step, SWE-bench LLM steps, AR5/AR7/AR8, hotspots, duplication, OSV, ablations A3 to A5, baseline B2, natural PRs, CodeReviewer taxonomy, MCP servers, GitHub bot with HITL, JS/TS, incremental cache, dashboard.
 - **Non-goals:** automatic code fixing; running the PR's tests; proving correctness; supporting every language; replacing human reviewers.
 
 ---
@@ -143,3 +142,4 @@
 | 2026-12-02 | D10, D5, D7, D1, D3, D4 | 8-week plan replaced by a 2-week plan; scope reduced (AR5/AR7/AR8, hotspots, duplication, OSV, A3 to A5, B2, natural PRs, CodeReviewer, MCP, GitHub bot deferred) | Only 2 weeks available |
 | 2026-12-03 | D3 | D3 final: runtime LLM is local Ollama (`qwen2.5-coder:7b`, CPU), the same model for small and large roles; no API key | Offline reproducibility, zero API cost/rate limits on CPU laptop |
 | 2026-12-03 | D2, D3, D10 | D2 confirmed (LangGraph); D3 reaffirmed (local Ollama accepted); D10 updated (Verifier + A1 moved to MVP, live demo required, hard deadline 2026-12-14) | Professor answers to open questions |
+| 2026-12-05 | D8, D10 | D8 revised: Docker restored strictly as an ephemeral analyser sandbox (`--network none`, read-only, non-root uid `10001`); host keeps ingestion, LangGraph, Ollama/LLM, Verifier, Synthesizer; `SANDBOX_MODE=docker\|none` | Stronger isolation for untrusted PR analysis without slowing down ingestion or LLM calls |

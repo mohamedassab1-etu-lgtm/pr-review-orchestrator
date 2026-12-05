@@ -23,6 +23,9 @@ def test_load_settings_defaults_without_env_file() -> None:
     assert settings.max_files_per_agent == 200
     assert settings.tool_timeout_s == 120
     assert settings.run_timeout_s == 900
+    assert settings.sandbox_mode == "docker"
+    assert settings.sandbox_image == "prreview-sandbox:latest"
+    assert settings.sandbox_timeout_s == 180
     assert settings.github_token == ""
 
 
@@ -91,6 +94,9 @@ def test_load_settings_reads_dotenv_and_environ_overrides(tmp_path: Path) -> Non
         ("MAX_FILES_PER_AGENT", "0"),
         ("TOOL_TIMEOUT_S", "-5"),
         ("RUN_TIMEOUT_S", "0"),
+        ("SANDBOX_TIMEOUT_S", "0"),
+        ("SANDBOX_TIMEOUT_S", "bad"),
+        ("SANDBOX_MODE", "podman"),
         ("LLM_TEMPERATURE", "nope"),
         ("LLM_TEMPERATURE", "-0.1"),
     ],

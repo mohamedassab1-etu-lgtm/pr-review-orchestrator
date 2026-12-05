@@ -2,15 +2,27 @@
 
 from __future__ import annotations
 
+import json
 import logging
+import shutil
 import sys
+import uuid
+from dataclasses import replace
 from pathlib import Path
 from typing import Annotated
 
 import typer
 from pydantic import ValidationError
 
+from prreview.config import SandboxMode, load_settings
 from prreview.nodes.ingest import IngestError, cleanup_worktrees, ingest_local
+from prreview.sandbox import (
+    SandboxError,
+    cleanup_sandbox_containers,
+    ensure_image,
+    run_selftest_sandboxed,
+)
+from prreview.schemas import PRContext
 
 logger = logging.getLogger(__name__)
 
@@ -21,6 +33,11 @@ app = typer.Typer(
     help="Multi-agent PR review and architectural regression detection.",
     no_args_is_help=True,
 )
+sandbox_app = typer.Typer(
+    help="Manage and verify the ephemeral analyser Docker sandbox.",
+    no_args_is_help=True,
+)
+app.add_typer(sandbox_app, name="sandbox")
 
 
 def _configure_stderr_logging() -> None:
@@ -91,5 +108,90 @@ def ingest(
         if cleanup:
             cleanup_worktrees(repo, [Path(ctx.base_dir), Path(ctx.head_dir)])
     except (IngestError, ValidationError, ValueError, OSError) as exc:
+        typer.echo(_format_single_line_error(exc), err=True)
+        raise typer.Exit(code=1) from None
+
+
+@sandbox_app.command("build")
+def sandbox_build(
+    force: Annotated[
+        bool,
+        typer.Option("--force", help="Force rebuild even if the source/deps hash matches."),
+    ] = False,
+) -> None:
+    """Build or verify the analyser Docker sandbox image."""
+    _configure_stderr_logging()
+    try:
+        settings = load_settings()
+        sandbox_hash = ensure_image(settings, force=force)
+        typer.echo(json.dumps({"image": settings.sandbox_image, "sandbox_hash": sandbox_hash}, indent=2))
+    except (SandboxError, ValueError, OSError) as exc:
+        typer.echo(_format_single_line_error(exc), err=True)
+        raise typer.Exit(code=1) from None
+
+
+@sandbox_app.command("selftest")
+def sandbox_selftest(
+    mode: Annotated[
+        str | None,
+        typer.Option("--mode", help="Override SANDBOX_MODE ('docker' or 'none')."),
+    ] = None,
+) -> None:
+    """Run isolation self-checks inside the analyser sandbox and print JSON."""
+    _configure_stderr_logging()
+    selftest_root: Path | None = None
+    try:
+        settings = load_settings()
+        if mode is not None:
+            normalized = mode.strip().lower()
+            if normalized not in ("docker", "none"):
+                raise ValueError(f"Invalid --mode {mode!r}: expected 'docker' or 'none'")
+            typed_mode: SandboxMode = normalized  # type: ignore[assignment]
+            settings = replace(settings, sandbox_mode=typed_mode)
+
+        selftest_base = settings.prreview_workdir / "_selftest"
+        selftest_base.mkdir(parents=True, exist_ok=True)
+        selftest_base.chmod(0o755)
+
+        selftest_root = selftest_base / uuid.uuid4().hex[:12]
+        base_dir = selftest_root / "base"
+        head_dir = selftest_root / "head"
+        base_dir.mkdir(parents=True, exist_ok=True)
+        head_dir.mkdir(parents=True, exist_ok=True)
+        # Ensure uid 10001 inside the container can read/list the empty mount points.
+        for folder in (selftest_root, base_dir, head_dir):
+            folder.chmod(0o755)
+
+        dummy_pr = PRContext(
+            repo="selftest",
+            base_sha="0000000",
+            head_sha="0000000",
+            base_dir=str(base_dir),
+            head_dir=str(head_dir),
+            changed_files=[],
+            languages={},
+        )
+        report = run_selftest_sandboxed(dummy_pr, settings=settings)
+        typer.echo(report.model_dump_json(indent=2))
+        if settings.sandbox_mode == "docker" and not report.passed:
+            raise typer.Exit(code=1)
+    except typer.Exit:
+        raise
+    except (SandboxError, ValidationError, ValueError, OSError) as exc:
+        typer.echo(_format_single_line_error(exc), err=True)
+        raise typer.Exit(code=1) from None
+    finally:
+        if selftest_root is not None and selftest_root.exists():
+            shutil.rmtree(selftest_root, ignore_errors=True)
+
+
+@sandbox_app.command("cleanup")
+def sandbox_cleanup() -> None:
+    """Force-remove any leftover containers labeled `org.prreview.sandbox=1`."""
+    _configure_stderr_logging()
+    try:
+        removed = cleanup_sandbox_containers()
+        typer.echo(json.dumps({"removed": removed}, indent=2))
+    except (SandboxError, OSError) as exc:
         typer.echo(_format_single_line_error(exc), err=True)
         raise typer.Exit(code=1) from None

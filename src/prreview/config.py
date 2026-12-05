@@ -7,8 +7,11 @@ import os
 from collections.abc import Mapping
 from dataclasses import dataclass, field
 from pathlib import Path
+from typing import Literal, cast
 
 from dotenv import dotenv_values
+
+SandboxMode = Literal["docker", "none"]
 
 
 @dataclass(frozen=True)
@@ -29,6 +32,9 @@ class Settings:
     run_timeout_s: int = 900
     prreview_workdir: Path = field(default_factory=lambda: Path("~/prreview-work").expanduser())
     trace_dir: Path = Path("reports/traces")
+    sandbox_mode: SandboxMode = "docker"
+    sandbox_image: str = "prreview-sandbox:latest"
+    sandbox_timeout_s: int = 180
     github_token: str = field(default="", repr=False)
 
 
@@ -67,6 +73,15 @@ def _parse_path(raw: str | None, default: str) -> Path:
     return Path(text).expanduser()
 
 
+def _parse_sandbox_mode(raw: str | None) -> SandboxMode:
+    if raw is None or raw.strip() == "":
+        return "docker"
+    mode = raw.strip().lower()
+    if mode not in ("docker", "none"):
+        raise ValueError(f"SANDBOX_MODE must be 'docker' or 'none', got {raw!r}")
+    return cast(SandboxMode, mode)
+
+
 def load_settings(
     env_file: Path | str | None = Path(".env"),
     environ: Mapping[str, str] | None = None,
@@ -84,7 +99,7 @@ def load_settings(
         Frozen ``Settings`` instance with validated numbers and expanded paths.
 
     Raises:
-        ValueError: If any numeric setting is unparseable or out of range.
+        ValueError: If any numeric setting or ``SANDBOX_MODE`` is invalid.
     """
     merged: dict[str, str | None] = {}
     if env_file is not None:
@@ -113,5 +128,8 @@ def load_settings(
         run_timeout_s=_parse_positive_int(merged.get("RUN_TIMEOUT_S"), "RUN_TIMEOUT_S", 900),
         prreview_workdir=_parse_path(merged.get("PRREVIEW_WORKDIR"), "~/prreview-work"),
         trace_dir=_parse_path(merged.get("TRACE_DIR"), "reports/traces"),
+        sandbox_mode=_parse_sandbox_mode(merged.get("SANDBOX_MODE")),
+        sandbox_image=_parse_str(merged.get("SANDBOX_IMAGE"), "prreview-sandbox:latest"),
+        sandbox_timeout_s=_parse_positive_int(merged.get("SANDBOX_TIMEOUT_S"), "SANDBOX_TIMEOUT_S", 180),
         github_token=(merged.get("GITHUB_TOKEN") or "").strip(),
     )

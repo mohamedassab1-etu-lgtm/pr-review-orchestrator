@@ -1,0 +1,22 @@
+FROM python:3.14.4-slim@sha256:2ca02f32b4d9d893863367ce07ec1972819f476dd38d8612f2a9cb6a41cbb727
+
+ARG SANDBOX_HASH=unknown
+LABEL org.prreview.sandbox="1" \
+      org.prreview.sandbox_hash="${SANDBOX_HASH}"
+
+RUN groupadd --gid 10001 sandbox \
+    && useradd --uid 10001 --gid 10001 --no-create-home --shell /usr/sbin/nologin sandbox
+
+COPY docker/requirements.sandbox.txt /tmp/requirements.sandbox.txt
+RUN pip install --no-cache-dir -r /tmp/requirements.sandbox.txt \
+    && rm -f /tmp/requirements.sandbox.txt
+
+COPY src/ /app/src/
+
+ENV PYTHONPATH=/app/src \
+    PYTHONDONTWRITEBYTECODE=1 \
+    PYTHONUNBUFFERED=1 \
+    HOME=/tmp
+
+WORKDIR /app
+USER 10001:10001
