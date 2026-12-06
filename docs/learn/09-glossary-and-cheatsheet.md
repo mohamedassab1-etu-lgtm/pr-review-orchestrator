@@ -1,0 +1,219 @@
+# Part 09 — Alphabetical Glossary, Daily Cheat Sheet, and One-Page Architecture Map
+
+Use this file as your quick reference while coding and right before your defense.
+
+---
+
+## 1. Alphabetical Glossary (One Line Each)
+
+- **`addopts`**: Default command-line flags (`-q -m 'not integration and not docker'`) configured in `pyproject.toml` for every `pytest` run.
+- **Ancestor (Git)**: A commit `A` reachable by walking backward through parent commits from `B` (verified with `git merge-base --is-ancestor`).
+- **`Annotated`**: Python typing wrapper (`Annotated[T, meta]`) used in `ReviewState` to attach LangGraph's `operator.add` reducer to `reports`.
+- **`AR1`–`AR8`**: Closed taxonomy of Architectural Regressions (`AR1` cycle, `AR2` layer violation, `AR3` coupling spike, `AR4` blast radius, `AR6` layer bypass; `AR5`/`AR7`/`AR8` deferred).
+- **`ast` (Abstract Syntax Tree)**: Tree representation of parsed Python source code (used in `test_toy_repo.py` without executing code).
+- **`BaseModel` (Pydantic)**: Base class providing runtime type validation, JSON parsing (`model_validate_json`), and JSON dumping (`model_dump_json`).
+- **Bind mount**: Docker option (`--mount type=bind,source=...,target=...,readonly`) exposing a host folder inside a container as read-only.
+- **Blast radius (`nx.ancestors`)**: Set of all modules that directly or transitively import a changed module (`len(ancestors) / N`).
+- **Blobless clone (`--filter=blob:none`)**: Git clone downloading commit history without file contents until specific commits are checked out.
+- **Branch (Git)**: A movable pointer naming one commit SHA (e.g., `main` or `regress/ar1-cycle`).
+- **`BudgetGuard` / `BudgetExceeded`**: Token and wall-clock counter (`budget.py`) that blocks *new* LLM calls once `MAX_TOKENS_PER_PR` or `RUN_TIMEOUT_S` is reached.
+- **`call_json`**: Single gate in `llm.py` calling `llm.chat()`, validating JSON with Pydantic, and retrying at most once on `ValidationError`.
+- **Canonical JSON**: JSON serialized with sorted keys and no extra whitespace (`sort_keys=True, separators=(",", ":")`) for deterministic hashing.
+- **`--cap-drop ALL` / `no-new-privileges`**: Docker security flags stripping all Linux kernel capabilities and blocking privilege escalation inside the sandbox.
+- **Closure**: An inner function that remembers variables from its enclosing function (how `@traced(...)` remembers `node_name` and `agent`).
+- **Commit (Git)**: Immutable snapshot of repository files, metadata (author, date), and parent commit pointer(s).
+- **`ContextVar`**: Thread/task-safe context variable (`_current_trace_logger`) sharing the active `TraceLogger` with decorated nodes.
+- **`core.hooksPath` / `core.quotePath`**: Git config flags set to `/dev/null` (blocks malicious repo hooks) and `false` (keeps UTF-8 filenames unescaped).
+- **Dataclass (`frozen=True`)**: Lightweight Python class (`Settings`, `ToyRepo`) whose fields cannot be reassigned after creation.
+- **Decorator**: `@wrapper` syntax replacing a function with a wrapped version (e.g., `@traced(...)` adds timing, logging, and error capture).
+- **Detached `HEAD`**: Git checkout pointing directly to a commit SHA rather than a branch name (used for worktrees).
+- **Deterministic**: Always producing identical outputs (SHAs, finding IDs, sorted lists) given identical inputs.
+- **Digest pinning (`@sha256:...`)**: Locking a Docker base image by its exact cryptographic SHA-256 hash instead of a mutable tag.
+- **Docker container**: A live, isolated Linux process instance created from a Docker image (`--rm` deletes it on exit).
+- **Docker image**: A read-only layered template built from `Dockerfile.sandbox` containing Python, `semgrep`, `tree-sitter`, and `src/`.
+- **`.dockerignore`**: Deny-by-default whitelist (`*`, `!src/`, `!docker/`, `!rules/`) keeping `.env`, `.git`, and `data/` out of `docker build`.
+- **`dotenv_values()`**: `python-dotenv` function reading `.env` into a Python dict without mutating process-wide `os.environ` (unlike `load_dotenv()`).
+- **Editable install (`pip install -e`)**: Installs `prreview` as a live link to `src/` so code edits take effect immediately without reinstalling.
+- **Ephemeral container**: Short-lived container (`--rm`) created for one analyser call and destroyed immediately afterward.
+- **Exit code**: Integer returned to the shell (`0` = success, `1` = handled failure, `2` = CLI usage error, `124` = `SIGALRM` timeout).
+- **`FakeLLM`**: Deterministic offline test double in `llm.py` returning scripted replies and recording every prompt sent.
+- **`Field` (Pydantic)**: Attaches validation constraints (`ge=0, le=1`, `min_length=1`) or `default_factory=list` to model fields.
+- **Fixture (`pytest`)**: Reusable test setup function (`toy_repo`, `tmp_path`, `tmp_path_factory`) injected via test function arguments.
+- **Fork bomb**: Denial-of-service attack spawning endless processes; blocked inside Docker by `--pids-limit 256`.
+- **`functools.wraps`**: Decorator helper copying the wrapped function's original name and docstring onto `wrapper`.
+- **`.gitignore`**: Lists untracked files/folders (`.env`, `data/`, `.cache/`, `reports/`) that Git must never commit.
+- **`HEAD` (Git)**: Reference pointing to the currently checked-out branch or commit SHA inside a worktree.
+- **`httpx` / `MockTransport`**: Modern HTTP client used by `OllamaLLM` to `POST /api/chat`, plus an in-memory transport for offline tests.
+- **Hunk (`-U0`)**: One contiguous changed block in `git diff -U0`, headed by `@@ -old +new_start,new_count @@`.
+- **Immutable**: Read-only after creation (`Settings`, `ToyRepo`, `--read-only` container root).
+- **`import-linter`**: Optional independent architecture oracle in `[dev]` extras used to cross-check layer/cycle detection.
+- **JSONL (JSON Lines)**: Log format (`TraceLogger`) where each line in `.jsonl` is a standalone valid JSON object.
+- **LangGraph**: Workflow orchestration framework chosen in **D2** for fixed-graph parallel fan-out, reducers, and bounded loops.
+- **Layer (architecture vs Docker)**: Either an ordered software tier (`interface` -> `application` -> `domain` -> `infrastructure`) or a cached step in `Dockerfile.sandbox`.
+- **`Literal`**: Typing construct restricting a field to an exact fixed set of strings (e.g., `Literal["A", "M", "D", "R"]`).
+- **`LLMCache` / `LLMError`**: Disk cache keyed by SHA-256 of `(model, system, user, params, json_schema)`, and the non-retried transport/server exception.
+- **`make_finding_id`**: Produces `"<category>:<16-hex-sha256>"` from canonical JSON without `default=str` (so `set` fails loudly).
+- **Manifest (`swebench_subset.json`)**: Small committed JSON file freezing the exact 60 SWE-bench PR IDs for reproducible evaluation.
+- **Marker (`pytest`)**: Tag (`@pytest.mark.docker`, `@pytest.mark.integration`) separating slow external-service tests from fast unit tests.
+- **`merge-base` (`base...head`)**: Most recent common ancestor of two commits; three-dot diff isolates only the PR's changes.
+- **`monkeypatch`**: Built-in `pytest` fixture temporarily swapping functions, dict entries, or environment variables during one test.
+- **`mypy`**: Static type checker verifying type annotations across `src/` and `tests/` without running the code.
+- **`--name-status` / `-M` / `-z`**: `git diff` flags outputting change letter + path (`--name-status`), pairing renames (`-M`), separated by NUL bytes (`-z`).
+- **`networkx.DiGraph`**: Directed graph class representing module imports (`u -> v` means "`u` imports `v`").
+- **NUL byte (`\x00`)**: Zero byte used by `git diff -z` (safe record delimiter) and binary file sniffing in `ingest.py`.
+- **Ollama (`/api/chat`)**: Local HTTP server running `qwen2.5-coder:7b` on CPU at `http://localhost:11434` (**D3**).
+- **`operator.add`**: Python `+` function used as LangGraph's list-concatenation reducer on `ReviewState.reports`.
+- **Option / Path injection**: Sneaking CLI flags (`--output=x`) or `../` escapes via untrusted SHAs/filenames; blocked by `validate_sha` and `safe_resolve_in_worktree`.
+- **`Popen` + `selectors`**: Non-blocking incremental subprocess reader in `sandbox.py` enforcing `5 MB` stdout / `256 KB` stderr caps in real time.
+- **`PRContext` / `AgentReport` / `Finding` / `FinalReview`**: Core Pydantic v2 data contracts in `schemas.py` connecting every pipeline stage.
+- **`Protocol`**: Structural typing interface (`LLM`) satisfied by any class implementing `.model` and `.chat(...)` without inheritance.
+- **`pyproject.toml`**: Standard Python project file declaring dependencies, CLI script entrypoints, `pytest`, and `ruff` config.
+- **`pytest` & `CliRunner`**: Automated test runner and Typer's in-process CLI test harness.
+- **`radon` / `lizard`**: Static code-complexity calculators installed in the sandbox for Phase 3's Debt Detector.
+- **`requirements.lock`**: Output of `pip freeze` pinning exact `==` versions of all 125 installed Python packages.
+- **`ReviewState`**: LangGraph `TypedDict(total=False)` holding shared state across nodes.
+- **`ruff`**: Fast Python linter and code formatter checking rules `E`, `F`, `I`, `B`, `UP`.
+- **`SANDBOX_MODE`**: Setting (`docker` default, or `none` explicit host-process fallback) controlling where analysers execute (**D8**).
+- **`sandbox_entry.py` / `selftest`**: In-container Python entrypoint dispatching analysers and running 9 isolation verification checks.
+- **`Semgrep`**: Offline static security scanner running inside the sandbox (Phase 3).
+- **SHA / SHA-256**: Git commit identifier (160-bit hex) and cryptographic hash function used for finding IDs, cache keys, and sandbox hashes.
+- **`SIGALRM`**: Unix timer signal used inside `sandbox_entry.py` to hard-exit (`os._exit(124)`) if a container exceeds `SANDBOX_TIMEOUT_S`.
+- **`src` layout**: Placing package code inside `src/prreview/` so tests only import the properly installed package.
+- **`STDOUT` vs `STDERR`**: Separate output streams—`STDOUT` carries pure JSON data; `STDERR` carries human logs, warnings, and 1-line errors.
+- **Structured output (`format`)**: Passing a Pydantic JSON schema to Ollama's `/api/chat` `"format"` field to constrain generated JSON.
+- **SWE-bench / Triple**: Real open-source GitHub PR dataset converted into `(repo_dir, base_sha, head_sha)` local Git commits for scale testing.
+- **Symlink**: Filesystem shortcut pointing to another path; rejected by `ingest.py` and `sandbox.py` to prevent escaping the worktree.
+- **`tmpfs`**: In-memory writable `/tmp` filesystem inside Docker (`size=256m,noexec,nosuid`).
+- **TOML**: Human-readable configuration format used by `pyproject.toml`.
+- **`traced()` / `TraceLogger`**: Decorator and JSONL writer recording `(ts, run_id, node, status, seconds, tokens, error)` per node without prompts.
+- **`tree-sitter`**: Safe, non-executing syntax parser used inside the sandbox to extract Python imports (Phase 2).
+- **`TypedDict`**: Type annotation describing a Python dictionary with fixed key names and value types (`ReviewState`).
+- **`Typer`**: CLI framework building `prreview ingest` and `prreview sandbox ...` from Python type hints.
+- **`ValidationError`**: Exception raised by Pydantic when JSON or arguments violate schema rules (retried once by `call_json`).
+- **Virtual environment (`venv`)**: Isolated Python directory (`~/.venvs/prreview`) kept outside the repository folder.
+- **Worktree (`git worktree`)**: Separate checked-out folder attached to the same `.git` database so `base` and `head` sit side-by-side.
+- **Zero-token path**: Optimization skipping LLM calls completely when deterministic tools find zero candidates.
+
+---
+
+## 2. Daily Command Cheat Sheet
+
+### Environment & Quality Checks (Every Session)
+```bash
+# 1. Activate the Linux venv (outside project folder)
+source ~/.venvs/prreview/bin/activate
+
+# 2. Lint, format, and type-check
+ruff check . && ruff format .
+mypy src tests
+
+# 3. Fast unit tests (skips integration & docker by default)
+pytest -q
+```
+
+### Live Toy Repo & Ingestion Demo
+```bash
+# Build a fresh deterministic toy repo in /tmp
+python3 scripts/make_toy_repo.py /tmp/toy-repo
+
+# Look up SHAs and ingest a planted cycle PR (with --cleanup)
+BASE=$(git -C /tmp/toy-repo/repo rev-parse main)
+HEAD=$(git -C /tmp/toy-repo/repo rev-parse regress/ar1-cycle)
+prreview ingest --repo /tmp/toy-repo/repo --base "$BASE" --head "$HEAD" --cleanup
+```
+
+### Analyser Docker Sandbox & Integration Checks
+```bash
+# Build/verify sandbox image, run 9 isolation checks, or clean up orphans
+prreview sandbox build
+prreview sandbox selftest
+prreview sandbox selftest --mode none   # explicit host fallback (NOT sandboxed)
+prreview sandbox cleanup
+
+# Explicit slow/external test markers (on Ubuntu with Docker / Ollama running)
+pytest -m docker
+pytest -m integration
+```
+
+### Ollama & Datasets Checks
+```bash
+# Verify local Ollama server is running
+curl http://localhost:11434/api/tags
+
+# Check dataset & SWE-bench triple status
+python3 scripts/download_datasets.py check
+```
+
+---
+
+## 3. One-Page "How Everything Connects" Diagram
+
+```
++-----------------------------------------------------------------------------+
+| GOVERNANCE & CONFIG (Human + Agent Guardrails)                              |
+|  DECISIONS.md (D1-D10)  |  AGENTS.md + .agents/rules/  |  pyproject.toml    |
+|  .env -> config.py (load_settings -> frozen Settings)  |  requirements.lock |
++-----------------------------------------------------------------------------+
+                                      |
+                                      v
++-----------------------------------------------------------------------------+
+| HOST ORCHESTRATOR PROCESS (`prreview` CLI / `__main__.py`)                  |
+|                                                                             |
+|  [1] INGESTION (src/prreview/nodes/ingest.py) [Host, hardened git]          |
+|      validate_sha -> safe_resolve_in_worktree -> _run_git (no hooks/env)    |
+|      ensure_worktree(base, head) -> git diff -M -z & -U0 -> filter & caps   |
+|      ===> validated PRContext JSON (STDOUT) + logs (STDERR)                 |
+|                                                                             |
+|  [2] ANALYSER BOUNDARY (src/prreview/sandbox.py) [D8]                       |
+|      SANDBOX_MODE=docker: validate mounts in PRREVIEW_WORKDIR               |
+|      rewrite base_dir->/work/base, head_dir->/work/head                     |
+|      _run_popen_capped (5MB stdout / 256KB stderr, timeout, docker rm -f)   |
+|          |                                                                  |
+|          v  STDIN (PRContext JSON)                                          |
+|      +-------------------------------------------------------------------+  |
+|      | EPHEMERAL DOCKER CONTAINER (Dockerfile.sandbox, uid 10001)        |  |
+|      | --network none --read-only --tmpfs /tmp(noexec) --cap-drop ALL    |  |
+|      | --cpus 2 --memory 2g --pids-limit 256 --mount ...,readonly        |  |
+|      |                                                                   |  |
+|      | sandbox_entry.py (SIGALRM timer -> os._exit(124))                 |  |
+|      |   - selftest (9 isolation checks -> SelftestReport JSON)          |  |
+|      |   - Phase 2-3: AGENT_REGISTRY (dependency / debt / security)      |  |
+|      +-------------------------------------------------------------------+  |
+|          |  STDOUT (validated by Pydantic: SelftestReport / AgentReport)    |
+|          v                                                                  |
+|                                                                             |
+|  [3] HOST INTELLIGENCE & OBSERVABILITY (Ready for Phases 2-4)               |
+|      - schemas.py: Finding (evidence>=1), make_finding_id, ReviewState      |
+|      - llm.py: LLM Protocol -> OllamaLLM (/api/chat) | FakeLLM              |
+|                LLMCache (sha256) + call_json (1 ValidationError retry)      |
+|      - budget.py: BudgetGuard (check_before_call; record_tokens never raises)|
+|      - trace.py: @traced() closure -> JSONL TraceRecord + failed fallback   |
++-----------------------------------------------------------------------------+
+                                      |
+                                      v
++-----------------------------------------------------------------------------+
+| VERIFICATION & BENCHMARK FIXTURES                                           |
+|  tests/fixtures/toy_repo.py (myapp: 10 main commits, 13 branches, expected) |
+|  eval/datasets/swebench_subset.json (60 frozen) -> data/swe-bench/triples   |
+|  pytest -q (fast offline) | pytest -m docker | pytest -m integration        |
++-----------------------------------------------------------------------------+
+```
+
+---
+
+## Check Questions (Answers at the bottom)
+
+1. Point to the three security boundaries on the one-page diagram that protect your laptop when analysing an untrusted repository, from `git` checkout all the way to the LLM output.
+2. What is the single command difference between running fast daily unit tests and running the live Docker isolation suite?
+3. Explain in 2 sentences how `schemas.py`, `llm.py`, `budget.py`, and `trace.py` cooperate when a Phase 2–4 analyst node runs.
+
+---
+
+<details>
+<summary>Answers to Check Questions (try answering before opening!)</summary>
+
+1. **(a) Ingestion (`ingest.py`):** disables git hooks (`core.hooksPath=/dev/null`), strips `.env` (`_minimal_git_env`), validates SHAs, rejects symlinks and `..` paths, and filters binary/huge/vendor files. **(b) Sandbox (`sandbox.py` + `Dockerfile.sandbox`):** runs analysers as non-root `10001` with `--network none`, `--read-only`, `--cap-drop ALL`, read-only mounts inside `PRREVIEW_WORKDIR`, byte-capped `Popen` reads, and timeouts. **(c) Host LLM & Schemas (`llm.py` + `schemas.py`):** untrusted code/text cannot invent findings or alter code-computed verdicts/scores, and `call_json` enforces strict Pydantic validation.
+2. Daily unit tests run with `pytest -q` (which applies `addopts = "-q -m 'not integration and not docker'"`), while the live Docker suite runs with `pytest -m docker` (overriding the default `-m` filter).
+3. `@traced()` wraps the analyst node to time it, catch crashes into a failed `AgentReport`, and write a prompt-free JSONL line via `TraceLogger`. Inside the node, any LLM step goes through `call_json()`, which checks `BudgetGuard`, checks `LLMCache`, validates the reply against a Pydantic schema from `schemas.py` (retrying at most once), and records tokens without raising.
+
+</details>
