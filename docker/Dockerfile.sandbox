@@ -1,9 +1,5 @@
 FROM python:3.14.4-slim@sha256:2ca02f32b4d9d893863367ce07ec1972819f476dd38d8612f2a9cb6a41cbb727
 
-ARG SANDBOX_HASH=unknown
-LABEL org.prreview.sandbox="1" \
-      org.prreview.sandbox_hash="${SANDBOX_HASH}"
-
 RUN groupadd --gid 10001 sandbox \
     && useradd --uid 10001 --gid 10001 --no-create-home --shell /usr/sbin/nologin sandbox
 
@@ -20,3 +16,7 @@ ENV PYTHONPATH=/app/src \
 
 WORKDIR /app
 USER 10001:10001
+
+ARG SANDBOX_HASH=unknown
+LABEL org.prreview.sandbox="1" \
+      org.prreview.sandbox_hash="${SANDBOX_HASH}"

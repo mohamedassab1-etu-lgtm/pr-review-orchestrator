@@ -298,17 +298,36 @@ def build_docker_command(
 
 
 def _remove_container(container_name: str) -> None:
-    try:
-        subprocess.run(
-            ["docker", "rm", "-f", container_name],
-            env=_minimal_docker_env(),
-            capture_output=True,
-            timeout=10,
-            shell=False,
-            check=False,
-        )
-    except (OSError, subprocess.TimeoutExpired):
-        logger.warning("Failed to force-remove container %s", container_name)
+    deadline = time.monotonic() + 10.0
+    while time.monotonic() < deadline:
+        try:
+            rm_proc = subprocess.run(
+                ["docker", "rm", "-f", container_name],
+                env=_minimal_docker_env(),
+                capture_output=True,
+                text=True,
+                timeout=10,
+                shell=False,
+                check=False,
+            )
+            if rm_proc.returncode == 0 or "No such container" in rm_proc.stderr:
+                return
+            # Wait briefly if `--rm` already triggered asynchronous removal on the daemon.
+            ps_proc = subprocess.run(
+                ["docker", "ps", "-aq", "--filter", f"name=^/{container_name}$"],
+                env=_minimal_docker_env(),
+                capture_output=True,
+                text=True,
+                timeout=5,
+                shell=False,
+                check=False,
+            )
+            if ps_proc.returncode == 0 and not ps_proc.stdout.strip():
+                return
+            time.sleep(0.2)
+        except (OSError, subprocess.TimeoutExpired):
+            logger.warning("Failed to force-remove container %s", container_name)
+            return
 
 
 def _run_popen_capped(

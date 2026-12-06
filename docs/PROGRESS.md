@@ -2,9 +2,9 @@
 
 ## Current status
 - Plan: 2 weeks, start 2026-12-02, internal deadline 2026-12-13, **hard deadline 2026-12-14** (buffer only on Dec 14). Docker is used ONLY as an ephemeral sandbox for PR analysers (`SANDBOX_MODE=docker`, decision D8).
-- Day / phase: Day 4 (Dec 5) — Phase 1.5 complete; starting Phase 2 (Dependency Analyst)
-- Done: Phase 1 complete; D8 revised to ephemeral Docker analyser sandbox; `DECISIONS.md`, `ROADMAP.md` (re-dated Dec 5–14 with cuts #1 Debt LLM step and #2 SWE-bench check), `PROJECT_SPEC.md`, `SETUP.md`, `AGENTS.md`, `02-security-sandbox.md`, and `pyproject.toml` updated; Phase 1.5 complete (`docker/Dockerfile.sandbox` pinned by digest on `python:3.14.4-slim`, `requirements.sandbox.txt`, `.dockerignore`, `sandbox.py`, `sandbox_entry.py`, `prreview sandbox build|selftest|cleanup`, unit + `@pytest.mark.docker` tests passing).
-- Next: Phase 2 — Dependency Analyst (`src/prreview/agents/dependency/`), finishing by Dec 6.
+- Day / phase: Day 5 (Dec 6) — Phase 2 complete; ready for Phase 3 (Debt + Security deterministic)
+- Done: Phase 1 & 1.5 complete; Phase 2 complete (`src/prreview/agents/dependency/`: `parse.py`, `resolve.py`, `metrics.py`, `layers.py`, `agent.py`; registered in `sandbox_entry.py`; `prreview deps` CLI; Dockerfile layer-cache & `_remove_container` race fixed; 107 unit + 5 Docker tests passing including all 13 toy branches; SWE-bench degraded-mode smoke check on 2 triples).
+- Next: Phase 3 — Debt Detector (deterministic only) + Security Reviewer (vendored Semgrep double-scan + secrets), Dec 7.
 - Open problems: none.
 - Decisions needing approval: none (all open questions in `DECISIONS.md` answered and logged).
 
@@ -22,3 +22,4 @@
 | 2026-12-03 | Phase 1 Step 6 & Phase 1 closing: `prreview ingest` CLI, `__main__.py`, `scripts/make_toy_repo.py`, `README.md` Quick start, `ROADMAP.md` ticked; Phase 1 exit test passing | Phase 2 (Dependency Analyst) | `requirements.lock` unchanged (only editable commit hash differs) |
 | 2026-12-03 | Updated `DECISIONS.md`, `ROADMAP.md`, `PROGRESS.md`, `AGENTS.md`, `PROJECT_SPEC.md` with professor answers (hard deadline 2026-12-14, internal deadline 2026-12-13, Verifier + live demo required) | Phase 2 (Dependency Analyst) | Documentation only |
 | 2026-12-05 | D8 revised (ephemeral Docker analyser sandbox); re-dated roadmap Dec 5–14 (cut #1 Debt LLM; minimal deterministic 10-triple SWE-bench check kept); implemented Phase 1.5 (`Dockerfile.sandbox`, `sandbox.py`, `sandbox_entry.py`, CLI, tests) | Phase 2 (Dependency Analyst) | `python:3.14.4-slim` pinned by sha256 digest |
+| 2026-12-06 | Phase 2 complete (`parse.py`, `resolve.py`, `metrics.py`, `layers.py`, `agent.py`, `prreview deps`, 107 unit + 5 Docker tests passing); fixed Dockerfile cache order & `_remove_container` race; SWE-bench 2-triple smoke check | Phase 3 (Debt + Security deterministic) | 13/13 toy branches exact in-process & in Docker |

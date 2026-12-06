@@ -30,12 +30,12 @@ Deferred (listed as future work in the report): Debt LLM step, SWE-bench LLM ste
 - [x] Unit tests (no Docker) + `@pytest.mark.docker` integration tests (selftest isolation + forced timeout cleanup)
 **Exit test:** image builds cleanly, `prreview sandbox selftest` passes all isolation assertions, and unit + `@pytest.mark.docker` tests pass.
 
-## Phase 2 — Dependency Analyst (Dec 5–6)
-- [ ] tree-sitter import extraction (typing-only and lazy tagging), module index, resolution, stdlib/third-party classification
-- [ ] Graph build for base and head; delta (added/removed edges, new cycles with witness path), instability, blast radius
-- [ ] `architecture.yaml` loader, layer/forbidden checker (new-in-head only), AR3/AR4 thresholds
-- [ ] Unit tests on toy repos + direction test (`ancestors` = dependents)
-- [ ] Optional: cross-check with `import-linter` on the toy repo
+## Phase 2 — Dependency Analyst (Dec 5–6 — Done)
+- [x] tree-sitter import extraction (typing-only and lazy tagging), module index, resolution, stdlib/third-party classification
+- [x] Graph build for base and head; delta (added/removed edges, new cycles with witness path), instability, blast radius
+- [x] `architecture.yaml` loader, layer/forbidden checker (new-in-head only), AR3/AR4 thresholds
+- [x] Unit tests on toy repos + direction test (`ancestors` = dependents)
+- [x] Cross-checked with 13-branch toy repo exit test (in-process + Docker sandbox) and `prreview deps` CLI
 **Exit test:** 100 % of planted AR1 and AR2/AR6 regressions found on toy repos, 0 on clean branches.
 
 ## Phase 3 — Debt + Security, deterministic then LLM (Dec 7)
