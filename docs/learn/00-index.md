@@ -1,9 +1,9 @@
-# PR Review Orchestrator — Study Guide (Phase 1 & Phase 1.5)
+# PR Review Orchestrator — Study Guide (Phases 1, 1.5, and 2)
 
-Welcome to your step-by-step guide to everything built in **Phase 1** (Foundations) and **Phase 1.5** (Analyser Sandbox).
-Every part explains concepts from zero—no prior knowledge of git internals, Docker, Pydantic, tree-sitter, HTTP APIs, LangGraph, or `pytest` assumed—and connects every idea directly to the real files you will defend in front of your professor.
+Welcome to your step-by-step guide to everything built in **Phase 1** (Foundations), **Phase 1.5** (Analyser Sandbox), and **Phase 2** (Dependency Analyst, commit `1e160c0`).
+Every part explains concepts from zero—no prior knowledge of git internals, Docker, Pydantic, tree-sitter, graph algorithms, YAML, HTTP APIs, LangGraph, or `pytest` assumed—and connects every idea directly to the real files you will defend in front of your professor.
 
-> **Important status note:** As of Phase 1.5, the **foundations, ingestion, CLI, and Docker analyser sandbox** are built and tested. The Dependency Analyst (`prreview deps`), Debt/Security analysts, LangGraph orchestration, Verifier, and Synthesizer are **Phase 2–4** (not built yet). Where documentation (`docs/PROJECT_SPEC.md`) still has minor leftovers or differences from the actual code, each part flags them explicitly.
+> **Important status note:** As of Phase 2 (`1e160c0`), the **foundations, ingestion, CLI, Docker analyser sandbox, and deterministic Dependency Analyst (`prreview deps`)** are built and tested. The Debt/Security analysts, LLM explainers/triage, LangGraph orchestration, Verifier, and Synthesizer are **Phases 3–4** (not built yet). Where documentation (`docs/PROJECT_SPEC.md`) still has minor leftovers or differences from the actual code, each part flags them explicitly.
 
 ---
 
@@ -23,8 +23,13 @@ Each file is designed to be read comfortably in **20–30 minutes**, including r
 | **07** | [07-sandbox.md](07-sandbox.md) | Docker from zero, `Dockerfile.sandbox`, every `docker run` flag, `sandbox.py`, `sandbox_entry.py`, and the 9 `selftest` checks | 30 min |
 | **08** | [08-datasets-and-meta.md](08-datasets-and-meta.md) | `scripts/download_datasets.py` (SWE-bench, triples), `AGENTS.md`, `DECISIONS.md`, `.agents/`, and `pytest` markers | 20 min |
 | **09** | [09-glossary-and-cheatsheet.md](09-glossary-and-cheatsheet.md) | Alphabetical glossary of all technical terms, daily command cheat sheet, and a one-page architecture map | 20 min |
+| **10** | [10-dependency-overview.md](10-dependency-overview.md) | Phase 2 overview: architectural regressions vs diffs, `AR1`–`AR8` taxonomy, full `prreview deps` worked report, and delta-only | 25 min |
+| **11** | [11-parsing.md](11-parsing.md) | ASTs from zero, `tree-sitter` capabilities/limits, `parse.py` line by line (`TYPE_CHECKING`, `lazy`, SHA-256 cache, safety) | 30 min |
+| **12** | [12-resolution-and-graphs.md](12-resolution-and-graphs.md) | Directed graphs & `networkx`, `resolve.py` (module index, relative/prefix resolution), `metrics.py` (`ancestors`, instability, cycles, renames) | 30 min |
+| **13** | [13-layers-and-detectors.md](13-layers-and-detectors.md) | `architecture.yaml`, `yaml.safe_load`, `base`-only config, `AR1`/`AR2`/`AR6`/`AR3`/`AR4` rules, `Finding` IDs & sorting | 30 min |
+| **14** | [14-agent-sandbox-and-results.md](14-agent-sandbox-and-results.md) | Pure `analyze_dependencies`, `prreview deps`, 13-branch exit test, the 2 `1e160c0` Docker fixes, SWE-bench check & weaknesses | 25 min |
 
-**Total study time:** ~4 hours across 10 focused sessions.
+**Total study time:** ~6.5 hours across 15 focused parts.
 
 ---
 
@@ -70,7 +75,7 @@ Every tracked folder and file currently in `pr-review-orchestrator/` (excluding 
 - `docs/PROJECT_SPEC.md` — Technical specification: taxonomy, LangGraph workflow, data schemas, scoring formula, and sandbox rules.
 - `docs/ROADMAP.md` — 2-week schedule (`2026-12-02` to `2026-12-14`) with exit tests and scope-cut priorities.
 - `docs/SETUP.md` — WSL2 Ubuntu, virtual environment, Ollama, Docker, and `.env` setup guide.
-- `docs/learn/` — This 10-part study guide (`00-index.md` through `09-glossary-and-cheatsheet.md`).
+- `docs/learn/` — This 15-part study guide (`00-index.md` through `14-agent-sandbox-and-results.md`).
 
 ### `data/` and `eval/` — Datasets & Manifests
 - `data/.gitkeep` — Empty marker keeping `data/` tracked in Git while everything inside it is git-ignored.
@@ -86,12 +91,19 @@ Every tracked folder and file currently in `pr-review-orchestrator/` (excluding 
 ### `src/prreview/` — Main Python Package (`src` layout)
 - `src/prreview/__init__.py` — Package root exporting `__version__ = "0.1.0"`.
 - `src/prreview/__main__.py` — Allows running the CLI as `python -m prreview`.
-- `src/prreview/cli.py` — Typer CLI defining `prreview ingest` and `prreview sandbox {build,selftest,cleanup}`.
+- `src/prreview/cli.py` — Typer CLI defining `prreview ingest`, `prreview deps`, and `prreview sandbox {build,selftest,cleanup}`.
 - `src/prreview/config.py` — Reads `.env` and environment variables into an immutable, validated `Settings` dataclass.
 - `src/prreview/llm.py` — Defines `LLMClient`, `OllamaLLM` (via `httpx`), `FakeLLM`, disk `LLMCache`, and `call_json` with 1 retry.
-- `src/prreview/sandbox.py` — Host-side Docker controller: builds images, validates read-only mounts, enforces output caps/timeouts, and removes containers.
-- `src/prreview/sandbox_entry.py` — In-container entrypoint (`python -m prreview.sandbox_entry`) handling `SIGALRM`, JSON stdin/stdout, and isolation `selftest`.
+- `src/prreview/sandbox.py` — Host-side Docker controller: builds images, validates read-only mounts, enforces output caps/timeouts, and removes containers cleanly.
+- `src/prreview/sandbox_entry.py` — In-container entrypoint (`python -m prreview.sandbox_entry`) handling `SIGALRM`, JSON stdin/stdout, `AGENT_REGISTRY`, and isolation `selftest`.
 - `src/prreview/schemas.py` — Pydantic v2 contracts (`Location`, `Evidence`, `Finding`, `AgentReport`, `Plan`, `ChangedFile`, `SkippedFile`, `PRContext`, `FinalReview`), `ReviewState`, and `make_finding_id`.
+- `src/prreview/agents/__init__.py` — Package marker for analyst modules.
+- `src/prreview/agents/dependency/__init__.py` — Package marker for the Phase 2 Dependency Analyst.
+- `src/prreview/agents/dependency/parse.py` — Safe `tree-sitter` Python import extraction (`typing_only`, `lazy`, dynamic counts, SHA-256 cache).
+- `src/prreview/agents/dependency/resolve.py` — Module indexer (`src` vs flat layout, `__init__.py`) and import resolver (`internal`/`stdlib`/`third_party`/`unresolved`).
+- `src/prreview/agents/dependency/metrics.py` — NetworkX `DiGraph` builder, rename-aware `delta()`, witness cycles, `instability`, and `blast_radius` (`nx.ancestors`).
+- `src/prreview/agents/dependency/layers.py` — `architecture.yaml` loader (`yaml.safe_load` + `extra="forbid"`) and deterministic `AR1`/`AR2`/`AR6`/`AR3`/`AR4` detectors.
+- `src/prreview/agents/dependency/agent.py` — Pure deterministic `analyze_dependencies(pr, config_path)` entrypoint returning `AgentReport`.
 - `src/prreview/nodes/__init__.py` — Package marker for LangGraph node modules (will hold `plan.py`, `join.py`, `verify.py`, `synthesize.py`, `deliver.py` in Phase 4).
 - `src/prreview/nodes/ingest.py` — Local Git ingestion: creates detached `base` and `head` worktrees, runs hardened `git diff`, filters unsafe/huge files, and returns `PRContext`.
 - `src/prreview/observability/__init__.py` — Package marker for observability helpers.
@@ -100,9 +112,13 @@ Every tracked folder and file currently in `pr-review-orchestrator/` (excluding 
 
 ### `tests/` — Automated Test Suite
 - `tests/conftest.py` — Session-scoped `toy_repo` fixture building `myapp` once per `pytest` run in a temporary directory.
-- `tests/fixtures/toy_repo.py` — Deterministic generator for `myapp`: 10 base commits, 13 PR branches (`regress/*` and `clean/*`), and `expected.json`.
-- `tests/test_cli.py` — Tests `prreview ingest` and `prreview sandbox` CLI commands using `CliRunner`, fakes, and a real subprocess call.
+- `tests/fixtures/toy_repo.py` — Deterministic generator for `myapp`: 10 base commits, 13 PR branches (`regress/*` and `harmless/*`), and `expected.json`.
+- `tests/test_cli.py` — Tests `prreview ingest` and `python -m prreview` CLI commands using `CliRunner` and a real subprocess call.
 - `tests/test_config_budget.py` — Tests `.env` parsing, invalid setting rejection, and `BudgetGuard` limits.
+- `tests/test_dependency_layers_agent.py` — Tests YAML config validation, `base`-only config, `AR1`–`AR6` detectors, and `analyze_dependencies`.
+- `tests/test_dependency_metrics.py` — Tests `build_graph`, `nx.ancestors` direction, instability, and pure-rename graph deltas.
+- `tests/test_dependency_parse_resolve.py` — Tests `tree-sitter` import extraction, SHA-256 parse cache, indexing, and import resolution.
+- `tests/test_dependency_toy_repo.py` — Phase 2 exit test across all 13 toy branches (in-process, `prreview deps` CLI, and `@pytest.mark.docker`).
 - `tests/test_ingest.py` — Tests worktree creation/reuse, renames, line ranges, filtering, caps, and path-traversal protection.
 - `tests/test_llm.py` — Tests `FakeLLM`, disk cache hits, `call_json` retry/fallback, and live Ollama calls (`@pytest.mark.integration`).
 - `tests/test_sandbox.py` — Tests Docker command flags, forbidden mount rejection, output caps, timeouts, and real container isolation (`@pytest.mark.docker`).
@@ -118,10 +134,10 @@ Every tracked folder and file currently in `pr-review-orchestrator/` (excluding 
 Imagine a pull request (PR) as a proposed edit to a house's plumbing and wiring.
 Before approving the edit, you want inspectors to compare the **old blueprint** (`base` commit) against the **new blueprint** (`head` commit)—without ever letting unknown code run on your own computer.
 
-Here is the whole story in two parts: **what runs today (Phase 1 + 1.5)** and **what will connect to it next (Phases 2–4)**.
+Here is the whole story in two parts: **what runs today (Phases 1, 1.5, and 2 at `1e160c0`)** and **what will connect to it next (Phases 3–4)**.
 
 ```
-TODAY (Phase 1 + 1.5 — Built & Tested)
+TODAY (Phases 1, 1.5 & 2 — Built & Tested)
 ==========================================================================
 [Local Git Repo] + base_sha + head_sha
        |
@@ -135,16 +151,18 @@ TODAY (Phase 1 + 1.5 — Built & Tested)
 | Ephemeral Docker Container (--network none, --read-only, uid 10001)    |
 |   /work/base (ro)  &  /work/head (ro)  &  /work/architecture.yaml (ro) |
 |   stdin: PRContext JSON  --->  sandbox_entry.py  --->  stdout: JSON    |
+|     - `selftest` (9 isolation checks -> SelftestReport)                |
+|     - `dependency` (`prreview deps` -> parse, resolve, graph, AR1-AR6) |
 +------------------------------------------------------------------------+
 
 
-COMING NEXT (Phases 2–4 — Planned Pipeline)
+COMING NEXT (Phases 3–4 — Planned Pipeline)
 ==========================================================================
 PRContext ---> Plan (which analysts run)
                  |
-                 +---> Dependency Analyst [sandbox: tree-sitter + networkx]  (prreview deps)
+                 +---> Dependency Analyst [sandbox + host LLM explainer]
                  +---> Debt Detector      [sandbox: lizard/radon complexity]
-                 +---> Security Reviewer  [sandbox: Semgrep + secret scan]
+                 +---> Security Reviewer  [sandbox: Semgrep + secret scan + host triage]
                  |
                  v
                Join ---> Verifier (re-check top findings on host)
@@ -152,21 +170,21 @@ PRContext ---> Plan (which analysts run)
                      ---> FinalReview (JSON + Markdown report + JSONL trace)
 ```
 
-### Part A: What happens today when you run `prreview ingest`
+### Part A: What happens today when you run `prreview ingest` and `prreview deps`
 
 1. **You give the CLI three inputs:** a local repository path (`--repo`), a starting commit (`--base`), and a proposed commit (`--head`).
 2. **Safety checks run first:** `ingest_local()` checks that the commit SHAs look like valid hex strings (7–40 characters) and that neither SHA starts with `-` (preventing sneaky git flag injection).
 3. **Two clean snapshots are checked out:** Git creates two read-only-intended **worktrees** (separate working folders) inside `PRREVIEW_WORKDIR`—one frozen at `base`, one frozen at `head`. Using `core.hooksPath=/dev/null` guarantees no repository git hook can execute.
 4. **Git computes what changed:** Git compares `base...head` (from their common ancestor `merge-base`, not unrelated commits on `main`), detects renames (`-M`), and finds the exact changed line ranges (`-U0`).
 5. **Untrusted junk is filtered out:** Binaries, minified files, generated files (`*_pb2.py`), vendor directories (`node_modules/`), files over 512 KB, and symlinks pointing outside the worktree are skipped and recorded in `skipped_files`.
-6. **You get a typed `PRContext` JSON:** `prreview ingest` prints a validated JSON object to `STDOUT` (and logs human messages to `STDERR`). If you pass `--cleanup`, it deletes the temporary worktrees afterward.
+6. **You get a typed JSON result:** `prreview ingest` prints `PRContext` JSON to `STDOUT`. `prreview deps` goes one step further: it runs the **Dependency Analyst** (`tree-sitter` + `networkx` + `base/architecture.yaml`) inside the Docker sandbox (or `--mode none`) and prints a validated `AgentReport` JSON with `AR1`, `AR2`, `AR6`, `AR3`, and `AR4` findings. If you pass `--cleanup`, it deletes the temporary worktrees afterward.
 
 *(And when you run `prreview sandbox selftest`, `sandbox.py` starts a locked-down container with no network, a read-only filesystem, and a non-root user `10001`, sends a tiny `PRContext` via `STDIN`, and receives a 9-point isolation report via `STDOUT`.)*
 
-### Part B: What happens later when you run `prreview deps` (Phase 2) and `prreview review` (Phase 4)
+### Part B: What happens next in Phases 3–4 (`prreview review`)
 
-1. **`prreview deps` (Phase 2):** Instead of just listing changed files, the **Dependency Analyst** receives the `PRContext` inside the Docker sandbox. It parses Python files in both `/work/base` and `/work/head` with `tree-sitter`, builds two import graphs with `networkx`, loads `architecture.yaml`, and compares the two graphs to catch **new** cycles (`AR1`), layer violations (`AR2`), cross-boundary shortcuts (`AR6`), coupling spikes (`AR3`), or blast-radius explosions (`AR4`). Back on the host, a small Ollama call explains the findings in plain English.
-2. **`prreview review` (Phases 3–4):** LangGraph runs `ingest -> plan`, fans out **Dependency**, **Tech-Debt**, and **Security** analysts in parallel (each running its parsing/scanning inside an ephemeral Docker container), joins their `AgentReport` objects, sends top findings to the **Verifier** (max 1 re-check loop), and passes verified findings to the **Synthesizer**. Python code computes the `0–100` impact score and final verdict (`approve`, `comment`, `request_changes`, `block`), while Ollama writes the summary prose.
+1. **Debt & Security Analysts + LLM Explainer/Triage (Phase 3):** Tech-Debt (`lizard`/`radon` + tests-touched) and Security (`Semgrep` double-scan + secrets) join Dependency inside the sandbox, while small host Ollama calls explain Dependency findings and triage Security alerts.
+2. **Full LangGraph Pipeline (Phase 4):** LangGraph runs `ingest -> plan`, fans out **Dependency**, **Tech-Debt**, and **Security** analysts in parallel, joins their `AgentReport` objects, sends top findings to the **Verifier** (max 1 re-check loop), and passes verified findings to the **Synthesizer**. Python code computes the `0–100` impact score and final verdict (`approve`, `comment`, `request_changes`, `block`), while Ollama writes the summary prose.
 
 ---
 
@@ -184,7 +202,7 @@ These 7 rules are frozen in `DECISIONS.md` and `.agents/rules/01-design-invarian
 
 3. **Judge a PR on its delta (`base` vs `head`), never on pre-existing debt.**
    - *Rule:* Tools analyze both `base` and `head` and report only what the PR *introduced*. Pre-existing issues have `introduced_by_pr=False` and do not affect the score.
-   - *Concrete example:* On the toy repo's `clean/preexisting-debt` branch, `legacy_calc()` already has high complexity in `base` and `head`. A delta check sees 0 new regressions, so a harmless docstring edit is not blamed for old messy code.
+   - *Concrete example:* In the `myapp` toy repo, `main` already has `services -> db` layer skips. On `harmless/docstring`, `head_edges - base_edges` is empty, so pre-existing shortcuts in `base` are never blamed on the PR.
 
 4. **Verdict and impact score are computed by code, never by the LLM.**
    - *Rule:* A deterministic mathematical formula (`score_and_verdict()` in `docs/PROJECT_SPEC.md` §10) computes the `0–100` impact score and chooses `approve` / `comment` / `request_changes` / `block`.

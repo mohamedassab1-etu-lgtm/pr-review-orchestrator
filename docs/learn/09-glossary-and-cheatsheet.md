@@ -8,15 +8,17 @@ Use this file as your quick reference while coding and right before your defense
 
 - **`addopts`**: Default command-line flags (`-q -m 'not integration and not docker'`) configured in `pyproject.toml` for every `pytest` run.
 - **Ancestor (Git)**: A commit `A` reachable by walking backward through parent commits from `B` (verified with `git merge-base --is-ancestor`).
+- **`ancestors` vs `descendants` (NetworkX)**: With `u -> v` meaning "`u` imports `v`", `nx.ancestors(g, v)` are modules depending on `v` (blast radius), while `nx.descendants(g, u)` are modules `u` imports.
 - **`Annotated`**: Python typing wrapper (`Annotated[T, meta]`) used in `ReviewState` to attach LangGraph's `operator.add` reducer to `reports`.
 - **`AR1`–`AR8`**: Closed taxonomy of Architectural Regressions (`AR1` cycle, `AR2` layer violation, `AR3` coupling spike, `AR4` blast radius, `AR6` layer bypass; `AR5`/`AR7`/`AR8` deferred).
-- **`ast` (Abstract Syntax Tree)**: Tree representation of parsed Python source code (used in `test_toy_repo.py` without executing code).
+- **`ast` / AST (Abstract Syntax Tree)**: Tree representation of parsed code structure (`tree-sitter` parses raw bytes into a syntax tree without executing code).
 - **`BaseModel` (Pydantic)**: Base class providing runtime type validation, JSON parsing (`model_validate_json`), and JSON dumping (`model_dump_json`).
 - **Bind mount**: Docker option (`--mount type=bind,source=...,target=...,readonly`) exposing a host folder inside a container as read-only.
 - **Blast radius (`nx.ancestors`)**: Set of all modules that directly or transitively import a changed module (`len(ancestors) / N`).
 - **Blobless clone (`--filter=blob:none`)**: Git clone downloading commit history without file contents until specific commits are checked out.
 - **Branch (Git)**: A movable pointer naming one commit SHA (e.g., `main` or `regress/ar1-cycle`).
 - **`BudgetGuard` / `BudgetExceeded`**: Token and wall-clock counter (`budget.py`) that blocks *new* LLM calls once `MAX_TOKENS_PER_PR` or `RUN_TIMEOUT_S` is reached.
+- **Build cache (Docker)**: Layer-by-layer cache in `docker build`; placing `ARG SANDBOX_HASH`/`LABEL` after `RUN pip install` keeps heavy installs cached across `src/` edits.
 - **`call_json`**: Single gate in `llm.py` calling `llm.chat()`, validating JSON with Pydantic, and retrying at most once on `ValidationError`.
 - **Canonical JSON**: JSON serialized with sorted keys and no extra whitespace (`sort_keys=True, separators=(",", ":")`) for deterministic hashing.
 - **`--cap-drop ALL` / `no-new-privileges`**: Docker security flags stripping all Linux kernel capabilities and blocking privilege escalation inside the sandbox.
@@ -25,37 +27,48 @@ Use this file as your quick reference while coding and right before your defense
 - **`ContextVar`**: Thread/task-safe context variable (`_current_trace_logger`) sharing the active `TraceLogger` with decorated nodes.
 - **`core.hooksPath` / `core.quotePath`**: Git config flags set to `/dev/null` (blocks malicious repo hooks) and `false` (keeps UTF-8 filenames unescaped).
 - **Dataclass (`frozen=True`)**: Lightweight Python class (`Settings`, `ToyRepo`) whose fields cannot be reassigned after creation.
+- **Data contamination**: Cheating by tuning thresholds or prompts on the same evaluation data you later report numbers on (why we did not tune `AR4` on SWE-bench).
 - **Decorator**: `@wrapper` syntax replacing a function with a wrapped version (e.g., `@traced(...)` adds timing, logging, and error capture).
+- **Degraded mode**: Running `analyze_dependencies` without `architecture.yaml` (`degraded_mode=1.0`); skips `AR2`/`AR6` while still checking `AR1`, `AR3`, and `AR4`.
 - **Detached `HEAD`**: Git checkout pointing directly to a commit SHA rather than a branch name (used for worktrees).
 - **Deterministic**: Always producing identical outputs (SHAs, finding IDs, sorted lists) given identical inputs.
 - **Digest pinning (`@sha256:...`)**: Locking a Docker base image by its exact cryptographic SHA-256 hash instead of a mutable tag.
+- **Directed graph (`DiGraph`)**: Graph of nodes connected by one-way arrows (`u -> v` means "`u` imports `v`").
 - **Docker container**: A live, isolated Linux process instance created from a Docker image (`--rm` deletes it on exit).
 - **Docker image**: A read-only layered template built from `Dockerfile.sandbox` containing Python, `semgrep`, `tree-sitter`, and `src/`.
 - **`.dockerignore`**: Deny-by-default whitelist (`*`, `!src/`, `!docker/`, `!rules/`) keeping `.env`, `.git`, and `data/` out of `docker build`.
 - **`dotenv_values()`**: `python-dotenv` function reading `.env` into a Python dict without mutating process-wide `os.environ` (unlike `load_dotenv()`).
+- **Dynamic import**: Runtime import calls like `__import__` or `importlib.import_module`—counted by `parse.py`, never executed or guessed as edges.
 - **Editable install (`pip install -e`)**: Installs `prreview` as a live link to `src/` so code edits take effect immediately without reinstalling.
 - **Ephemeral container**: Short-lived container (`--rm`) created for one analyser call and destroyed immediately afterward.
 - **Exit code**: Integer returned to the shell (`0` = success, `1` = handled failure, `2` = CLI usage error, `124` = `SIGALRM` timeout).
+- **`extra="forbid"`**: Pydantic `ConfigDict` setting rejecting unknown/misspelled keys in `architecture.yaml` instead of ignoring typos.
 - **`FakeLLM`**: Deterministic offline test double in `llm.py` returning scripted replies and recording every prompt sent.
+- **Fan-in (`Ca`) / Fan-out (`Ce`)**: `in_degree(m)` (how many modules import `m`) and `out_degree(m)` (how many modules `m` imports).
 - **`Field` (Pydantic)**: Attaches validation constraints (`ge=0, le=1`, `min_length=1`) or `default_factory=list` to model fields.
 - **Fixture (`pytest`)**: Reusable test setup function (`toy_repo`, `tmp_path`, `tmp_path_factory`) injected via test function arguments.
+- **Flat layout vs `src` layout**: Packages sitting directly under `.` (`["."]`) vs inside `src/` (`["src"]`), auto-detected by `default_source_roots`.
 - **Fork bomb**: Denial-of-service attack spawning endless processes; blocked inside Docker by `--pids-limit 256`.
 - **`functools.wraps`**: Decorator helper copying the wrapped function's original name and docstring onto `wrapper`.
 - **`.gitignore`**: Lists untracked files/folders (`.env`, `data/`, `.cache/`, `reports/`) that Git must never commit.
 - **`HEAD` (Git)**: Reference pointing to the currently checked-out branch or commit SHA inside a worktree.
 - **`httpx` / `MockTransport`**: Modern HTTP client used by `OllamaLLM` to `POST /api/chat`, plus an in-memory transport for offline tests.
 - **Hunk (`-U0`)**: One contiguous changed block in `git diff -U0`, headed by `@@ -old +new_start,new_count @@`.
-- **Immutable**: Read-only after creation (`Settings`, `ToyRepo`, `--read-only` container root).
+- **Immutable**: Read-only after creation (`Settings`, `ToyRepo`, `RawImport`, `--read-only` container root).
 - **`import-linter`**: Optional independent architecture oracle in `[dev]` extras used to cross-check layer/cycle detection.
+- **Instability (`I`)**: Robert Martin metric `Ce / (Ca + Ce)` (`0.0` = maximally stable/core, `1.0` = maximally unstable/leaf).
 - **JSONL (JSON Lines)**: Log format (`TraceLogger`) where each line in `.jsonl` is a standalone valid JSON object.
 - **LangGraph**: Workflow orchestration framework chosen in **D2** for fixed-graph parallel fan-out, reducers, and bounded loops.
-- **Layer (architecture vs Docker)**: Either an ordered software tier (`interface` -> `application` -> `domain` -> `infrastructure`) or a cached step in `Dockerfile.sandbox`.
+- **Layer (architecture vs Docker)**: Either an ordered software tier (`interface` -> `application` -> `domain` -> `infrastructure`, matched via longest prefix) or a cached step in `Dockerfile.sandbox`.
+- **Lazy import**: Import inside a function or `lambda` body (`lazy=True`), deferred until that function runs.
 - **`Literal`**: Typing construct restricting a field to an exact fixed set of strings (e.g., `Literal["A", "M", "D", "R"]`).
 - **`LLMCache` / `LLMError`**: Disk cache keyed by SHA-256 of `(model, system, user, params, json_schema)`, and the non-retried transport/server exception.
+- **Longest-prefix resolution**: Testing `a.b.c` before `a.b` (or longest module prefix in `layer_index`) to find the most specific indexed module/layer.
 - **`make_finding_id`**: Produces `"<category>:<16-hex-sha256>"` from canonical JSON without `default=str` (so `set` fails loudly).
 - **Manifest (`swebench_subset.json`)**: Small committed JSON file freezing the exact 60 SWE-bench PR IDs for reproducible evaluation.
 - **Marker (`pytest`)**: Tag (`@pytest.mark.docker`, `@pytest.mark.integration`) separating slow external-service tests from fast unit tests.
 - **`merge-base` (`base...head`)**: Most recent common ancestor of two commits; three-dot diff isolates only the PR's changes.
+- **Module index (`ModuleIndex`)**: Two-way map between dotted Python module names (including `__init__.py` packages) and worktree-relative file paths.
 - **`monkeypatch`**: Built-in `pytest` fixture temporarily swapping functions, dict entries, or environment variables during one test.
 - **`mypy`**: Static type checker verifying type annotations across `src/` and `tests/` without running the code.
 - **`--name-status` / `-M` / `-z`**: `git diff` flags outputting change letter + path (`--name-status`), pairing renames (`-M`), separated by NUL bytes (`-z`).
@@ -64,17 +77,23 @@ Use this file as your quick reference while coding and right before your defense
 - **Ollama (`/api/chat`)**: Local HTTP server running `qwen2.5-coder:7b` on CPU at `http://localhost:11434` (**D3**).
 - **`operator.add`**: Python `+` function used as LangGraph's list-concatenation reducer on `ReviewState.reports`.
 - **Option / Path injection**: Sneaking CLI flags (`--output=x`) or `../` escapes via untrusted SHAs/filenames; blocked by `validate_sha` and `safe_resolve_in_worktree`.
+- **Package-init cycle**: Import loop contained inside one package subtree including its `__init__.py`; given `confidence=0.70` and `severity="medium"`.
 - **`Popen` + `selectors`**: Non-blocking incremental subprocess reader in `sandbox.py` enforcing `5 MB` stdout / `256 KB` stderr caps in real time.
 - **`PRContext` / `AgentReport` / `Finding` / `FinalReview`**: Core Pydantic v2 data contracts in `schemas.py` connecting every pipeline stage.
 - **`Protocol`**: Structural typing interface (`LLM`) satisfied by any class implementing `.model` and `.chat(...)` without inheritance.
+- **Pure function**: Function (`analyze_dependencies`) whose output depends only on its inputs with zero network, LLM, or filesystem side effects.
 - **`pyproject.toml`**: Standard Python project file declaring dependencies, CLI script entrypoints, `pytest`, and `ruff` config.
 - **`pytest` & `CliRunner`**: Automated test runner and Typer's in-process CLI test harness.
 - **`radon` / `lizard`**: Static code-complexity calculators installed in the sandbox for Phase 3's Debt Detector.
+- **Relative import (`level > 0`)**: Import starting with dots (`from . import x`, `from ..core import y`), resolved via `_resolve_relative_base` and `package_modules`.
+- **`rename_map` (`nx.relabel_nodes`)**: Maps `{old_module: new_module}` from Git `-M` renames onto `g_base` *before* subtracting edges in `delta()`.
 - **`requirements.lock`**: Output of `pip freeze` pinning exact `==` versions of all 125 installed Python packages.
 - **`ReviewState`**: LangGraph `TypedDict(total=False)` holding shared state across nodes.
 - **`ruff`**: Fast Python linter and code formatter checking rules `E`, `F`, `I`, `B`, `UP`.
+- **`safe_load` (`yaml.safe_load`)**: Safe YAML parser blocking `!!python/object` code execution attacks when reading `architecture.yaml` from `base_dir`.
 - **`SANDBOX_MODE`**: Setting (`docker` default, or `none` explicit host-process fallback) controlling where analysers execute (**D8**).
-- **`sandbox_entry.py` / `selftest`**: In-container Python entrypoint dispatching analysers and running 9 isolation verification checks.
+- **`sandbox_entry.py` / `selftest`**: In-container Python entrypoint dispatching `AGENT_REGISTRY` (`dependency`) and running 9 isolation checks.
+- **SCC (Strongly Connected Component)**: Maximal group of graph nodes where every node reaches every other node (`len(scc) > 1` indicates a cycle).
 - **`Semgrep`**: Offline static security scanner running inside the sandbox (Phase 3).
 - **SHA / SHA-256**: Git commit identifier (160-bit hex) and cryptographic hash function used for finding IDs, cache keys, and sandbox hashes.
 - **`SIGALRM`**: Unix timer signal used inside `sandbox_entry.py` to hard-exit (`os._exit(124)`) if a container exceeds `SANDBOX_TIMEOUT_S`.
@@ -86,11 +105,14 @@ Use this file as your quick reference while coding and right before your defense
 - **`tmpfs`**: In-memory writable `/tmp` filesystem inside Docker (`size=256m,noexec,nosuid`).
 - **TOML**: Human-readable configuration format used by `pyproject.toml`.
 - **`traced()` / `TraceLogger`**: Decorator and JSONL writer recording `(ts, run_id, node, status, seconds, tokens, error)` per node without prompts.
-- **`tree-sitter`**: Safe, non-executing syntax parser used inside the sandbox to extract Python imports (Phase 2).
+- **`tree-sitter`**: Safe, non-executing byte-offset syntax parser used in `parse.py` to extract Python imports even when syntax errors exist.
 - **`TypedDict`**: Type annotation describing a Python dictionary with fixed key names and value types (`ReviewState`).
-- **`Typer`**: CLI framework building `prreview ingest` and `prreview sandbox ...` from Python type hints.
+- **`Typer`**: CLI framework building `prreview ingest`, `prreview deps`, and `prreview sandbox ...` from Python type hints.
+- **Typing-only import**: Import inside the `consequence` of `if TYPE_CHECKING:` (`typing_only=True`), excluded from runtime graph edges.
 - **`ValidationError`**: Exception raised by Pydantic when JSON or arguments violate schema rules (retried once by `call_json`).
 - **Virtual environment (`venv`)**: Isolated Python directory (`~/.venvs/prreview`) kept outside the repository folder.
+- **Wildcard import (`from x import *`)**: Parsed with `names=("*",)` and resolved to module `x` itself via `_longest_indexed_prefix`.
+- **Witness path (`shortest_path`)**: Shortest closed cycle loop `nx.shortest_path(g_head, v, u) + [v]` stored as `AR1` evidence.
 - **Worktree (`git worktree`)**: Separate checked-out folder attached to the same `.git` database so `base` and `head` sit side-by-side.
 - **Zero-token path**: Optimization skipping LLM calls completely when deterministic tools find zero candidates.
 
@@ -111,7 +133,7 @@ mypy src tests
 pytest -q
 ```
 
-### Live Toy Repo & Ingestion Demo
+### Live Toy Repo, Ingestion & Dependency Analyst Demo
 ```bash
 # Build a fresh deterministic toy repo in /tmp
 python3 scripts/make_toy_repo.py /tmp/toy-repo
@@ -120,6 +142,10 @@ python3 scripts/make_toy_repo.py /tmp/toy-repo
 BASE=$(git -C /tmp/toy-repo/repo rev-parse main)
 HEAD=$(git -C /tmp/toy-repo/repo rev-parse regress/ar1-cycle)
 prreview ingest --repo /tmp/toy-repo/repo --base "$BASE" --head "$HEAD" --cleanup
+
+# Run the deterministic Dependency Analyst (in Docker or --mode none)
+prreview deps --repo /tmp/toy-repo/repo --base "$BASE" --head "$HEAD" --mode none --cleanup
+prreview deps --repo /tmp/toy-repo/repo --base "$BASE" --head "$HEAD" --cleanup
 ```
 
 ### Analyser Docker Sandbox & Integration Checks
@@ -177,7 +203,8 @@ python3 scripts/download_datasets.py check
 |      |                                                                   |  |
 |      | sandbox_entry.py (SIGALRM timer -> os._exit(124))                 |  |
 |      |   - selftest (9 isolation checks -> SelftestReport JSON)          |  |
-|      |   - Phase 2-3: AGENT_REGISTRY (dependency / debt / security)      |  |
+|      |   - dependency (Phase 2): parse -> resolve -> graph -> AR1/2/3/4/6|  |
+|      |   - Phase 3: debt / security handlers                             |  |
 |      +-------------------------------------------------------------------+  |
 |          |  STDOUT (validated by Pydantic: SelftestReport / AgentReport)    |
 |          v                                                                  |
