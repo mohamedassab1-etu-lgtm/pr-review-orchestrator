@@ -12,6 +12,7 @@ import sys
 from collections.abc import Callable
 from pathlib import Path
 
+from prreview.agents.dependency.agent import analyze_dependencies
 from prreview.sandbox import SelftestReport, parse_env_sensitive_keys
 from prreview.schemas import AgentReport, PRContext
 
@@ -19,8 +20,10 @@ logger = logging.getLogger(__name__)
 
 AgentHandler = Callable[[PRContext, Path | None], AgentReport]
 
-# Real analyser handlers are registered here in Phase 2 (`dependency`) and Phase 3 (`debt`, `security`).
-AGENT_REGISTRY: dict[str, AgentHandler] = {}
+# Real analyser handlers are registered here (`dependency` in Phase 2; `debt`/`security` in Phase 3).
+AGENT_REGISTRY: dict[str, AgentHandler] = {
+    "dependency": analyze_dependencies,
+}
 
 _REQUIRED_SANDBOX_IMPORTS = (
     "tree_sitter",

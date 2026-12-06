@@ -20,6 +20,7 @@ from prreview.sandbox import (
     SandboxError,
     cleanup_sandbox_containers,
     ensure_image,
+    run_agent_sandboxed,
     run_selftest_sandboxed,
 )
 from prreview.schemas import PRContext
@@ -110,6 +111,89 @@ def ingest(
     except (IngestError, ValidationError, ValueError, OSError) as exc:
         typer.echo(_format_single_line_error(exc), err=True)
         raise typer.Exit(code=1) from None
+
+
+@app.command()
+def deps(
+    repo: Annotated[
+        Path,
+        typer.Option("--repo", help="Path to the local git repository."),
+    ],
+    base: Annotated[
+        str,
+        typer.Option(
+            "--base",
+            help="Base commit SHA (7-40 hex chars; get one via `git rev-parse <branch>`).",
+        ),
+    ],
+    head: Annotated[
+        str,
+        typer.Option(
+            "--head",
+            help="Head commit SHA (7-40 hex chars; get one via `git rev-parse <branch>`).",
+        ),
+    ],
+    config: Annotated[
+        Path | None,
+        typer.Option(
+            "--config",
+            help="Optional explicit architecture.yaml path (defaults to <base_dir>/architecture.yaml).",
+        ),
+    ] = None,
+    mode: Annotated[
+        str | None,
+        typer.Option("--mode", help="Override SANDBOX_MODE ('docker' or 'none')."),
+    ] = None,
+    workdir: Annotated[
+        Path | None,
+        typer.Option(
+            "--workdir",
+            help="Directory for detached git worktrees (overrides PRREVIEW_WORKDIR).",
+        ),
+    ] = None,
+    cleanup: Annotated[
+        bool,
+        typer.Option("--cleanup", help="Remove base/head worktrees after analysis (or on failure)."),
+    ] = False,
+) -> None:
+    """Run the deterministic Dependency Analyst on a local PR and print `AgentReport` JSON."""
+    _configure_stderr_logging()
+    pr: PRContext | None = None
+    try:
+        settings = load_settings()
+        if mode is not None:
+            normalized = mode.strip().lower()
+            if normalized not in ("docker", "none"):
+                raise ValueError(f"Invalid --mode {mode!r}: expected 'docker' or 'none'")
+            typed_mode: SandboxMode = normalized  # type: ignore[assignment]
+            settings = replace(settings, sandbox_mode=typed_mode)
+        if workdir is not None:
+            settings = replace(settings, prreview_workdir=workdir.expanduser())
+
+        pr = ingest_local(
+            repo,
+            base,
+            head,
+            workdir=settings.prreview_workdir,
+            cleanup_on_error=cleanup,
+        )
+        report = run_agent_sandboxed("dependency", pr, config_path=config, settings=settings)
+        logger.info(
+            "Dependency analysis status=%s findings=%d edges_added=%d",
+            report.status,
+            len(report.findings),
+            int(report.metrics.get("edges_added", 0.0)),
+        )
+        typer.echo(report.model_dump_json(indent=2))
+    except (IngestError, SandboxError, ValidationError, ValueError, OSError) as exc:
+        typer.echo(_format_single_line_error(exc), err=True)
+        raise typer.Exit(code=1) from None
+    finally:
+        if cleanup and pr is not None:
+            try:
+                cleanup_worktrees(repo, [Path(pr.base_dir), Path(pr.head_dir)])
+            except IngestError as exc:
+                logger.warning("Failed cleaning up worktrees: %s", exc)
 
 
 @sandbox_app.command("build")

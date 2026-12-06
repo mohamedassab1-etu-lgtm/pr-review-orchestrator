@@ -49,3 +49,7 @@ extend-exclude = ["scripts", "docs"]
 
 [tool.ruff.lint]
 select = ["E", "F", "I", "B", "UP"]
+
+[[tool.mypy.overrides]]
+module = ["networkx", "networkx.*", "yaml", "yaml.*", "lizard", "lizard.*", "radon", "radon.*"]
+ignore_missing_imports = true
