@@ -5,7 +5,7 @@
 - Day / phase: Day 5 (Dec 6) — Phase 2 complete; ready for Phase 3 (Debt + Security deterministic)
 - Done: Phase 1 & 1.5 complete; Phase 2 complete (`src/prreview/agents/dependency/`: `parse.py`, `resolve.py`, `metrics.py`, `layers.py`, `agent.py`; registered in `sandbox_entry.py`; `prreview deps` CLI; Dockerfile layer-cache & `_remove_container` race fixed; 107 unit + 5 Docker tests passing including all 13 toy branches; SWE-bench degraded-mode smoke check on 2 triples).
 - Next: Phase 3 — Debt Detector (deterministic only) + Security Reviewer (vendored Semgrep double-scan + secrets), Dec 7.
-- Open problems: none.
+- Open problems: `AR4_blast_radius` flagged 2 of 2 SWE-bench gold PRs despite zero edge changes (`mwaskom__seaborn-2848` medium, ratio 0.39; `pallets__flask-5063` high, ratio 0.82). AR4 severity policy and category weights are deferred to DEV tuning on Dec 10–11 and must NEVER be tuned on SWE-bench.
 - Decisions needing approval: none (all open questions in `DECISIONS.md` answered and logged).
 
 ## Log

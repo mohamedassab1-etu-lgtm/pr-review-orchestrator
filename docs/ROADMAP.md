@@ -56,7 +56,7 @@ Deferred (listed as future work in the report): Debt LLM step, SWE-bench LLM ste
 ## Phase 5 — Benchmark and baselines (Dec 10–11)
 - [ ] Dec 10: `eval/make_injections.py` for AR1, AR2/AR6, AR3, SEC + negative controls; about 60–80 labelled examples;
       dev/test split 50/50 (seed, committed); baselines B0 (zero-shot diff) and B1 (tools only)
-- [ ] Dec 11: DEV runs and error analysis; tune thresholds/prompts on DEV only; start TEST runs overnight (B3, A2, A1)
+- [ ] Dec 11: DEV runs and error analysis; tune thresholds/prompts/AR4 severity policy & category weights on DEV only (note: AR4 flagged 2/2 SWE-bench gold PRs with zero edge changes — seaborn-2848 medium 0.39, flask-5063 high 0.82 — never tune on SWE-bench); start TEST runs overnight (B3, A2, A1)
 **Exit test:** benchmark files committed; first results table on DEV.
 
 ## Phase 6 — Final evaluation (Dec 12)
