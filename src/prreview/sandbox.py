@@ -120,6 +120,12 @@ def compute_sandbox_hash(project_root: Path | None = None) -> str:
                 continue
             files.append(path)
 
+    rules_path = root / "rules"
+    if rules_path.is_dir():
+        for path in sorted(rules_path.rglob("*")):
+            if path.is_file():
+                files.append(path)
+
     for fixed in (root / "docker" / "Dockerfile.sandbox", root / "docker" / "requirements.sandbox.txt"):
         if fixed.is_file():
             files.append(fixed)

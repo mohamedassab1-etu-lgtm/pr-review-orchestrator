@@ -210,12 +210,10 @@ LLM step: receives candidates JSON (ids, edges, metrics) → `{items:[{id, inten
 suggestion}]}`; may not add items or invent modules.
 
 ## 8. Technical-Debt Detector
-2-week scope: complexity delta on changed functions + tests-touched heuristic. Hotspots, duplication and the AR5
-God-module judge are *(deferred)*.
-- Map changed line ranges to enclosing functions in head and base (by qualified name). Only analyse these.
-- Metrics per changed function: cyclomatic complexity, nloc, params, nesting (lizard for multi-language; radon for
-  Python); before vs after. Repository-relative thresholds (percentiles of base distribution) plus a minimum Δ.
-- Tests-touched heuristic: source changed but no test changed → low-severity `DEBT_untested`. Never claim coverage.
+2-week scope: complexity delta on changed functions + tests-touched heuristic (pure deterministic, no LLM). Hotspots, duplication and the AR5 God-module judge are *(deferred)*.
+- Extract function metrics via `lizard`'s in-memory API (`analyze_file.analyze_source_code`) on source text read via `safe_resolve_in_worktree` (symlinks/binaries/files > `MAX_FILE_BYTES` skipped); qualify names (`Class::method`, nested `outer.inner`, `#2` disambiguation) using `tree-sitter` `class_definition` spans. Only analyse changed `.py` files with `category == "source"` whose functions intersect `changed_ranges`.
+- Repository-relative baseline: `p90`/`p95` of CCN over up to `MAX_DISTRIBUTION_FILES = 300` non-test base source files sorted by path (fall back to absolute constants `ABS_FLOOR = 10` / `ABS_P95_FALLBACK = 15` if `< 20` base functions). Flag `DEBT_complexity` when `ccn_after >= max(p90, 10)` and (`delta_ccn >= 5` or new); severity `medium` if `>= p95` and `delta_ccn >= 8`, else `low`. Cap at `MAX_DEBT_FINDINGS = 10` per PR.
+- Tests-touched heuristic (`DEBT_untested`): if `>= 1` `A`/`M` source file changed and `0` `test` files changed → one `low` finding on the first changed source file by path. Never claim coverage.
 - Ignore generated/vendored/test code in thresholds.
 - *(Deferred)* Hotspots: `rank(complexity) × rank(churn)` with churn from `git log --since="12 months ago" --format= --name-only`.
 - *(Deferred)* Duplication: normalised token windows (40–60 tokens) hashed and looked up in a base index; cacheable per commit.
@@ -246,17 +244,15 @@ pr-review-orchestrator/
 Docker is used ONLY for the analyser sandbox (`docker/Dockerfile.sandbox`); the orchestrator, ingestion, Ollama/LLM calls, and pure-logic tests stay on the host.
 
 ## 10. Security Reviewer and scoring
-**Security Reviewer:** Scan both base and head worktrees and diff fingerprints (rule id + path + normalised snippet,
-not line numbers). *(Design note: inside the ephemeral sandbox container, `.git` is absent and worktree `.git`
-pointers reference unmounted host paths, so `--baseline-commit` cannot run inside the container; always use the
-double-scan + fingerprint-diff strategy.)* JSON fields: `check_id, path, start.line, end.line, extra.severity,
-extra.message, extra.metadata.cwe`. Read code snippets from the file by line range (the matched-lines field may be a
-placeholder when not logged in). Run offline from vendored `rules/` (no registry download at run time).
-Semgrep runs on Linux/macOS/WSL2; if it is unavailable the agent returns a `partial` report (secret scan only).
+**Security Reviewer:** Double scan + fingerprint diff (never `--baseline-commit`) across changed `.py` files only:
+one Semgrep subprocess per tree (`--json --quiet --metrics=off --disable-version-check --no-git-ignore --timeout 30`,
+`SEMGREP_TIMEOUT_S = 120` with `start_new_session=True` and `killpg` on timeout, targets as `./relative/path`, minimal constant env, no `os.environ` or `PATH` search).
+Scan offline from vendored rules in `rules/` (`python_security.yaml`: SQL injection CWE-89, `shell=True` CWE-78, `os.system` CWE-78, unsafe `yaml.load` CWE-502, `pickle.loads` CWE-502, dynamic `eval`/`exec` CWE-95, weak hashes CWE-327, `verify=False` CWE-295).
+Fingerprint = `(rule_id, rename-mapped path, whitespace-normalised snippet)` read directly from disk (never `extra.lines`). Parse `errors` and `paths.skipped` (`semgrep_skipped`, partial report). If Semgrep is missing/fails, return `partial` while still running the secrets scan.
+*(Design note: inside the ephemeral sandbox container, `.git` is absent and worktree `.git` pointers reference unmounted host paths, so `--baseline-commit` cannot run inside the container; always use the double-scan + fingerprint-diff strategy.)*
 *(Deferred)* OSV: diff `requirements*.txt` / `pyproject.toml`; for each added/upgraded pinned package POST
 `https://api.osv.dev/v1/query` `{"package":{"name":..,"ecosystem":"PyPI"},"version":..}` (only package
-names/versions leave). Secrets: scan ADDED lines only (AWS key id pattern, private-key headers, high-entropy assigned to
-token/secret/api_key); redact values; never send to an LLM. LLM triage per finding (capped, highest severity first):
+names/versions leave). Secrets: scan ADDED lines only (base-vs-head stripped-line multiset + pre-existing `(pattern, sha256)` filter): AWS key ids (without placeholder filter), private-key headers, high-entropy (`>= 3.5`) quoted literals `>= 16` chars assigned to secret keys (excluding placeholders and `os.environ`/`os.getenv`); redact to `first4 + "****"` + `sha256_prefix` and never send to an LLM. Cap at `MAX_SECURITY_FINDINGS = 30` per PR. LLM triage per finding (Phase 3b, capped, highest severity first):
 window of 20–40 lines → `{verdict: true_positive|false_positive|needs_human, reason(≤40 words),
 exploit_plausibility, adjusted_severity}`.
 

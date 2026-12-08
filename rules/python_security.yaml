@@ -1,0 +1,125 @@
+rules:
+  - id: py-sql-injection
+    mode: taint
+    languages:
+      - python
+    severity: ERROR
+    message: Potential SQL injection via dynamically formatted SQL string passed to database execution.
+    metadata:
+      cwe: CWE-89
+      confidence: "0.85"
+    pattern-sources:
+      - patterns:
+          - pattern-either:
+              - pattern: 'f"..."'
+              - pattern: '$A + $B'
+              - pattern: '$A.format($ARG, ...)'
+              - pattern: '$A % $B'
+          - pattern-not: '"..." + "..."'
+          - pattern-not: '"..." % "..."'
+          - pattern-not: '"...".format("...")'
+    pattern-sinks:
+      - pattern: $DB.execute($SINK, ...)
+      - pattern: $DB.executemany($SINK, ...)
+      - pattern: execute_query($DSN, $SINK, ...)
+      - pattern: execute_query($SINK, ...)
+
+  - id: py-subprocess-shell-true
+    languages:
+      - python
+    severity: ERROR
+    message: Subprocess invoked with shell=True exposes command-injection risk.
+    metadata:
+      cwe: CWE-78
+      confidence: "0.9"
+    pattern: subprocess.$FUNC(..., shell=True, ...)
+
+  - id: py-os-system-nonliteral
+    languages:
+      - python
+    severity: ERROR
+    message: os.system called with non-literal command string risks OS command injection.
+    metadata:
+      cwe: CWE-78
+      confidence: "0.85"
+    patterns:
+      - pattern: os.system($CMD)
+      - pattern-not: 'os.system("...")'
+
+  - id: py-yaml-unsafe-load
+    languages:
+      - python
+    severity: ERROR
+    message: yaml.load without SafeLoader or CSafeLoader can deserialize arbitrary Python objects.
+    metadata:
+      cwe: CWE-502
+      confidence: "0.9"
+    pattern-either:
+      - patterns:
+          - pattern: yaml.load($DATA, ...)
+          - pattern-not: yaml.load($DATA, Loader=yaml.SafeLoader, ...)
+          - pattern-not: yaml.load($DATA, Loader=SafeLoader, ...)
+          - pattern-not: yaml.load($DATA, Loader=yaml.CSafeLoader, ...)
+          - pattern-not: yaml.load($DATA, Loader=CSafeLoader, ...)
+      - pattern: yaml.unsafe_load(...)
+
+  - id: py-pickle-loads
+    languages:
+      - python
+    severity: ERROR
+    message: Deserializing untrusted data with pickle allows arbitrary code execution.
+    metadata:
+      cwe: CWE-502
+      confidence: "0.85"
+    pattern-either:
+      - pattern: pickle.loads(...)
+      - pattern: pickle.load(...)
+      - pattern: _pickle.loads(...)
+      - pattern: _pickle.load(...)
+
+  - id: py-eval-exec-nonliteral
+    languages:
+      - python
+    severity: ERROR
+    message: Dynamic eval/exec on a non-literal expression risks arbitrary code execution.
+    metadata:
+      cwe: CWE-95
+      confidence: "0.85"
+    pattern-either:
+      - patterns:
+          - pattern: eval($ARG, ...)
+          - pattern-not: 'eval("...", ...)'
+      - patterns:
+          - pattern: exec($ARG, ...)
+          - pattern-not: 'exec("...", ...)'
+
+  - id: py-weak-hash
+    languages:
+      - python
+    severity: WARNING
+    message: Weak cryptographic hash algorithm (MD5/SHA1) should not be used for security purposes.
+    metadata:
+      cwe: CWE-327
+      confidence: "0.75"
+    pattern-either:
+      - patterns:
+          - pattern: hashlib.md5(...)
+          - pattern-not: hashlib.md5(..., usedforsecurity=False, ...)
+      - patterns:
+          - pattern: hashlib.sha1(...)
+          - pattern-not: hashlib.sha1(..., usedforsecurity=False, ...)
+      - patterns:
+          - pattern: hashlib.new("=~/^(?i)(md5|sha1)$/", ...)
+          - pattern-not: hashlib.new("=~/^(?i)(md5|sha1)$/", ..., usedforsecurity=False, ...)
+
+  - id: py-requests-verify-false
+    languages:
+      - python
+    severity: WARNING
+    message: TLS certificate verification disabled via verify=False exposes traffic to MitM attacks.
+    metadata:
+      cwe: CWE-295
+      confidence: "0.9"
+    pattern-either:
+      - pattern: requests.$METHOD(..., verify=False, ...)
+      - pattern: $SESSION.request(..., verify=False, ...)

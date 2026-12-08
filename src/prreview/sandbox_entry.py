@@ -12,7 +12,9 @@ import sys
 from collections.abc import Callable
 from pathlib import Path
 
+from prreview.agents.debt.agent import analyze_debt
 from prreview.agents.dependency.agent import analyze_dependencies
+from prreview.agents.security.agent import analyze_security
 from prreview.sandbox import SelftestReport, parse_env_sensitive_keys
 from prreview.schemas import AgentReport, PRContext
 
@@ -23,6 +25,8 @@ AgentHandler = Callable[[PRContext, Path | None], AgentReport]
 # Real analyser handlers are registered here (`dependency` in Phase 2; `debt`/`security` in Phase 3).
 AGENT_REGISTRY: dict[str, AgentHandler] = {
     "dependency": analyze_dependencies,
+    "debt": analyze_debt,
+    "security": analyze_security,
 }
 
 _REQUIRED_SANDBOX_IMPORTS = (

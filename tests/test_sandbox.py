@@ -285,6 +285,8 @@ def test_dockerfile_layer_order_digest_pin_and_dockerignore() -> None:
     dockerfile = (root / "docker" / "Dockerfile.sandbox").read_text(encoding="utf-8")
     assert "@sha256:" in dockerfile.splitlines()[0]
     assert dockerfile.index("pip install") < dockerfile.index("COPY src/")
+    assert dockerfile.index("pip install") < dockerfile.index("COPY rules/")
+    assert dockerfile.index("COPY rules/") < dockerfile.index("ARG SANDBOX_HASH")
 
     lines = [
         line.strip()
@@ -301,6 +303,19 @@ def test_dockerfile_layer_order_digest_pin_and_dockerignore() -> None:
     assert "!.env" not in lines
     assert "!.git" not in lines
     assert "!data/" not in lines
+
+
+def test_compute_sandbox_hash_changes_when_rules_change(tmp_path: Path) -> None:
+    (tmp_path / "src").mkdir()
+    (tmp_path / "src" / "a.py").write_text("x = 1\n", encoding="utf-8")
+    (tmp_path / "rules").mkdir()
+    rule = tmp_path / "rules" / "r.yaml"
+    rule.write_text("rules: []\n", encoding="utf-8")
+
+    h1 = sandbox.compute_sandbox_hash(tmp_path)
+    rule.write_text("rules: [{id: x}]\n", encoding="utf-8")
+    h2 = sandbox.compute_sandbox_hash(tmp_path)
+    assert h1 != h2
 
 
 def test_run_agent_sandboxed_sets_sandboxed_metric_for_none_and_docker(

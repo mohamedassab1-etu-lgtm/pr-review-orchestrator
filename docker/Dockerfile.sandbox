@@ -8,6 +8,7 @@ RUN pip install --no-cache-dir -r /tmp/requirements.sandbox.txt \
     && rm -f /tmp/requirements.sandbox.txt
 
 COPY src/ /app/src/
+COPY rules/ /app/rules/
 
 ENV PYTHONPATH=/app/src \
     PYTHONDONTWRITEBYTECODE=1 \
