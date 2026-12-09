@@ -43,46 +43,47 @@ Deferred (listed as future work in the report): Debt LLM step, SWE-bench LLM ste
 ## Phase 3 — Debt + Security, deterministic then LLM (Dec 7)
 - [x] Debt (deterministic only; cut #1): function metrics before/after (lizard in-memory + tree-sitter `Class::method` qualification), repository-relative threshold (`p90`/`p95` + fallback), tests-touched (`DEBT_untested`), `prreview debt` CLI
 - [x] Security (deterministic): 8 vendored Semgrep rules in `rules/python_security.yaml`, double-scan + fingerprint diff inside sandbox (`--no-git-ignore`, `errors`/`paths.skipped` parsed), disk snippet hashing, added-lines secret scan (line multiset + redaction), `prreview security` CLI
-- [ ] LLM explainer for dependency findings, LLM triage for security (closed schemas, FakeLLM tests),
-      mini prompt-injection test suite (at least 5 strings)
+- [x] LLM explainer for dependency findings, LLM triage for security (closed schemas, FakeLLM tests),
+      mini prompt-injection test suite (16 hostile payloads)
 **Exit test:** each analyst runs standalone on every toy branch (in-process 13/13 exact; Docker subset 4/4 identical to host): planted vulnerabilities found, clean branches quiet.
 
-## Phase 4 — Orchestration & Verifier (Dec 8–9)
-- [ ] Dec 8: LangGraph assembly, rule-based router, 3 parallel analysts (via `run_agent_sandboxed`), join, merge pipeline,
-      synthesizer, scoring and verdict by code, Markdown report, CLI `prreview review`
-- [ ] Dec 9: **Verifier** (required: deterministic re-check + LLM keep/downgrade/drop, max 1 loop) +
-      failure-policy tests (kill a tool, invalid JSON, budget exceeded, oversized PR) + first full review
-**Exit test:** one command gives the full review on a toy branch in under ~1 minute; killing a tool gives a partial report.
+## Phase 3b — LLM steps & prompt-injection suite (Dec 8 night – Dec 9 morning — Done)
+- [x] Host-only `src/prreview/llm_steps/` (`prompts.py`, `sanitize.py`, `explain.py`, `triage.py`, deterministic `template_explanation`, strict `extra="forbid"` Pydantic schemas, `BudgetGuard` & `LLMCache` support, max 8 LLM calls/PR)
+- [x] `explain_dependency_findings` (`MAX_EXPLAIN=8`, text-only, id validation, fallback to template, PR title/desc excluded) & `triage_security_findings` (`MAX_TRIAGE=3`, `SEC_sast` only, downgrade-only `false_positive -> info`, `redact_secrets`, host-side `safe_resolve_in_worktree` window)
+- [x] CLI host-side flags `prreview deps --explain` and `prreview security --triage`
+- [x] `tests/test_prompt_injection.py` (16 hostile strings x 4 vectors against malicious `FakeLLM` + real Ollama integration check on `regress/ar1-cycle` & `regress/sec-sql-injection`)
+**Exit test:** deterministic fallback & malicious-FakeLLM injection defenses pass; real Ollama integration check runs on host with valid outputs.
 
-## Phase 5 — Benchmark and baselines (Dec 10–11)
-- [ ] Dec 10: `eval/make_injections.py` for AR1, AR2/AR6, AR3, SEC + negative controls; about 60–80 labelled examples;
-      dev/test split 50/50 (seed, committed); baselines B0 (zero-shot diff) and B1 (tools only)
-- [ ] Dec 11: DEV runs and error analysis; tune thresholds/prompts/AR4 severity policy & category weights on DEV only (note: AR4 flagged 2/2 SWE-bench gold PRs with zero edge changes — seaborn-2848 medium 0.39, flask-5063 high 0.82 — never tune on SWE-bench); start TEST runs overnight (B3, A2, A1)
-**Exit test:** benchmark files committed; first results table on DEV.
+## Phase 4 — Orchestration, Scoring & Report (Dec 9)
+- [ ] LangGraph assembly, rule-based router, 3 parallel analysts (via `run_agent_sandboxed`), join, merge pipeline, synthesizer, code-computed score and verdict, Markdown report, CLI `prreview review`, budgets, failure-policy tests (kill a tool, invalid JSON, budget exceeded, oversized PR)
+**Exit test:** one command gives the full review on a toy branch cleanly; killing a tool gives a partial report.
+
+## Phase 5 — Verifier, Benchmark & Tuning (Dec 10–11)
+- [ ] Dec 10: **Verifier** (reflection with external evidence, max 1 loop) + `eval/make_injections.py` for AR1, AR2/AR6, AR3, SEC + negative controls (about 40 labelled examples, 50/50 DEV/TEST split, seed committed) + baseline B1 (tools only)
+- [ ] Dec 11: baseline B0 (zero-shot diff), DEV tuning (thresholds, prompts, AR4 severity policy & category weights — note: AR4 flagged 2/2 SWE-bench gold PRs with zero edge changes — never tune on SWE-bench), start TEST runs overnight (B3, A2, A1)
+**Exit test:** Verifier + benchmark files committed; first results table on DEV.
 
 ## Phase 6 — Final evaluation (Dec 12)
-- [ ] Dec 12: Collect B3, A2, and A1 results on TEST, compute bootstrap CIs, cost and latency (p50/p95) from traces,
-      minimal SWE-bench check (10 triples from `data/swe-bench/triples.json`, deterministic analysers only through
-      the sandbox, no LLM: report false-positive rate counting ONLY findings with severity >= medium per gold PR,
-      report the `DEBT_untested` rate separately, time per PR, and number of modules), README one-command reproduce
+- [ ] Dec 12: Collect B3, A2, and A1 results on TEST, generate results table with bootstrap CIs via one script, cost and latency from traces, deterministic SWE-bench check (up to 10 triples from `data/swe-bench/triples.json`, or down to the 2 triples already done; FP rate counts ONLY severity >= medium, `DEBT_untested` reported separately), README one-command reproduce
 **Exit test:** all tables generated by one script; written error analysis.
 
 ## Phase 7 — Report, live demo & submission (Dec 13–14)
-- [ ] Dec 13 (internal deadline): Report (limitations stated honestly: Python only, synthetic injections, deferred items,
-      host-only ingestion/LLM with sandboxed analysers), slides, live-demo rehearsal with `SANDBOX_MODE=docker`, warm
-      Ollama, and pre-filled LLM cache, release tag.
+- [ ] Dec 13 (internal deadline): Report (limitations stated honestly: Python only, synthetic injections, deferred items, host-only ingestion/LLM with sandboxed analysers), slides, live-demo rehearsal (`SANDBOX_MODE=docker`, warm Ollama, pre-filled LLM cache), release tag.
       **Demo-readiness checklist:**
       - [ ] Toy repo verified on clean branch, cycle branch (`regress/ar1-cycle`), and SQL injection branch (`regress/sec-sql-injection`) with `SANDBOX_MODE=docker`
       - [ ] `prreview sandbox selftest` passes and sandbox image is built
       - [ ] `OLLAMA_KEEP_ALIVE` set (model kept warm in memory)
       - [ ] LLM cache pre-filled for demo branches
       - [ ] Fallback screen recording ready
-- [ ] Dec 14 (hard submission deadline): submission day, buffer only.
+- [ ] Dec 14 (hard submission deadline): buffer only.
 **Exit test:** a clean clone reproduces the main table; defense rehearsed.
 
 ## If you fall behind further (remaining cut order)
-1. ~~LLM step of the Debt agent~~ *(already cut on Dec 5)*  2. Minimal deterministic SWE-bench check  3. AR3 from the benchmark  4. benchmark size down to about 40 examples.
-Never cut: the analyser sandbox, the Verifier (with A1), the injection benchmark, the evaluation table, the report, the live demo.
+1. ~~LLM step of the Debt agent~~ *(already cut on Dec 5)* · ~~Selftest `rules_ok` check~~ *(cut Dec 8)* · ~~Docker debt/security 13->4 branches~~ *(cut Dec 8)*
+2. A1 (Verifier ablation, if time forces)
+3. SWE-bench check (down to the 2 triples already done)
+4. AR3 from the benchmark
+Never cut: the benchmark, the results table, the report, the live demo.
 
 ## After Dec 14 (only if everything above is done)
 Debt LLM step · SWE-bench LLM steps · AR5/AR7/AR8 · hotspots and duplication · OSV · ablations A3–A5 and baseline B2 · natural PRs from the GitHub API · CodeReviewer taxonomy (50–200 comments) · MCP servers · GitHub bot with HITL · JS/TS.

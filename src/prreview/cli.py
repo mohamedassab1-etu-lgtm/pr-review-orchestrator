@@ -15,7 +15,11 @@ import typer
 from pydantic import ValidationError
 
 from prreview.config import SandboxMode, load_settings
+from prreview.llm import LLMCache, OllamaLLM
+from prreview.llm_steps.explain import explain_dependency_findings
+from prreview.llm_steps.triage import triage_security_findings
 from prreview.nodes.ingest import IngestError, cleanup_worktrees, ingest_local
+from prreview.observability.budget import BudgetGuard
 from prreview.sandbox import (
     SandboxError,
     cleanup_sandbox_containers,
@@ -130,6 +134,8 @@ def _run_agent_cli(
     mode: str | None,
     workdir: Path | None,
     cleanup: bool,
+    explain: bool = False,
+    triage: bool = False,
 ) -> None:
     _configure_stderr_logging()
     pr: PRContext | None = None
@@ -152,6 +158,17 @@ def _run_agent_cli(
             cleanup_on_error=cleanup,
         )
         report = run_agent_sandboxed(agent_name, pr, config_path=config, settings=settings)
+
+        # Host-side optional LLM enrichment runs after sandboxed analysis (and before cleanup).
+        if (explain and agent_name == "dependency") or (triage and agent_name == "security"):
+            llm = OllamaLLM.from_settings(settings, use_large=False)
+            budget = BudgetGuard(settings.max_tokens_per_pr, float(settings.run_timeout_s))
+            cache = LLMCache(settings.llm_cache_dir)
+            if explain and agent_name == "dependency":
+                report = explain_dependency_findings(report, llm, budget=budget, cache=cache)
+            elif triage and agent_name == "security":
+                report = triage_security_findings(report, pr, llm, budget=budget, cache=cache)
+
         logger.info(
             "%s analysis status=%s findings=%d",
             _AGENT_LOG_LABELS[agent_name],
@@ -212,8 +229,12 @@ def deps(
         bool,
         typer.Option("--cleanup", help="Remove base/head worktrees after analysis (or on failure)."),
     ] = False,
+    explain: Annotated[
+        bool,
+        typer.Option("--explain", help="Run host-side LLM dependency explainer on findings."),
+    ] = False,
 ) -> None:
-    """Run the deterministic Dependency Analyst on a local PR and print `AgentReport` JSON."""
+    """Run the Dependency Analyst on a local PR (optionally with `--explain`) and print JSON."""
     _run_agent_cli(
         "dependency",
         repo=repo,
@@ -223,6 +244,7 @@ def deps(
         mode=mode,
         workdir=workdir,
         cleanup=cleanup,
+        explain=explain,
     )
 
 
@@ -324,8 +346,12 @@ def security(
         bool,
         typer.Option("--cleanup", help="Remove base/head worktrees after analysis (or on failure)."),
     ] = False,
+    triage: Annotated[
+        bool,
+        typer.Option("--triage", help="Run host-side LLM triage on SEC_sast findings (downgrade-only)."),
+    ] = False,
 ) -> None:
-    """Run the deterministic Security Reviewer on a local PR and print `AgentReport` JSON."""
+    """Run the Security Reviewer on a local PR (optionally with `--triage`) and print JSON."""
     _run_agent_cli(
         "security",
         repo=repo,
@@ -335,6 +361,7 @@ def security(
         mode=mode,
         workdir=workdir,
         cleanup=cleanup,
+        triage=triage,
     )
 
 
