@@ -131,6 +131,7 @@ class FinalReview(BaseModel):
     findings: list[Finding]
     analysts: dict[str, str]  # agent -> status
     cost: dict[str, float]  # tokens, usd estimate, seconds
+    notices: list[str] = Field(default_factory=list)
 
 
 class ReviewState(TypedDict, total=False):
@@ -139,8 +140,14 @@ class ReviewState(TypedDict, total=False):
     pr: PRContext
     plan: Plan
     reports: Annotated[list[AgentReport], operator.add]  # reducer for parallel branches
+    enriched_reports: list[AgentReport]
+    analysts: dict[str, str]
+    notices: list[str]
     verified: list[Finding]
     loops: int
+    llm_calls: int
+    tokens_in: int
+    tokens_out: int
     final: FinalReview
 
 

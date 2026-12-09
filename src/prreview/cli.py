@@ -15,10 +15,18 @@ import typer
 from pydantic import ValidationError
 
 from prreview.config import SandboxMode, load_settings
+from prreview.graph import ReviewOptions, run_review
 from prreview.llm import LLMCache, OllamaLLM
 from prreview.llm_steps.explain import explain_dependency_findings
 from prreview.llm_steps.triage import triage_security_findings
-from prreview.nodes.ingest import IngestError, cleanup_worktrees, ingest_local
+from prreview.nodes.ingest import (
+    IngestError,
+    _resolve_commit,
+    _verify_git_repo,
+    cleanup_worktrees,
+    ingest_local,
+    validate_sha,
+)
 from prreview.observability.budget import BudgetGuard
 from prreview.sandbox import (
     SandboxError,
@@ -45,12 +53,22 @@ sandbox_app = typer.Typer(
 app.add_typer(sandbox_app, name="sandbox")
 
 
+class _DynamicStderr:
+    """Delegate writes to the active `sys.stderr` so CliRunner never leaves a closed stream."""
+
+    def write(self, text: str) -> int:
+        return sys.stderr.write(text)
+
+    def flush(self) -> None:
+        sys.stderr.flush()
+
+
 def _configure_stderr_logging() -> None:
     """Send all logging output strictly to STDERR so STDOUT stays valid JSON."""
     logging.basicConfig(
         level=logging.INFO,
         format="%(levelname)s %(name)s: %(message)s",
-        stream=sys.stderr,
+        stream=_DynamicStderr(),  # type: ignore[arg-type]
         force=True,
     )
 
@@ -302,6 +320,107 @@ def debt(
         workdir=workdir,
         cleanup=cleanup,
     )
+
+
+@app.command()
+def review(
+    repo: Annotated[
+        Path,
+        typer.Option("--repo", help="Path to the local git repository."),
+    ],
+    base: Annotated[
+        str,
+        typer.Option(
+            "--base",
+            help="Base commit SHA (7-40 hex chars; get one via `git rev-parse <branch>`).",
+        ),
+    ],
+    head: Annotated[
+        str,
+        typer.Option(
+            "--head",
+            help="Head commit SHA (7-40 hex chars; get one via `git rev-parse <branch>`).",
+        ),
+    ],
+    config: Annotated[
+        Path | None,
+        typer.Option("--config", help="Optional explicit architecture.yaml path."),
+    ] = None,
+    mode: Annotated[
+        str | None,
+        typer.Option("--mode", help="Override SANDBOX_MODE ('docker' or 'none')."),
+    ] = None,
+    out: Annotated[
+        Path | None,
+        typer.Option("--out", help="Output directory for final.json, report.md, and trace.jsonl."),
+    ] = None,
+    json_out: Annotated[
+        bool,
+        typer.Option("--json", help="Print FinalReview JSON instead of Markdown on stdout."),
+    ] = False,
+    no_llm: Annotated[
+        bool,
+        typer.Option("--no-llm", help="Disable all host LLM calls (tools-only baseline B1)."),
+    ] = False,
+    no_triage: Annotated[
+        bool,
+        typer.Option("--no-triage", help="Disable LLM security triage step (ablation A2)."),
+    ] = False,
+    no_explain: Annotated[
+        bool,
+        typer.Option("--no-explain", help="Disable LLM dependency explainer step."),
+    ] = False,
+    cleanup: Annotated[
+        bool,
+        typer.Option("--cleanup", help="Remove base/head worktrees after review (or on failure)."),
+    ] = False,
+    workdir: Annotated[
+        Path | None,
+        typer.Option("--workdir", help="Directory for detached git worktrees (overrides PRREVIEW_WORKDIR)."),
+    ] = None,
+) -> None:
+    """Run the full PR review LangGraph workflow and write final.json, report.md, and trace.jsonl."""
+    _configure_stderr_logging()
+    try:
+        settings = load_settings()
+        typed_mode: SandboxMode | None = None
+        if mode is not None:
+            normalized = mode.strip().lower()
+            if normalized not in ("docker", "none"):
+                raise ValueError(f"Invalid --mode {mode!r}: expected 'docker' or 'none'")
+            typed_mode = normalized  # type: ignore[assignment]
+
+        validate_sha(base)
+        resolved_repo = _verify_git_repo(repo, settings.tool_timeout_s)
+        resolved_head = _resolve_commit(resolved_repo, head, settings.tool_timeout_s)
+        effective_out = out if out is not None else Path("reports") / resolved_head[:12]
+
+        opts = ReviewOptions(
+            use_llm=not no_llm,
+            explain=not no_explain,
+            triage=not no_triage,
+            sandbox_mode=typed_mode,
+            config_path=config,
+            out_dir=effective_out,
+            cleanup=cleanup,
+            workdir=workdir,
+        )
+        final = run_review(repo, base, head, options=opts, settings=settings)
+        logger.info(
+            "Review complete verdict=%s impact=%d findings=%d out=%s",
+            final.verdict,
+            final.impact_score,
+            len(final.findings),
+            effective_out,
+        )
+        if json_out:
+            typer.echo(final.model_dump_json(indent=2))
+        else:
+            report_text = (effective_out / "report.md").read_text(encoding="utf-8")
+            typer.echo(report_text, nl=False)
+    except (IngestError, SandboxError, ValidationError, ValueError, OSError, RuntimeError) as exc:
+        typer.echo(_format_single_line_error(exc), err=True)
+        raise typer.Exit(code=1) from None
 
 
 @app.command()

@@ -54,9 +54,10 @@ Deferred (listed as future work in the report): Debt LLM step, SWE-bench LLM ste
 - [x] `tests/test_prompt_injection.py` (16 hostile strings x 4 vectors against malicious `FakeLLM` + real Ollama integration check on `regress/ar1-cycle` & `regress/sec-sql-injection`)
 **Exit test:** deterministic fallback & malicious-FakeLLM injection defenses pass; real Ollama integration check runs on host with valid outputs.
 
-## Phase 4 — Orchestration, Scoring & Report (Dec 9)
-- [ ] LangGraph assembly, rule-based router, 3 parallel analysts (via `run_agent_sandboxed`), join, merge pipeline, synthesizer, code-computed score and verdict, Markdown report, CLI `prreview review`, budgets, failure-policy tests (kill a tool, invalid JSON, budget exceeded, oversized PR)
-**Exit test:** one command gives the full review on a toy branch cleanly; killing a tool gives a partial report.
+## Phase 4 — Orchestration, Scoring & Report (Dec 9 — Done)
+- [x] LangGraph assembly (`src/prreview/graph.py`: `ingest -> plan -> 3 parallel analysts -> join -> enrich -> verify -> synthesize`), `run_review(repo, base, head, options)`, rule-based router (`plan`), `SANDBOX_MAX_PARALLEL`, `join` notices, `enrich` shared budget/cache, placeholder `verify`
+- [x] Merge (`dedupe` + root-edge `cluster`), `scoring.py` (`AR6_bypass`/`SEC_sast` high -> `request_changes`, `AR4` high excluded), `synthesizer.py` (ID/link/sentence guard + template fallback), `render.py` Markdown report, CLI `prreview review`, `final.json` + `report.md` + `trace.jsonl`, failure-policy tests (tool crash, DockerUnavailable, invalid LLM JSON, budget exceeded, oversized PR, clean zero-token PR)
+**Exit test:** one command gives the full review on a toy branch in <= ~1 minute (`7.5s–15.9s` in Docker); killing a tool gives a partial report.
 
 ## Phase 5 — Verifier, Benchmark & Tuning (Dec 10–11)
 - [ ] Dec 10: **Verifier** (reflection with external evidence, max 1 loop) + `eval/make_injections.py` for AR1, AR2/AR6, AR3, SEC + negative controls (about 40 labelled examples, 50/50 DEV/TEST split, seed committed) + baseline B1 (tools only)

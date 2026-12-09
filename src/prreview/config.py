@@ -35,6 +35,7 @@ class Settings:
     sandbox_mode: SandboxMode = "docker"
     sandbox_image: str = "prreview-sandbox:latest"
     sandbox_timeout_s: int = 180
+    sandbox_max_parallel: int = 2
     github_token: str = field(default="", repr=False)
 
 
@@ -131,5 +132,8 @@ def load_settings(
         sandbox_mode=_parse_sandbox_mode(merged.get("SANDBOX_MODE")),
         sandbox_image=_parse_str(merged.get("SANDBOX_IMAGE"), "prreview-sandbox:latest"),
         sandbox_timeout_s=_parse_positive_int(merged.get("SANDBOX_TIMEOUT_S"), "SANDBOX_TIMEOUT_S", 180),
+        sandbox_max_parallel=_parse_positive_int(
+            merged.get("SANDBOX_MAX_PARALLEL"), "SANDBOX_MAX_PARALLEL", 2
+        ),
         github_token=(merged.get("GITHUB_TOKEN") or "").strip(),
     )

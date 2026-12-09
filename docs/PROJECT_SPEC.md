@@ -140,6 +140,7 @@ class FinalReview(BaseModel):
     findings: list[Finding]
     analysts: dict[str, str]     # agent -> status
     cost: dict[str, float]       # tokens, usd estimate, seconds
+    notices: list[str] = Field(default_factory=list)
 
 class ReviewState(TypedDict, total=False):
     pr: PRContext
@@ -152,12 +153,13 @@ class ReviewState(TypedDict, total=False):
 Rule: `evidence` is mandatory. Pydantic guarantees form, not meaning; the Verifier and evaluation check meaning.
 
 ## 5. Workflow (LangGraph; fixed graph)
-Stages: 0 validate request → 1 ingest → 2 plan → 3 fan-out (3 analysts) → 4 join → 5 verify (top-N findings, required) →
-6 optional single re-run if evidence is weak (max 1 loop) → 7 synthesize → 8 HITL gate (stretch) → 9 deliver + trace.
-- Skipped analysts still run as nodes and return an empty "skipped" report (keeps the fan-in edge simple).
+Stages: `ingest` → `plan` → 3 parallel analysts (`dependency | debt | security` via `run_agent_sandboxed`) → `join` →
+`enrich` (host LLM explain + triage) → `verify` (placeholder pass-through in Phase 4; reflection loop in Phase 5) →
+`synthesize` (merge, score, LLM/template summary, render) → deliver + `trace.jsonl`.
+- Skipped analysts still run as nodes and return an empty `"skipped"` report (`metrics={"skipped": 1.0}`).
 - Join waits for all three: `graph.add_edge(["dependency","debt","security"], "join")`.
-- Bound loops twice: a counter in state AND LangGraph `recursion_limit`.
-- Every node is wrapped by a `traced()` decorator: time it, catch exceptions → failed report, write a JSONL trace line.
+- Bound loops twice: a `loops` counter in state AND LangGraph `config={"recursion_limit": ...}` on `.invoke(...)`.
+- Every node is wrapped by `traced()`: time it, convert analyst node exceptions into failed reports (re-raise on non-analyst nodes), and write a JSONL trace line.
 - Failure policy: tool crash/timeout → report `partial/failed`; invalid LLM JSON → retry once then deterministic
   fallback; budget exceeded → stop LLM calls, finalise tool-only; PR too large → analyse top-K files by risk
   (changed lines × centrality × churn) and say what was skipped; re-push of same PR → cache by head SHA.
@@ -260,8 +262,18 @@ exploit_plausibility, adjusted_severity}`.
 ```python
 import math
 W_SEV = {"info": 0, "low": 1, "medium": 3, "high": 6, "critical": 10}
-W_CAT = {"AR1_cycle": 1.5, "AR2_layer_violation": 1.4, "AR7_api_break": 1.3, "SEC_secret": 1.5,
-         "SEC_sast": 1.2, "DEBT_complexity": 0.6}   # default 1.0
+W_CAT = {
+    "AR1_cycle": 1.5,
+    "AR2_layer_violation": 1.4,
+    "AR6_bypass": 1.4,
+    "AR7_api_break": 1.3,
+    "AR3_coupling": 1.0,
+    "AR4_blast_radius": 1.0,
+    "SEC_secret": 1.5,
+    "SEC_sast": 1.2,
+    "DEBT_complexity": 0.6,
+    "DEBT_untested": 0.5,
+}  # default 1.0
 risk = lambda f: W_SEV[f.severity] * f.confidence * W_CAT.get(f.category, 1.0)
 
 def score_and_verdict(findings, k=15.0):
@@ -269,10 +281,13 @@ def score_and_verdict(findings, k=15.0):
     impact = round(100 * (1 - math.exp(-total / k)))
     crit = any(f.severity == "critical" and f.confidence >= 0.7 for f in findings)
     secret = any(f.category == "SEC_secret" for f in findings)
-    arch_high = any(f.severity == "high" and f.category in ("AR1_cycle","AR2_layer_violation","AR7_api_break")
-                    for f in findings)
+    req_high = any(
+        f.severity == "high"
+        and f.category in ("AR1_cycle", "AR2_layer_violation", "AR6_bypass", "AR7_api_break", "SEC_sast")
+        for f in findings
+    )  # AR4_blast_radius high does NOT force request_changes (SWE-bench noise)
     if crit or secret: v = "block"
-    elif impact >= 50 or arch_high: v = "request_changes"
+    elif impact >= 50 or req_high: v = "request_changes"
     elif impact >= 15: v = "comment"
     else: v = "approve"
     return impact, v
