@@ -1,9 +1,9 @@
-# PR Review Orchestrator — Study Guide (Phases 1, 1.5, and 2)
+# PR Review Orchestrator — Study Guide (Phases 1, 1.5, 2, and 3)
 
-Welcome to your step-by-step guide to everything built in **Phase 1** (Foundations), **Phase 1.5** (Analyser Sandbox), and **Phase 2** (Dependency Analyst, commit `1e160c0`).
-Every part explains concepts from zero—no prior knowledge of git internals, Docker, Pydantic, tree-sitter, graph algorithms, YAML, HTTP APIs, LangGraph, or `pytest` assumed—and connects every idea directly to the real files you will defend in front of your professor.
+Welcome to your step-by-step guide to everything built in **Phase 1** (Foundations), **Phase 1.5** (Analyser Sandbox), **Phase 2** (Dependency Analyst, `1e160c0`), and **Phase 3** (Debt Detector, Security Reviewer, and Host LLM Steps, commit `58730f2`).
+Every part explains concepts from zero—no prior knowledge of git internals, Docker, Pydantic, tree-sitter, graph algorithms, static analysis, Semgrep, LLM engineering, prompt injection, YAML, HTTP APIs, LangGraph, or `pytest` assumed—and connects every idea directly to the real files you will defend in front of your professor.
 
-> **Important status note:** As of Phase 2 (`1e160c0`), the **foundations, ingestion, CLI, Docker analyser sandbox, and deterministic Dependency Analyst (`prreview deps`)** are built and tested. The Debt/Security analysts, LLM explainers/triage, LangGraph orchestration, Verifier, and Synthesizer are **Phases 3–4** (not built yet). Where documentation (`docs/PROJECT_SPEC.md`) still has minor leftovers or differences from the actual code, each part flags them explicitly.
+> **Important status note:** As of Phase 3 (`58730f2`), the **foundations, ingestion, CLI (`ingest`, `deps`, `debt`, `security`), Docker analyser sandbox, all three deterministic analysts (Dependency, Tech-Debt, Security), and the host-side LLM explain/triage steps (plus 16-payload prompt-injection tests)** are built and tested. LangGraph orchestration, the Verifier, and the Synthesizer belong to **Phase 4** (built separately). Where documentation (`docs/PROJECT_SPEC.md`) still has minor leftovers or differences from the actual code, each part flags them explicitly.
 
 ---
 
@@ -28,8 +28,14 @@ Each file is designed to be read comfortably in **20–30 minutes**, including r
 | **12** | [12-resolution-and-graphs.md](12-resolution-and-graphs.md) | Directed graphs & `networkx`, `resolve.py` (module index, relative/prefix resolution), `metrics.py` (`ancestors`, instability, cycles, renames) | 30 min |
 | **13** | [13-layers-and-detectors.md](13-layers-and-detectors.md) | `architecture.yaml`, `yaml.safe_load`, `base`-only config, `AR1`/`AR2`/`AR6`/`AR3`/`AR4` rules, `Finding` IDs & sorting | 30 min |
 | **14** | [14-agent-sandbox-and-results.md](14-agent-sandbox-and-results.md) | Pure `analyze_dependencies`, `prreview deps`, 13-branch exit test, the 2 `1e160c0` Docker fixes, SWE-bench check & weaknesses | 25 min |
+| **15** | [15-debt-detector.md](15-debt-detector.md) | Phase 3a Debt Detector: cyclomatic complexity (`lizard`), `tree-sitter` class spans, changed-range matching, `p90`/`p95` repo-relative thresholds, and `DEBT_untested` | 25 min |
+| **16** | [16-security-semgrep.md](16-security-semgrep.md) | SAST & Semgrep from zero, all 8 vendored rules (`CWE`s), double-scan + multiset fingerprint diff, disk snippets, and subprocess hardening | 30 min |
+| **17** | [17-secrets.md](17-secrets.md) | Secret scanning on added lines, stripped-line multisets, `base_secret_ids`, 3 secret patterns, Shannon entropy, placeholder filter exemption, and redaction | 25 min |
+| **18** | [18-llm-steps.md](18-llm-steps.md) | LLM engineering from zero, `explain.py` & `triage.py`, `sanitize.py`, `BudgetGuard` + `LLMCache`, `qwen2.5-coder:7b` speed, and `A2` ablation reality | 30 min |
+| **19** | [19-prompt-injection.md](19-prompt-injection.md) | Direct vs indirect prompt injection, `<untrusted>` separation, 16-payload test suite with malicious `FakeLLM`, downgrade-only trade-off, and 60s defense | 30 min |
+| **20** | [20-phase3-integration-and-results.md](20-phase3-integration-and-results.md) | `AGENT_REGISTRY` & `rules/` layer order, `prreview debt`/`security` + `--explain`/`--triage`, SWE-bench check, 3 WSL/Docker incidents, and Phase 3 defense table | 25 min |
 
-**Total study time:** ~6.5 hours across 15 focused parts.
+**Total study time:** ~9.5 hours across 21 focused parts.
 
 ---
 
@@ -75,7 +81,10 @@ Every tracked folder and file currently in `pr-review-orchestrator/` (excluding 
 - `docs/PROJECT_SPEC.md` — Technical specification: taxonomy, LangGraph workflow, data schemas, scoring formula, and sandbox rules.
 - `docs/ROADMAP.md` — 2-week schedule (`2026-12-02` to `2026-12-14`) with exit tests and scope-cut priorities.
 - `docs/SETUP.md` — WSL2 Ubuntu, virtual environment, Ollama, Docker, and `.env` setup guide.
-- `docs/learn/` — This 15-part study guide (`00-index.md` through `14-agent-sandbox-and-results.md`).
+- `docs/learn/` — This 21-part study guide (`00-index.md` through `20-phase3-integration-and-results.md`).
+
+### `rules/` — Vendored Offline Security Rules
+- `rules/python_security.yaml` — 8 offline Semgrep rules (`py-sql-injection` taint CWE-89, CWE-78, CWE-502, CWE-95, CWE-327, CWE-295) copied into the sandbox image.
 
 ### `data/` and `eval/` — Datasets & Manifests
 - `data/.gitkeep` — Empty marker keeping `data/` tracked in Git while everything inside it is git-ignored.
@@ -91,19 +100,31 @@ Every tracked folder and file currently in `pr-review-orchestrator/` (excluding 
 ### `src/prreview/` — Main Python Package (`src` layout)
 - `src/prreview/__init__.py` — Package root exporting `__version__ = "0.1.0"`.
 - `src/prreview/__main__.py` — Allows running the CLI as `python -m prreview`.
-- `src/prreview/cli.py` — Typer CLI defining `prreview ingest`, `prreview deps`, and `prreview sandbox {build,selftest,cleanup}`.
+- `src/prreview/cli.py` — Typer CLI defining `prreview ingest`, `prreview deps` (`--explain`), `prreview debt`, `prreview security` (`--triage`), and `prreview sandbox {build,selftest,cleanup}`.
 - `src/prreview/config.py` — Reads `.env` and environment variables into an immutable, validated `Settings` dataclass.
 - `src/prreview/llm.py` — Defines `LLMClient`, `OllamaLLM` (via `httpx`), `FakeLLM`, disk `LLMCache`, and `call_json` with 1 retry.
-- `src/prreview/sandbox.py` — Host-side Docker controller: builds images, validates read-only mounts, enforces output caps/timeouts, and removes containers cleanly.
-- `src/prreview/sandbox_entry.py` — In-container entrypoint (`python -m prreview.sandbox_entry`) handling `SIGALRM`, JSON stdin/stdout, `AGENT_REGISTRY`, and isolation `selftest`.
+- `src/prreview/sandbox.py` — Host-side Docker controller: hashes `src/` + `rules/` + Docker files, builds images, validates read-only mounts, enforces output caps/timeouts, and removes containers cleanly.
+- `src/prreview/sandbox_entry.py` — In-container entrypoint (`python -m prreview.sandbox_entry`) handling `SIGALRM`, JSON stdin/stdout, `AGENT_REGISTRY` (`dependency`, `debt`, `security`), and isolation `selftest`.
 - `src/prreview/schemas.py` — Pydantic v2 contracts (`Location`, `Evidence`, `Finding`, `AgentReport`, `Plan`, `ChangedFile`, `SkippedFile`, `PRContext`, `FinalReview`), `ReviewState`, and `make_finding_id`.
 - `src/prreview/agents/__init__.py` — Package marker for analyst modules.
+- `src/prreview/agents/debt/__init__.py` — Package marker for the Phase 3a Technical-Debt Detector.
+- `src/prreview/agents/debt/complexity.py` — `lizard` complexity extraction, `tree-sitter` `ClassSpan` qualification (`Class::method`), changed-range matching, and `p90`/`p95` base percentiles.
+- `src/prreview/agents/debt/agent.py` — Pure deterministic `analyze_debt(pr)` entrypoint emitting `DEBT_complexity` and `DEBT_untested` findings.
 - `src/prreview/agents/dependency/__init__.py` — Package marker for the Phase 2 Dependency Analyst.
 - `src/prreview/agents/dependency/parse.py` — Safe `tree-sitter` Python import extraction (`typing_only`, `lazy`, dynamic counts, SHA-256 cache).
 - `src/prreview/agents/dependency/resolve.py` — Module indexer (`src` vs flat layout, `__init__.py`) and import resolver (`internal`/`stdlib`/`third_party`/`unresolved`).
 - `src/prreview/agents/dependency/metrics.py` — NetworkX `DiGraph` builder, rename-aware `delta()`, witness cycles, `instability`, and `blast_radius` (`nx.ancestors`).
 - `src/prreview/agents/dependency/layers.py` — `architecture.yaml` loader (`yaml.safe_load` + `extra="forbid"`) and deterministic `AR1`/`AR2`/`AR6`/`AR3`/`AR4` detectors.
 - `src/prreview/agents/dependency/agent.py` — Pure deterministic `analyze_dependencies(pr, config_path)` entrypoint returning `AgentReport`.
+- `src/prreview/agents/security/__init__.py` — Package marker for the Phase 3a Security Reviewer.
+- `src/prreview/agents/security/semgrep_runner.py` — Hardened offline `semgrep` double-scan runner, multiset fingerprint diff `(rule_id, canonical_path, disk_snippet)`, and `SEC_sast` findings.
+- `src/prreview/agents/security/secrets.py` — Added-line multiset secret scanner (`aws_access_key`, `private_key`, high-entropy generic assignments) with `first4****` redaction.
+- `src/prreview/agents/security/agent.py` — Pure deterministic `analyze_security(pr)` combining Semgrep SAST + secrets into one `AgentReport` (`ok`/`partial`).
+- `src/prreview/llm_steps/__init__.py` — Package marker for Phase 3b host-only LLM post-processors.
+- `src/prreview/llm_steps/sanitize.py` — `<untrusted>` tag escaper, `redact_secrets`, `cap_words`, `sanitize_output_prose`, and deterministic `template_explanation` fallback.
+- `src/prreview/llm_steps/prompts.py` — Versioned system/user prompts and closed Pydantic schemas (`ExplainOutput`, `TriageOutput` with `extra="forbid"`).
+- `src/prreview/llm_steps/explain.py` — Host-side Dependency explainer (`<=8` findings in 1 LLM call, ID allow-list, prose-only update, zero-token path).
+- `src/prreview/llm_steps/triage.py` — Host-side Security triage (`<=3` `SEC_sast` findings, 30-line redacted `head_dir` window, downgrade-only `false_positive` -> `"info"`).
 - `src/prreview/nodes/__init__.py` — Package marker for LangGraph node modules (will hold `plan.py`, `join.py`, `verify.py`, `synthesize.py`, `deliver.py` in Phase 4).
 - `src/prreview/nodes/ingest.py` — Local Git ingestion: creates detached `base` and `head` worktrees, runs hardened `git diff`, filters unsafe/huge files, and returns `PRContext`.
 - `src/prreview/observability/__init__.py` — Package marker for observability helpers.
@@ -115,14 +136,18 @@ Every tracked folder and file currently in `pr-review-orchestrator/` (excluding 
 - `tests/fixtures/toy_repo.py` — Deterministic generator for `myapp`: 10 base commits, 13 PR branches (`regress/*` and `harmless/*`), and `expected.json`.
 - `tests/test_cli.py` — Tests `prreview ingest` and `python -m prreview` CLI commands using `CliRunner` and a real subprocess call.
 - `tests/test_config_budget.py` — Tests `.env` parsing, invalid setting rejection, and `BudgetGuard` limits.
+- `tests/test_debt_agent.py` — Unit tests for `lizard` complexity, `ClassSpan` qualification, `p90`/`p95` thresholds, and `DEBT_untested`.
+- `tests/test_debt_security_toy_repo.py` — Phase 3a exit test across all 13 toy branches (`debt` + `security`), `prreview debt`/`security` CLI tests, and 4-branch `@pytest.mark.docker` check.
 - `tests/test_dependency_layers_agent.py` — Tests YAML config validation, `base`-only config, `AR1`–`AR6` detectors, and `analyze_dependencies`.
 - `tests/test_dependency_metrics.py` — Tests `build_graph`, `nx.ancestors` direction, instability, and pure-rename graph deltas.
 - `tests/test_dependency_parse_resolve.py` — Tests `tree-sitter` import extraction, SHA-256 parse cache, indexing, and import resolution.
 - `tests/test_dependency_toy_repo.py` — Phase 2 exit test across all 13 toy branches (in-process, `prreview deps` CLI, and `@pytest.mark.docker`).
 - `tests/test_ingest.py` — Tests worktree creation/reuse, renames, line ranges, filtering, caps, and path-traversal protection.
 - `tests/test_llm.py` — Tests `FakeLLM`, disk cache hits, `call_json` retry/fallback, and live Ollama calls (`@pytest.mark.integration`).
-- `tests/test_sandbox.py` — Tests Docker command flags, forbidden mount rejection, output caps, timeouts, and real container isolation (`@pytest.mark.docker`).
+- `tests/test_prompt_injection.py` — Tests all 16 hostile payloads across 4 placement vectors against malicious `FakeLLM`s, secret redaction, fallback, and live Ollama smoke probes (`@pytest.mark.integration`).
+- `tests/test_sandbox.py` — Tests Docker command flags, layer order, `rules/` hash invalidation, forbidden mount rejection, timeouts, and live container isolation (`@pytest.mark.docker`).
 - `tests/test_schemas.py` — Tests Pydantic field validation (such as mandatory `evidence`) and deterministic `make_finding_id`.
+- `tests/test_security_agent.py` — Unit tests for all 8 vendored Semgrep rules, multiset fingerprint diffing, subprocess hardening, and secret scanning/redaction.
 - `tests/test_smoke.py` — Sanity checks for package version and `prreview --help`.
 - `tests/test_toy_repo.py` — Verifies the generated toy repo's SHAs, branches, `expected.json`, and planted import structures.
 - `tests/test_trace.py` — Tests JSONL trace file output and `traced()` exception-to-failed-report behavior.
@@ -134,10 +159,10 @@ Every tracked folder and file currently in `pr-review-orchestrator/` (excluding 
 Imagine a pull request (PR) as a proposed edit to a house's plumbing and wiring.
 Before approving the edit, you want inspectors to compare the **old blueprint** (`base` commit) against the **new blueprint** (`head` commit)—without ever letting unknown code run on your own computer.
 
-Here is the whole story in two parts: **what runs today (Phases 1, 1.5, and 2 at `1e160c0`)** and **what will connect to it next (Phases 3–4)**.
+Here is the whole story in two parts: **what runs today (Phases 1–3 at `58730f2`)** and **what connects them together next (Phase 4)**.
 
 ```
-TODAY (Phases 1, 1.5 & 2 — Built & Tested)
+TODAY (Phases 1, 1.5, 2 & 3 — Built & Tested at 58730f2)
 ==========================================================================
 [Local Git Repo] + base_sha + head_sha
        |
@@ -151,40 +176,45 @@ TODAY (Phases 1, 1.5 & 2 — Built & Tested)
 | Ephemeral Docker Container (--network none, --read-only, uid 10001)    |
 |   /work/base (ro)  &  /work/head (ro)  &  /work/architecture.yaml (ro) |
 |   stdin: PRContext JSON  --->  sandbox_entry.py  --->  stdout: JSON    |
-|     - `selftest` (9 isolation checks -> SelftestReport)                |
+|     - `selftest`   (9 isolation checks -> SelftestReport)              |
 |     - `dependency` (`prreview deps` -> parse, resolve, graph, AR1-AR6) |
+|     - `debt`       (`prreview debt` -> lizard + tree-sitter + p90/p95) |
+|     - `security`   (`prreview security` -> Semgrep x2 + secret scanner)|
 +------------------------------------------------------------------------+
+       |
+       v  (3) Optional Host LLM Steps (llm_steps/, BEFORE cleanup!)
+  - `--explain` on `deps`: `<=8` findings -> `explain` + `suggest` (prose only)
+  - `--triage` on `security`: `<=3` `SEC_sast` -> redacted 30-line `head_dir` window
 
 
-COMING NEXT (Phases 3–4 — Planned Pipeline)
+COMING NEXT (Phase 4 — Planned LangGraph Pipeline)
 ==========================================================================
 PRContext ---> Plan (which analysts run)
                  |
-                 +---> Dependency Analyst [sandbox + host LLM explainer]
-                 +---> Debt Detector      [sandbox: lizard/radon complexity]
-                 +---> Security Reviewer  [sandbox: Semgrep + secret scan + host triage]
+                 +---> Dependency Analyst [sandbox + host explainer]
+                 +---> Debt Detector      [sandbox]
+                 +---> Security Reviewer  [sandbox + host triage]
                  |
                  v
-               Join ---> Verifier (re-check top findings on host)
+               Join ---> Verifier (re-check top findings on host, max 1 loop)
                      ---> Synthesizer (code computes score & verdict; Ollama writes prose)
                      ---> FinalReview (JSON + Markdown report + JSONL trace)
 ```
 
-### Part A: What happens today when you run `prreview ingest` and `prreview deps`
+### Part A: What happens today when you run `prreview ingest`, `deps`, `debt`, and `security`
 
 1. **You give the CLI three inputs:** a local repository path (`--repo`), a starting commit (`--base`), and a proposed commit (`--head`).
 2. **Safety checks run first:** `ingest_local()` checks that the commit SHAs look like valid hex strings (7–40 characters) and that neither SHA starts with `-` (preventing sneaky git flag injection).
 3. **Two clean snapshots are checked out:** Git creates two read-only-intended **worktrees** (separate working folders) inside `PRREVIEW_WORKDIR`—one frozen at `base`, one frozen at `head`. Using `core.hooksPath=/dev/null` guarantees no repository git hook can execute.
 4. **Git computes what changed:** Git compares `base...head` (from their common ancestor `merge-base`, not unrelated commits on `main`), detects renames (`-M`), and finds the exact changed line ranges (`-U0`).
 5. **Untrusted junk is filtered out:** Binaries, minified files, generated files (`*_pb2.py`), vendor directories (`node_modules/`), files over 512 KB, and symlinks pointing outside the worktree are skipped and recorded in `skipped_files`.
-6. **You get a typed JSON result:** `prreview ingest` prints `PRContext` JSON to `STDOUT`. `prreview deps` goes one step further: it runs the **Dependency Analyst** (`tree-sitter` + `networkx` + `base/architecture.yaml`) inside the Docker sandbox (or `--mode none`) and prints a validated `AgentReport` JSON with `AR1`, `AR2`, `AR6`, `AR3`, and `AR4` findings. If you pass `--cleanup`, it deletes the temporary worktrees afterward.
+6. **Deterministic sandbox analysis + optional host LLM step:** `prreview deps`, `prreview debt`, and `prreview security` run their respective pure analyser inside the offline Docker container (`--mode none` on the host if explicitly chosen), returning a validated `AgentReport` JSON. If you pass `--explain` (on `deps`) or `--triage` (on `security`), the host calls Ollama *after* Docker exits and *before* `--cleanup` deletes the worktrees, rewriting only prose (or downgrading `SEC_sast` false positives to `"info"`).
 
 *(And when you run `prreview sandbox selftest`, `sandbox.py` starts a locked-down container with no network, a read-only filesystem, and a non-root user `10001`, sends a tiny `PRContext` via `STDIN`, and receives a 9-point isolation report via `STDOUT`.)*
 
-### Part B: What happens next in Phases 3–4 (`prreview review`)
+### Part B: What happens next in Phase 4 (`prreview review`)
 
-1. **Debt & Security Analysts + LLM Explainer/Triage (Phase 3):** Tech-Debt (`lizard`/`radon` + tests-touched) and Security (`Semgrep` double-scan + secrets) join Dependency inside the sandbox, while small host Ollama calls explain Dependency findings and triage Security alerts.
-2. **Full LangGraph Pipeline (Phase 4):** LangGraph runs `ingest -> plan`, fans out **Dependency**, **Tech-Debt**, and **Security** analysts in parallel, joins their `AgentReport` objects, sends top findings to the **Verifier** (max 1 re-check loop), and passes verified findings to the **Synthesizer**. Python code computes the `0–100` impact score and final verdict (`approve`, `comment`, `request_changes`, `block`), while Ollama writes the summary prose.
+1. **Full LangGraph Pipeline:** LangGraph runs `ingest -> plan`, fans out **Dependency**, **Tech-Debt**, and **Security** analysts in parallel (`operator.add` reducer on `ReviewState.reports`), joins their `AgentReport` objects, sends top findings to the **Verifier** (max 1 re-check loop), and passes verified findings to the **Synthesizer**. Python code computes the `0–100` impact score and final verdict (`approve`, `comment`, `request_changes`, `block`), while Ollama writes the summary prose.
 
 ---
 
