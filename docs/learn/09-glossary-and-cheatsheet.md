@@ -7,6 +7,7 @@ Use this file as your quick reference while coding and right before your defense
 ## 1. Alphabetical Glossary (One Line Each)
 
 - **`addopts`**: Default command-line flags (`-q -m 'not integration and not docker'`) configured in `pyproject.toml` for every `pytest` run.
+- **Agent vs workflow**: Spectrum from fixed code-directed pipelines (`workflow`, low autonomy) to LLM-planned tool loops (`agent`); our Phase 4 graph is a low-autonomy agentic workflow.
 - **Ancestor (Git)**: A commit `A` reachable by walking backward through parent commits from `B` (verified with `git merge-base --is-ancestor`).
 - **`ancestors` vs `descendants` (NetworkX)**: With `u -> v` meaning "`u` imports `v`", `nx.ancestors(g, v)` are modules depending on `v` (blast radius), while `nx.descendants(g, u)` are modules `u` imports.
 - **`Annotated`**: Python typing wrapper (`Annotated[T, meta]`) used in `ReviewState` to attach LangGraph's `operator.add` reducer to `reports`.
@@ -24,7 +25,10 @@ Use this file as your quick reference while coding and right before your defense
 - **`--cap-drop ALL` / `no-new-privileges`**: Docker security flags stripping all Linux kernel capabilities and blocking privilege escalation inside the sandbox.
 - **`ClassSpan`**: `(start_line, end_line, "Outer::Inner")` interval built by `tree-sitter` in `complexity.py` to restore class names onto `lizard`'s flat method names.
 - **Closure**: An inner function that remembers variables from its enclosing function (how `@traced(...)` remembers `node_name` and `agent`).
+- **Cluster (`cluster_by_root_edge`)**: Union-Find grouping that collapses multiple architectural findings sharing one root import edge under the single highest-priority finding.
 - **Commit (Git)**: Immutable snapshot of repository files, metadata (author, date), and parent commit pointer(s).
+- **`compile()` / `invoke()` (LangGraph)**: `graph.compile()` freezes and validates edges; `.invoke(state, config={"recursion_limit": 25})` runs the graph step by step.
+- **Concurrency**: Overlapping waiting work across threads (`threading.Semaphore`); here OS threads release the GIL while waiting on Docker containers.
 - **Context window (`num_ctx`)**: Maximum number of input + output tokens an LLM can hold in one call (pinned to `4096` for Phase 3 calls).
 - **`ContextVar`**: Thread/task-safe context variable (`_current_trace_logger`) sharing the active `TraceLogger` with decorated nodes.
 - **`core.hooksPath` / `core.quotePath`**: Git config flags set to `/dev/null` (blocks malicious repo hooks) and `false` (keeps UTF-8 filenames unescaped).
@@ -35,6 +39,7 @@ Use this file as your quick reference while coding and right before your defense
 - **Data contamination**: Cheating by tuning thresholds or prompts on the same evaluation data you later report numbers on (why we did not tune `AR4` on SWE-bench).
 - **`DEBT_untested`**: Finding emitted when source files change in a PR that touches zero test files (structural hint, not runtime coverage).
 - **Decorator**: `@wrapper` syntax replacing a function with a wrapped version (e.g., `@traced(...)` adds timing, logging, and error capture).
+- **Dedupe (`dedupe_findings`)**: Deterministic merge collapsing findings sharing the same path, category family, and overlapping lines while keeping max confidence and merging evidence.
 - **Degraded mode**: Running `analyze_dependencies` without `architecture.yaml` (`degraded_mode=1.0`); skips `AR2`/`AR6` while still checking `AR1`, `AR3`, and `AR4`.
 - **Detached `HEAD`**: Git checkout pointing directly to a commit SHA rather than a branch name (used for worktrees).
 - **Deterministic**: Always producing identical outputs (SHAs, finding IDs, sorted lists) given identical inputs.
@@ -47,6 +52,7 @@ Use this file as your quick reference while coding and right before your defense
 - **Downgrade-only policy**: Rule in `triage.py` allowing the LLM only to downgrade a `SEC_sast` finding to `"info"` (`false_positive`), never to raise severity.
 - **Dynamic import**: Runtime import calls like `__import__` or `importlib.import_module`—counted by `parse.py`, never executed or guessed as edges.
 - **Editable install (`pip install -e`)**: Installs `prreview` as a live link to `src/` so code edits take effect immediately without reinstalling.
+- **Edge (LangGraph)**: Transition arrow between nodes (`add_edge`), including list fan-in edges (`["dependency", "debt", "security"] -> "join"`).
 - **Ellipsis (`...`) (Semgrep)**: Semgrep wildcard matching zero or more arbitrary statements or arguments between pattern tokens.
 - **Ephemeral container**: Short-lived container (`--rm`) created for one analyser call and destroyed immediately afterward.
 - **Exit code**: Integer returned to the shell (`0` = success, `1` = handled failure, `2` = CLI usage error, `124` = `SIGALRM` timeout).
@@ -54,6 +60,7 @@ Use this file as your quick reference while coding and right before your defense
 - **`FakeLLM`**: Deterministic offline test double in `llm.py` returning scripted replies and recording every prompt sent.
 - **Fallback (template fallback)**: Deterministic prose generated by `template_explanation()` when an LLM fails, times out, hits budget, or returns invalid JSON.
 - **False negative / False positive**: Missing a real bug/vulnerability (`false negative`) vs flagging safe code as an issue (`false positive`).
+- **Fan-in / Fan-out (LangGraph)**: `plan` triggering `dependency`, `debt`, and `security` concurrently (`fan-out`), and `join` waiting for all three (`fan-in`).
 - **Fan-in (`Ca`) / Fan-out (`Ce`)**: `in_degree(m)` (how many modules import `m`) and `out_degree(m)` (how many modules `m` imports).
 - **`Field` (Pydantic)**: Attaches validation constraints (`ge=0, le=1`, `min_length=1`) or `default_factory=list` to model fields.
 - **Fingerprint (SAST)**: Line-number-independent identity `(rule_id, canonical_path, disk_snippet)` used by `semgrep_runner.py` to diff `base` vs `head` matches.
@@ -67,6 +74,7 @@ Use this file as your quick reference while coding and right before your defense
 - **Hunk (`-U0`)**: One contiguous changed block in `git diff -U0`, headed by `@@ -old +new_start,new_count @@`.
 - **Immutable**: Read-only after creation (`Settings`, `ToyRepo`, `RawImport`, `--read-only` container root).
 - **`import-linter`**: Optional independent architecture oracle in `[dev]` extras used to cross-check layer/cycle detection.
+- **Impact score (`0–100`)**: Code-owned bounded PR score `round(100 * (1 - exp(-sum(risk) / 15)))` computed solely in `scoring.py`.
 - **Indirect prompt injection**: Attack where malicious instructions hide inside passive analysed data (a code comment, docstring, or filename) rather than the user's direct prompt.
 - **Instability (`I`)**: Robert Martin metric `Ce / (Ca + Ce)` (`0.0` = maximally stable/core, `1.0` = maximally unstable/leaf).
 - **JSONL (JSON Lines)**: Log format (`TraceLogger`) where each line in `.jsonl` is a standalone valid JSON object.
@@ -88,11 +96,13 @@ Use this file as your quick reference while coding and right before your defense
 - **`--name-status` / `-M` / `-z`**: `git diff` flags outputting change letter + path (`--name-status`), pairing renames (`-M`), separated by NUL bytes (`-z`).
 - **`networkx.DiGraph`**: Directed graph class representing module imports (`u -> v` means "`u` imports `v`").
 - **NLOC**: Non-comment, non-blank lines of code inside a function as counted by `lizard`.
+- **Node / Notice**: A LangGraph function `fn(state) -> dict` (`node`), and user-visible warnings in `FinalReview.notices` for skips, failures, budgets, or `SANDBOX_MODE=none` (`notice`).
 - **NUL byte (`\x00`)**: Zero byte used by `git diff -z` (safe record delimiter) and binary file sniffing in `ingest.py`.
 - **Ollama (`/api/chat`)**: Local HTTP server running `qwen2.5-coder:7b` on CPU at `http://localhost:11434` (**D3**).
 - **`operator.add`**: Python `+` function used as LangGraph's list-concatenation reducer on `ReviewState.reports`.
 - **Option / Path injection**: Sneaking CLI flags (`--output=x`) or `../` escapes via untrusted SHAs/filenames; blocked by `validate_sha` and `safe_resolve_in_worktree`.
 - **Package-init cycle**: Import loop contained inside one package subtree including its `__init__.py`; given `confidence=0.70` and `severity="medium"`.
+- **Partial result (Invariant 6)**: Returning a review with available findings plus a failed/partial analyst notice instead of crashing when one tool fails.
 - **Percentile (`p90` / `p95`)**: Repo-relative cutoffs computed from a repository's own `base` functions so thresholds adapt instead of using one fixed number.
 - **`Popen` + `selectors`**: Non-blocking incremental subprocess reader in `sandbox.py` enforcing `5 MB` stdout / `256 KB` stderr caps in real time.
 - **`PRContext` / `AgentReport` / `Finding` / `FinalReview`**: Core Pydantic v2 data contracts in `schemas.py` connecting every pipeline stage.
@@ -105,42 +115,55 @@ Use this file as your quick reference while coding and right before your defense
 - **Qualified name (`Class::method`)**: Disambiguated function identifier (`Class::method#2` on duplicate names) built from `tree-sitter` `ClassSpan`s.
 - **`radon` / `lizard`**: Static code-complexity calculators (`lizard` computes per-function CCN, NLOC, and parameters in `complexity.py`).
 - **Redaction (`first4****`)**: Masking secret literals to their first 4 chars + `****` (plus length and SHA-256 prefix) before storing evidence or building prompts.
+- **`recursion_limit`**: LangGraph runtime circuit breaker (`config={"recursion_limit": 25}` on `.invoke()`) bounding maximum graph supersteps.
+- **Reducer (`operator.add`)**: Merge function attached to a LangGraph state key (`Annotated[list[AgentReport], operator.add]`) so parallel nodes append instead of overwriting.
 - **Relative import (`level > 0`)**: Import starting with dots (`from . import x`, `from ..core import y`), resolved via `_resolve_relative_base` and `package_modules`.
 - **`rename_map` (`nx.relabel_nodes`)**: Maps `{old_module: new_module}` from Git `-M` renames onto `g_base` *before* subtracting edges in `delta()`.
 - **`requirements.lock`**: Output of `pip freeze` pinning exact `==` versions of all 125 installed Python packages.
-- **`ReviewState`**: LangGraph `TypedDict(total=False)` holding shared state across nodes.
+- **Resumable state (`ReviewState`)**: Explicit state dictionary passed between LangGraph nodes so every stage's output (`pr`, `plan`, `enriched_reports`, `verified`) is inspectable and checkpoint-ready.
+- **`ReviewState`**: LangGraph `TypedDict(total=False)` holding shared state across all 9 review nodes.
+- **Risk score / Root edge**: Per-finding `W_SEV * confidence * W_CAT` (`risk score`), and the `(importer, imported)` pair shared by cascading `AR1`/`AR2`/`AR6` alerts (`root edge`).
 - **`ruff`**: Fast Python linter and code formatter checking rules `E`, `F`, `I`, `B`, `UP`.
 - **Rule (Semgrep YAML)**: Declarative YAML pattern or taint check (`id`, `severity`, `CWE`, `pattern`/`patterns`) in `rules/python_security.yaml`.
 - **`safe_load` (`yaml.safe_load`)**: Safe YAML parser blocking `!!python/object` code execution attacks when reading `architecture.yaml` from `base_dir`.
 - **`SANDBOX_MODE`**: Setting (`docker` default, or `none` explicit host-process fallback) controlling where analysers execute (**D8**).
 - **`sandbox_entry.py` / `selftest`**: In-container Python entrypoint dispatching `AGENT_REGISTRY` (`dependency`, `debt`, `security`) and running 9 isolation checks.
 - **SAST (Static Application Security Testing)**: Scanning source code for security flaws without executing it (`Semgrep` + `secrets.py`).
+- **Saturating transform (`1 - exp(-total/k)`)**: Exponential curve in `scoring.py` mapping unbounded total risk into `[0, 100]` with diminishing returns on minor spam.
 - **SCC (Strongly Connected Component)**: Maximal group of graph nodes where every node reaches every other node (`len(scc) > 1` indicates a cycle).
+- **`Semaphore` (`SANDBOX_MAX_PARALLEL`)**: Thread limiter (`threading.Semaphore(2)`) capping concurrent Docker containers so WSL stays within RAM limits.
 - **`Semgrep`**: Offline static security scanner running inside the sandbox against 8 vendored YAML rules in `rules/python_security.yaml`.
 - **SHA / SHA-256**: Git commit identifier (160-bit hex) and cryptographic hash function used for finding IDs, cache keys, secret hashes, and sandbox hashes.
 - **Shannon entropy**: Information-theoretic randomness score (`>= 3.5` bits/char) separating real high-entropy secrets from plain English words.
 - **`SIGALRM`**: Unix timer signal used inside `sandbox_entry.py` to hard-exit (`os._exit(124)`) if a container exceeds `SANDBOX_TIMEOUT_S`.
 - **`src` layout**: Placing package code inside `src/prreview/` so tests only import the properly installed package.
-- **`STDOUT` vs `STDERR`**: Separate output streams—`STDOUT` carries pure JSON data; `STDERR` carries human logs, warnings, and 1-line errors.
+- **State (LangGraph)**: Shared `ReviewState` dictionary where each node reads needed inputs and returns only the partial keys it updates.
+- **`STDOUT` vs `STDERR`**: Separate output streams—`STDOUT` carries Markdown or `--json` (`_DynamicStderr` keeps `STDERR` safe across `CliRunner` runs).
 - **Structured output (`format`)**: Passing a Pydantic JSON schema to Ollama's `/api/chat` `"format"` field to constrain generated JSON.
+- **Supervisor topology**: Star-shaped orchestration pattern (`plan` fanning out to parallel workers into `join -> synthesize`), avoiding $n(n-1)/2$ mesh channels.
 - **SWE-bench / Triple**: Real open-source GitHub PR dataset converted into `(repo_dir, base_sha, head_sha)` local Git commits for scale testing.
 - **Symlink**: Filesystem shortcut pointing to another path; rejected by `ingest.py` and `sandbox.py` to prevent escaping the worktree.
 - **Taint mode (Semgrep)**: Data-flow analysis tracking untrusted user inputs (`sources`) into dangerous functions (`sinks`) unless cleaned (`sanitizers`).
-- **Temperature (`0.0`)**: Sampling randomness parameter; pinned to `0.0` (greedy/deterministic) on Phase 3 explanation and triage calls.
-- **Test double (malicious `FakeLLM`)**: Offline mock LLM programmed in `test_prompt_injection.py` to obey hostile payloads so tests prove code gates block every attack.
+- **Temperature (`0.0`)**: Sampling randomness parameter; pinned to `0.0` (greedy/deterministic) on Phase 3–4 LLM calls.
+- **Template fallback (`template_summary`)**: Deterministic 3-sentence review summary used when `--no-llm` is set, budget runs out, or the 7B model fails guards twice.
+- **Test double (malicious `FakeLLM`)**: Offline mock LLM programmed in tests to obey hostile payloads or break schemas so code gates are proven.
+- **Thread**: Lightweight concurrent worker inside Python that releases the GIL while waiting on Docker/subprocess I/O.
 - **`tmpfs`**: In-memory writable `/tmp` filesystem inside Docker (`size=256m,noexec,nosuid`).
 - **Token**: Sub-word chunk (`~3–4` characters of code/text) billed against `BudgetGuard` and Ollama's `num_ctx` (`4096`).
 - **TOML**: Human-readable configuration format used by `pyproject.toml`.
-- **`traced()` / `TraceLogger`**: Decorator and JSONL writer recording `(ts, run_id, node, status, seconds, tokens, error)` per node without prompts.
+- **Topology**: Communication wiring between orchestration nodes (here supervisor star + parallel fan-out + linear tail).
+- **`traced()` / `TraceLogger` / `trace.jsonl`**: Decorator and JSONL writer recording `(ts, run_id, node, status, seconds, tokens, error)` per node; catches analyst exceptions into failed reports.
 - **`tree-sitter`**: Safe, non-executing byte-offset syntax parser used in `parse.py` (imports) and `complexity.py` (`ClassSpan`s) even when syntax errors exist.
 - **Triage (`triage.py`)**: Host-side LLM check (`true_positive` vs `false_positive`) on up to `3` `SEC_sast` findings using a redacted 30-line `head_dir` window.
 - **`TypedDict`**: Type annotation describing a Python dictionary with fixed key names and value types (`ReviewState`).
 - **`Typer`**: CLI framework building `prreview ingest`, `prreview deps`, and `prreview sandbox ...` from Python type hints.
 - **Typing-only import**: Import inside the `consequence` of `if TYPE_CHECKING:` (`typing_only=True`), excluded from runtime graph edges.
 - **`ValidationError`**: Exception raised by Pydantic when JSON or arguments violate schema rules (retried once by `call_json`).
+- **Verdict (`approve` | `comment` | `request_changes` | `block`)**: Code-owned PR outcome computed solely by `score_and_verdict()` (`cli.py` exits `0` even on `block`).
 - **Virtual environment (`venv`)**: Isolated Python directory (`~/.venvs/prreview`) kept outside the repository folder.
 - **Wildcard import (`from x import *`)**: Parsed with `names=("*",)` and resolved to module `x` itself via `_longest_indexed_prefix`.
 - **Witness path (`shortest_path`)**: Shortest closed cycle loop `nx.shortest_path(g_head, v, u) + [v]` stored as `AR1` evidence.
+- **Workflow (fixed graph)**: Deterministic code-defined sequence of stages (`build_graph`), trading LLM autonomy for predictability and bounded cost.
 - **Worktree (`git worktree`)**: Separate checked-out folder attached to the same `.git` database so `base` and `head` sit side-by-side.
 - **Zero-token path**: Optimization skipping LLM calls completely when deterministic tools find zero candidates.
 
@@ -161,7 +184,7 @@ mypy src tests
 pytest -q
 ```
 
-### Live Toy Repo, Ingestion & Phase 2–3 Analyst Demos
+### Live Toy Repo, Ingestion & Phase 2–4 Demos
 ```bash
 # Build a fresh deterministic toy repo in /tmp
 python3 scripts/make_toy_repo.py /tmp/toy-repo
@@ -171,14 +194,14 @@ BASE=$(git -C /tmp/toy-repo/repo rev-parse main)
 HEAD=$(git -C /tmp/toy-repo/repo rev-parse regress/ar1-cycle)
 prreview ingest --repo /tmp/toy-repo/repo --base "$BASE" --head "$HEAD" --cleanup
 
-# Run deterministic Dependency, Debt, and Security Analysts (Docker or --mode none)
+# Run standalone Dependency, Debt, and Security Analysts (Docker or --mode none)
 prreview deps --repo /tmp/toy-repo/repo --base "$BASE" --head "$HEAD" --mode none --cleanup
 prreview debt --repo /tmp/toy-repo/repo --base "$BASE" --head "$(git -C /tmp/toy-repo/repo rev-parse regress/ar5-god-module)" --mode none --cleanup
 prreview security --repo /tmp/toy-repo/repo --base "$BASE" --head "$(git -C /tmp/toy-repo/repo rev-parse regress/sec-sql-injection)" --mode none --cleanup
 
-# Optional host LLM steps (requires local Ollama running `qwen2.5-coder:7b`)
-prreview deps --repo /tmp/toy-repo/repo --base "$BASE" --head "$HEAD" --explain --cleanup
-prreview security --repo /tmp/toy-repo/repo --base "$BASE" --head "$(git -C /tmp/toy-repo/repo rev-parse regress/sec-sql-injection)" --triage --cleanup
+# Run the FULL end-to-end Phase 4 LangGraph review (tools-only fast B1, or Docker + Ollama)
+prreview review --repo /tmp/toy-repo/repo --base "$BASE" --head "$HEAD" --mode none --no-llm --cleanup --out /tmp/toy-out
+prreview review --repo /tmp/toy-repo/repo --base "$BASE" --head "$HEAD" --json --cleanup
 ```
 
 ### Analyser Docker Sandbox & Integration Checks
@@ -218,15 +241,13 @@ python3 scripts/download_datasets.py check
 +-----------------------------------------------------------------------------+
 | HOST ORCHESTRATOR PROCESS (`prreview` CLI / `__main__.py`)                  |
 |                                                                             |
-|  [1] INGESTION (src/prreview/nodes/ingest.py) [Host, hardened git]          |
-|      validate_sha -> safe_resolve_in_worktree -> _run_git (no hooks/env)    |
-|      ensure_worktree(base, head) -> git diff -M -z & -U0 -> filter & caps   |
-|      ===> validated PRContext JSON (STDOUT) + logs (STDERR)                 |
+|  [1] INGESTION & PLANNER (nodes/ingest.py -> nodes/plan.py) [Host]        |
+|      validate_sha -> hardened git worktrees -> -M -z & -U0 -> PRContext       |
+|      build_review_plan -> run/skip analysts (always runs security)          |
 |                                                                             |
-|  [2] ANALYSER BOUNDARY (src/prreview/sandbox.py) [D8]                       |
-|      SANDBOX_MODE=docker: validate mounts in PRREVIEW_WORKDIR               |
-|      rewrite base_dir->/work/base, head_dir->/work/head                     |
-|      _run_popen_capped (5MB stdout / 256KB stderr, timeout, docker rm -f)   |
+|  [2] PARALLEL FAN-OUT + ANALYSER BOUNDARY (graph.py + sandbox.py) [D8]      |
+|      Semaphore(SANDBOX_MAX_PARALLEL=2) across dependency | debt | security  |
+|      SANDBOX_MODE=docker: readonly mounts, _run_popen_capped (5MB / 256KB)  |
 |          |                                                                  |
 |          v  STDIN (PRContext JSON)                                          |
 |      +-------------------------------------------------------------------+  |
@@ -240,17 +261,16 @@ python3 scripts/download_datasets.py check
 |      |   - debt (Phase 3a): lizard + tree-sitter + p90/p95 + untested    |  |
 |      |   - security (Phase 3a): Semgrep x2 (rules/) + added-line secrets |  |
 |      +-------------------------------------------------------------------+  |
-|          |  STDOUT (validated by Pydantic: SelftestReport / AgentReport)    |
+|          |  STDOUT (validated AgentReport; crashes -> failed via @traced)   |
 |          v                                                                  |
 |                                                                             |
-|  [3] HOST INTELLIGENCE & OBSERVABILITY (Phases 1 & 3b)                      |
-|      - schemas.py: Finding (evidence>=1), make_finding_id, ReviewState      |
-|      - llm.py: LLM Protocol -> OllamaLLM (/api/chat, num_ctx=4096)| FakeLLM |
-|                LLMCache (sha256) + call_json (1 ValidationError retry)      |
-|      - llm_steps/: explain (<=8 deps) & triage (<=3 SEC_sast, 30L window)   |
-|                    sanitize (<untrusted>, redact_secrets, template fallback)|
-|      - budget.py: BudgetGuard (check_before_call; record_tokens never raises)|
-|      - trace.py: @traced() closure -> JSONL TraceRecord + failed fallback   |
+|  [3] FAN-IN JOIN -> HOST ENRICH -> VERIFY -> SYNTHESIS (Phases 3b & 4)      |
+|      - join.py: sort into `enriched_reports` (avoid add-reducer dupes)      |
+|      - enrich.py: shared BudgetGuard + LLMCache -> explain & triage         |
+|      - verify.py: placeholder pass-through at 752b6d0 (reflection Phase 5)  |
+|      - synthesis/: merge (dedupe+cluster) -> scoring (code verdict/0-100)   |
+|                    -> synthesizer (top-8 ID guard / template) -> render.py  |
+|      - outputs: final.json, report.md, trace.jsonl (9 rows) + STDOUT        |
 +-----------------------------------------------------------------------------+
                                       |
                                       v
