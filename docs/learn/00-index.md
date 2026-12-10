@@ -1,9 +1,9 @@
-# PR Review Orchestrator — Study Guide (Phases 1, 1.5, 2, 3, and 4)
+# PR Review Orchestrator — Study Guide (Phases 1, 1.5, 2, 3, 4, and 5)
 
-Welcome to your step-by-step guide to everything built in **Phase 1** (Foundations), **Phase 1.5** (Analyser Sandbox), **Phase 2** (Dependency Analyst, `1e160c0`), **Phase 3** (Debt/Security + LLM Steps, `58730f2`), and **Phase 4** (LangGraph Workflow, Scoring, Synthesizer, and `prreview review`, commit `752b6d0`).
-Every part explains concepts from zero—no prior knowledge of git internals, Docker, Pydantic, tree-sitter, graph algorithms, static analysis, Semgrep, LLM engineering, prompt injection, LangGraph, concurrency, scoring formulas, YAML, HTTP APIs, or `pytest` assumed—and connects every idea directly to the real files you will defend in front of your professor.
+Welcome to your step-by-step guide to everything built in **Phase 1** (Foundations), **Phase 1.5** (Analyser Sandbox), **Phase 2** (Dependency Analyst, `1e160c0`), **Phase 3** (Debt/Security + LLM Steps, `58730f2`), **Phase 4** (LangGraph Workflow, Scoring, Synthesizer, `752b6d0`), and **Phase 5** (Deterministic Verifier, Injection Benchmark, Oracle, and B1 DEV Baseline, commit `0ff688d`).
+Every part explains concepts from zero—no prior knowledge of git internals, Docker, Pydantic, tree-sitter, graph algorithms, static analysis, Semgrep, LLM engineering, prompt injection, LangGraph, concurrency, scoring formulas, evaluation methodology, bootstrap statistics, YAML, HTTP APIs, or `pytest` assumed—and connects every idea directly to the real files you will defend in front of your professor.
 
-> **Important status note:** As of Phase 4 (`752b6d0`), the **end-to-end `prreview review` LangGraph pipeline (`ingest -> plan -> parallel analysts -> join -> enrich -> verify -> synthesize`), code-owned merge/scoring/rendering, 161 unit tests, 13-branch exit tests, and Docker review subset** are built and tested. At `752b6d0`, `verify` is an explicit **pass-through placeholder** (the real reflection Verifier and injection benchmark belong to **Phase 5**, built separately). Where documentation (`docs/PROJECT_SPEC.md`) differs from the actual code, each part flags them explicitly.
+> **Important status note:** As of Phase 5 (`0ff688d`), the **deterministic Verifier (`verify_findings_pure`), 48-PR stratified mutation benchmark + independent oracle (`eval/`), resumable runner (`results.jsonl`, TEST `--final` guard), and B1 DEV baseline (`175` default unit tests)** are built and recorded. Phase 6 metric fixes, DEV-only `AR4` tuning, and the sealed TEST split run belong to Phase 6 (built separately). Where documentation (`docs/PROJECT_SPEC.md`, `docs/EVALUATION.md`) differs from the actual code, each part flags them explicitly.
 
 ---
 
@@ -39,8 +39,13 @@ Each file is designed to be read comfortably in **20–30 minutes**, including r
 | **23** | [23-merge-and-scoring.md](23-merge-and-scoring.md) | `dedupe_findings`, Union-Find root-edge clustering, saturating score `100*(1-exp(-total/15))`, code-owned verdicts, and 13-branch verdict walkthrough | 30 min |
 | **24** | [24-synthesizer-and-report.md](24-synthesizer-and-report.md) | Synthesizer top-8 ID allow-lists, link/sentence guards, malicious-`FakeLLM` tests, `render.py`, and honest 7B template fallback observation | 25 min |
 | **25** | [25-review-cli-tests-and-results.md](25-review-cli-tests-and-results.md) | `prreview review` CLI & `run_review()`, `trace.jsonl`, 7 failure-policy tests, Docker review subset, and *"Is this really an agent?"* 60s defense | 30 min |
+| **26** | [26-verifier.md](26-verifier.md) | Ch. 2 external reflection: deterministic Verifier (`ast`, single-rule Semgrep, `radon`), `SandboxEnvelope`, code policy, and Synthesizer prompt case study | 25 min |
+| **27** | [27-evaluation-principles-and-oracle.md](27-evaluation-principles-and-oracle.md) | Labels by construction (D7), circularity guards (`test_import_independence_guard` & 40% SEC controls), DEV/TEST split, and `eval/oracle.py` | 25 min |
+| **28** | [28-benchmark-generator-and-manifest.md](28-benchmark-generator-and-manifest.md) | `eval/make_injections.py` Git plumbing (`2026-12-01` SHAs), leaf sampling, 4 host repos, 48-item manifest table, and oracle hand exercise | 25 min |
+| **29** | [29-metrics-and-runner.md](29-metrics-and-runner.md) | Micro vs Macro F1, `hit@3`, verdict accuracy trap, Mann-Whitney `ROC-AUC`, 1,000-resample bootstrap CIs, resumable runner, and `--final` TEST guard | 30 min |
+| **30** | [30-results-and-honest-limits.md](30-results-and-honest-limits.md) | Reading B1 DEV (`0.595` micro vs `0.836` macro), 3 FNs & `10` `AR4` FPs, open Flask cycle question, 5-min presentation, and top 5 defense Q&A | 30 min |
 
-**Total study time:** ~11.5 hours across 26 focused parts.
+**Total study time:** ~14 hours across 31 focused parts.
 
 ---
 
@@ -86,7 +91,7 @@ Every tracked folder and file currently in `pr-review-orchestrator/` (excluding 
 - `docs/PROJECT_SPEC.md` — Technical specification: taxonomy, LangGraph workflow, data schemas, scoring formula, and sandbox rules.
 - `docs/ROADMAP.md` — 2-week schedule (`2026-12-02` to `2026-12-14`) with exit tests and scope-cut priorities.
 - `docs/SETUP.md` — WSL2 Ubuntu, virtual environment, Ollama, Docker, and `.env` setup guide.
-- `docs/learn/` — This 26-part study guide (`00-index.md` through `25-review-cli-tests-and-results.md`).
+- `docs/learn/` — This 31-part study guide (`00-index.md` through `30-results-and-honest-limits.md`).
 
 ### `rules/` — Vendored Offline Security Rules
 - `rules/python_security.yaml` — 8 offline Semgrep rules (`py-sql-injection` taint CWE-89, CWE-78, CWE-502, CWE-95, CWE-327, CWE-295) copied into the sandbox image.
@@ -95,8 +100,17 @@ Every tracked folder and file currently in `pr-review-orchestrator/` (excluding 
 - `data/.gitkeep` — Empty marker keeping `data/` tracked in Git while everything inside it is git-ignored.
 - `data/repos/` — Local blobless Git clones (`mwaskom__seaborn`, `pallets__flask`, `psf__requests`, `pytest-dev__pytest`) used for evaluation triples.
 - `data/swe-bench/` — Downloaded SWE-bench metadata (`lite.jsonl`, `lite_summary.json`, `triples.json`) and temporary `.patch` files under `_tmp_worktrees/`.
+- `eval/configs/{b1,b3,a1,a2}.yaml` — Experiment definitions for Tools-Only (`B1`), Full (`B3`), No-Verifier (`A1`), and No-Triage (`A2`).
 - `eval/datasets/.gitkeep` — Empty marker keeping `eval/datasets/` tracked in Git.
+- `eval/datasets/arch/{flask,requests,seaborn,toy}.yaml` — 4-layer architecture models for the 4 benchmark host repositories.
+- `eval/datasets/injection_manifest.json` — Frozen 48-PR stratified manifest (`24` DEV, `24` TEST, `seed=42`, `40%` `SEC_sast` circularity controls).
 - `eval/datasets/swebench_subset.json` — Committed frozen manifest of selected SWE-bench instances (seed 42).
+- `eval/make_injections.py` — Deterministic Git-plumbing mutation injector creating `inj/<id>` branches and resampling against `eval/oracle.py`.
+- `eval/metrics.py` — Pure classification (`P`/`R`/`F1`), `hit@3`, `verdict_accuracy`, `ROC-AUC`, `bootstrap_ci`, `paired_bootstrap_diff`, and `jaccard_stability`.
+- `eval/oracle.py` — Import-guarded independent mutation validator using `ast`, `tree-sitter`, and `networkx`.
+- `eval/report.py` — Generates `eval/results/*.{json,md}` headline summaries, per-type tables, and FN/FP dumps.
+- `eval/results/b1_tools_only_dev.{json,md}` — Recorded `B1` DEV-split baseline metrics (`0ff688d`, `24` examples, `0` errors).
+- `eval/run_benchmark.py` — Crash-resumable runner (`results.jsonl`, `run_config.yaml`, `--final` TEST ledger lock).
 
 ### `scripts/` — Standalone Helper Scripts
 - `scripts/download_datasets.py` — CLI utility to download SWE-bench/CodeReviewer, clone repos, and generate `triples.json`.
@@ -109,9 +123,10 @@ Every tracked folder and file currently in `pr-review-orchestrator/` (excluding 
 - `src/prreview/config.py` — Reads `.env` and environment variables into an immutable, validated `Settings` dataclass.
 - `src/prreview/graph.py` — Fixed Phase 4 LangGraph workflow (`build_graph`), `ReviewOptions`, `SANDBOX_MAX_PARALLEL` semaphore, and `run_review()` library API.
 - `src/prreview/llm.py` — Defines `LLMClient`, `OllamaLLM` (via `httpx`), `FakeLLM`, disk `LLMCache`, and `call_json` with 1 retry.
-- `src/prreview/sandbox.py` — Host-side Docker controller: hashes `src/` + `rules/` + Docker files, builds images, validates read-only mounts, enforces output caps/timeouts, and removes containers cleanly.
-- `src/prreview/sandbox_entry.py` — In-container entrypoint (`python -m prreview.sandbox_entry`) handling `SIGALRM`, JSON stdin/stdout, `AGENT_REGISTRY` (`dependency`, `debt`, `security`), and isolation `selftest`.
+- `src/prreview/sandbox.py` — Host-side Docker controller: hashes `src/` + `rules/` + Docker files, builds images, validates read-only mounts + `SandboxEnvelope` payloads, enforces output caps/timeouts, and removes containers cleanly.
+- `src/prreview/sandbox_entry.py` — In-container entrypoint (`python -m prreview.sandbox_entry`) handling `SIGALRM`, bounded JSON stdin (`SandboxEnvelope`), `AGENT_REGISTRY` (`dependency`, `debt`, `security`), `SPECIAL_REGISTRY` (`verify`), and `selftest`.
 - `src/prreview/schemas.py` — Pydantic v2 contracts (`Location`, `Evidence`, `Finding`, `AgentReport`, `Plan`, `ChangedFile`, `SkippedFile`, `PRContext`, `FinalReview`), `ReviewState`, and `make_finding_id`.
+- `src/prreview/verifier.py` — Independent deterministic Verifier (`ast` vs `tree-sitter`, single-rule `semgrep`, non-contradictory `radon` vs `lizard`), `VerifyPayload`, `SandboxEnvelope`, and `VerifyReport`.
 - `src/prreview/agents/__init__.py` — Package marker for analyst modules.
 - `src/prreview/agents/debt/__init__.py` — Package marker for the Phase 3a Technical-Debt Detector.
 - `src/prreview/agents/debt/complexity.py` — `lizard` complexity extraction, `tree-sitter` `ClassSpan` qualification (`Class::method`), changed-range matching, and `p90`/`p95` base percentiles.
@@ -136,7 +151,7 @@ Every tracked folder and file currently in `pr-review-orchestrator/` (excluding 
 - `src/prreview/nodes/ingest.py` — Local Git ingestion: creates detached `base` and `head` worktrees, runs hardened `git diff`, filters unsafe/huge files, and returns `PRContext`.
 - `src/prreview/nodes/join.py` — Fan-in barrier sorting `reports` into `enriched_reports` (avoiding `operator.add` duplication), analyst statuses, and notices.
 - `src/prreview/nodes/plan.py` — Deterministic rule-based router (`build_review_plan`) skipping `dependency`/`debt` on docs/config/build-only PRs while keeping `security`.
-- `src/prreview/nodes/verify.py` — Placeholder pass-through `verify` node at `752b6d0` (flattens `enriched_reports` into `verified`; reflection loop added in Phase 5).
+- `src/prreview/nodes/verify.py` — Selects top-5 verifiable findings, runs one sandboxed verification call, and applies code-owned policy (`confirmed`, `inconclusive` downgrade, `contradicted` drop).
 - `src/prreview/observability/__init__.py` — Package marker for observability helpers.
 - `src/prreview/observability/budget.py` — `BudgetGuard` tracking consumed tokens and elapsed wall-clock seconds per PR.
 - `src/prreview/observability/trace.py` — `TraceLogger` (writes one JSON line per node run) and the `traced()` decorator.
@@ -168,6 +183,9 @@ Every tracked folder and file currently in `pr-review-orchestrator/` (excluding 
 - `tests/test_synthesis.py` — Unit tests for planner rules, dedupe/root-edge clustering, scoring/verdict math, malicious-`FakeLLM` synthesizer guards, and Markdown rendering.
 - `tests/test_toy_repo.py` — Verifies the generated toy repo's SHAs, branches, `expected.json`, and planted import structures.
 - `tests/test_trace.py` — Tests JSONL trace file output and `traced()` exception-to-failed-report behavior.
+- `tests/test_verifier.py` — Tests AST/Semgrep/radon re-checks, policy table, malicious payload rejection, triage/template fixes, and `@pytest.mark.docker` verify parity.
+- `tests/test_benchmark_gen.py` — Tests AST import-independence firewall, double-regression oracle rejection, stratification, circularity controls, and SHA rebuilds.
+- `tests/test_eval_metrics.py` — Tests strict edge matching, micro/macro F1, `ROC-AUC`, `bootstrap_ci`, `paired_bootstrap_diff`, resumability, and `--final` TEST guard.
 - `tests/test_workflow.py` — Tests parallel concurrency, deterministic JSON, 7 failure policies, `prreview review` CLI, 13-branch verdicts, and live Ollama review (`@pytest.mark.integration`).
 
 ---
@@ -177,10 +195,10 @@ Every tracked folder and file currently in `pr-review-orchestrator/` (excluding 
 Imagine a pull request (PR) as a proposed edit to a house's plumbing and wiring.
 Before approving the edit, you want inspectors to compare the **old blueprint** (`base` commit) against the **new blueprint** (`head` commit)—without ever letting unknown code run on your own computer.
 
-Here is the whole story in two parts: **what runs today (Phases 1–4 at `752b6d0`)** and **what Phase 5 adds next (real Verifier + benchmark evaluation)**.
+Here is the whole story in two parts: **what runs today (Phases 1–5 at `0ff688d`)** and **what Phase 6 adds next (metric fixes, DEV tuning, and TEST runs)**.
 
 ```
-TODAY (Phases 1, 1.5, 2, 3 & 4 — Built & Tested at 752b6d0)
+TODAY (Phases 1, 1.5, 2, 3, 4 & 5 — Built & Tested at 0ff688d)
 ==========================================================================
 [Local Git Repo] + base_sha + head_sha
        |
@@ -191,38 +209,41 @@ TODAY (Phases 1, 1.5, 2, 3 & 4 — Built & Tested at 752b6d0)
 +------------------------------------------------------------------------+
 | Ephemeral Docker Container (--network none, --read-only, uid 10001)    |
 |   /work/base (ro)  &  /work/head (ro)  &  /work/architecture.yaml (ro) |
-|   stdin: PRContext JSON  --->  sandbox_entry.py  --->  stdout: JSON    |
+|   stdin: PRContext / SandboxEnvelope  --->  sandbox_entry.py  -> JSON  |
 |     - `selftest`   (9 checks)  |  - `dependency` (AR1/2/3/4/6)         |
 |     - `debt` (lizard + p90/95) |  - `security` (Semgrep x2 + secrets)  |
+|     - `verify` (`ast`, single-rule `semgrep`, `radon` re-checks)       |
 +------------------------------------------------------------------------+
        |
        v  (3) `join` (sort -> `enriched_reports`, build `analysts` & `notices`)
        v  (4) `enrich` (host shared BudgetGuard + LLMCache: explain & triage)
-       v  (5) `verify` (placeholder pass-through at 752b6d0 -> `verified`)
+       v  (5) `verify` (top-5 verifiable -> 1 container -> code policy:
+                        confirmed keep | inconclusive -1 sev | contradicted drop)
        v  (6) `synthesize` (dedupe -> cluster -> rank -> score/verdict by code
                             -> top-8 guarded summary/template -> render Markdown)
        |
-       v  outputs in `reports/<head[:12]>/` + STDOUT
+       v  outputs in `reports/<head[:12]>/` + `eval/` benchmark suite (48 PRs)
           `final.json` + `report.md` + `trace.jsonl` (9 lines)
 
 
-COMING NEXT (Phase 5 — Built Separately)
+COMING NEXT (Phase 6 — Built Separately)
 ==========================================================================
-- Replace placeholder `verify_node` with Chapter 2 reflection loop (`max_loops=1`)
-- Mutation-injection evaluation suite (`eval/`) on fixed 50/50 DEV/TEST splits
+- Reconcile per-type vs micro FP reporting & resolve 2 open Flask cases
+- Tune `AR4` strictly on DEV, then run `B1`/`B3`/`A1`/`A2` ONCE on sealed TEST
 ```
 
-### Part A: What happens today when you run `prreview review` (or standalone subcommands)
+### Part A: What happens today when you run `prreview review` (or evaluate `eval/`)
 
 1. **You give the CLI three inputs:** a local repository path (`--repo`), a base commit (`--base`), and a head commit (`--head`). `cli.py` validates `base`, resolves `head`, and configures `_DynamicStderr` so `STDOUT` carries only Markdown or `--json`.
 2. **Ingestion (`ingest`) + Planner (`plan`):** Git creates hardened detached worktrees (`base` and `head`), computes `-M -z`/`-U0` diffs, filters binaries/huge/symlink files into `PRContext`, and `plan_node` runs all 3 analysts (or skips `dependency`/`debt` on docs/config/build PRs).
 3. **Parallel Sandboxed Analysts (`dependency | debt | security`):** LangGraph fans out all three threads gated by `Semaphore(SANDBOX_MAX_PARALLEL=2)` inside `--network none` Docker containers (or `--mode none`). Unhandled analyst crashes convert cleanly to `"failed"` `AgentReport`s via `@traced(..., agent=...)`.
-4. **Join + Host Enrich + Placeholder Verify:** `join` waits for all 3, sorts reports into `enriched_reports`, and builds honest notices. `enrich` runs host `explain` (`<=8`) and `triage` (`<=3` `SEC_sast`) under one shared `BudgetGuard` (or zero-token path). `verify` passes findings through at `752b6d0`.
-5. **Code-Owned Merge, Scoring & Report (`synthesize`):** `merge.py` deduplicates overlapping hits and collapses shared-edge `AR1`/`AR2` cascades; `scoring.py` computes `0–100` impact and verdict purely in code; `synthesizer.py` generates a 3–5 sentence summary (with ID allow-lists and `template_summary()` fallback); `render.py` outputs secret-redacted `report.md`, `final.json`, and 9-line `trace.jsonl`. Exit code is `0` even on `"block"`.
+4. **Join + Host Enrich + Deterministic Verify:** `join` waits for all 3, sorts reports into `enriched_reports`, and builds honest notices. `enrich` runs host `explain` (`<=8`) and `triage` (`<=3` `SEC_sast`) under one shared `BudgetGuard`. `verify_node` then sends up to `5` verifiable findings (`AR1`/`AR2`/`AR6`/`SEC_sast`/`DEBT_complexity`) inside `SandboxEnvelope` to independent tools (`ast`, single-rule `semgrep`, `radon`), keeping `confirmed`, downgrading `inconclusive` by 1 tier, and dropping `contradicted` (never dropping on container error).
+5. **Code-Owned Merge, Scoring & Report (`synthesize`):** `merge.py` deduplicates overlapping hits and collapses shared-edge `AR1`/`AR2` cascades; `scoring.py` computes `0–100` impact and verdict purely in code; `synthesizer.py` generates a 3–5 sentence summary (with explicit 3-sentence prompt rules + `template_summary()` fallback); `render.py` outputs secret-redacted `report.md`, `final.json`, and 9-line `trace.jsonl`. Exit code is `0` even on `"block"`.
+6. **Non-Circular Evaluation (`eval/`):** `make_injections.py` + `oracle.py` build 48 stratified PRs (`24` DEV / `24` TEST) across `flask`, `requests`, `seaborn`, and `toy` (including 40% `SEC_sast` circularity controls), while `run_benchmark.py` runs `B1` (`0ff688d`), `B3`, `A1`, and `A2` with crash-resumable logs and a `--final` TEST lock.
 
-### Part B: What happens next in Phase 5
+### Part B: What happens next in Phase 6
 
-1. **Real Verifier & Evaluation (`eval/`):** Replaces the pass-through `verify_node` with Chapter 2 reflection (re-checking top findings against external evidence with `loops <= 1`), then runs `B0`/`B1`/`B3` and `A1`/`A2` ablations across a 50/50 DEV/TEST injection benchmark.
+1. **Metric Fixes, DEV Tuning & Sealed TEST Run:** Reconcile the Per-Type FP table with Micro F1 (`extra_fp`), investigate the 2 open Flask `resolve.py` vs `oracle.py` cycle questions, tune `AR4` strictly on DEV, and run each final configuration (`B1`, `B3`, `A1`, `A2`) once on TEST.
 
 ---
 
