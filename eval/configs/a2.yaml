@@ -1,0 +1,9 @@
+run_id: a2_no_triage
+use_llm: true
+explain: false
+triage: false
+synthesize: false
+verify: true
+mode: none
+seed: 42
+description: "A2 ablation (B3 without LLM security triage)"

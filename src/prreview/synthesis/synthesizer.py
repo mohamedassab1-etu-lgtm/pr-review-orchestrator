@@ -36,7 +36,10 @@ SYNTHESIZER_SYSTEM = (
     "The verdict and impact score have ALREADY been computed by deterministic code and are read-only facts.\n"
     'Output strict JSON matching: {"summary": str, "before_merging": [str, ...]}.\n'
     "Rules:\n"
-    "- Write 'summary' as 3 to 5 concise sentences grounded strictly in the provided findings and metrics.\n"
+    "- 'summary' MUST contain 3 to 5 distinct complete sentences ending with periods:\n"
+    "  Sentence 1: state verdict_read_only, impact_score_read_only/100, and total_findings.\n"
+    "  Sentence 2: describe the highest-priority finding using its exact id and path.\n"
+    "  Sentence 3: summarize remaining findings or analyst status and remediation focus.\n"
     "- Provide at most 5 items in 'before_merging' (empty list if none needed).\n"
     "- Mention ONLY finding ids that appear in the input JSON; never invent findings or ids.\n"
     "- Do NOT change verdicts or severities, and do NOT include raw URLs or markdown links.\n"
@@ -132,9 +135,15 @@ def template_summary(
     sent2 = (
         f"The highest-priority item is {lead.id} ({lead.category}, {lead.severity}) in {lead.location.path}."
     )
+    has_high = any(f.severity in ("critical", "high") for f in findings)
+    action_tail = (
+        "Address high-severity items listed below before merging."
+        if has_high
+        else "Review the items listed below before merging."
+    )
     sent3 = (
         "All findings remain backed by deterministic tool evidence and code-computed severities. "
-        "Address high-severity items listed below before merging."
+        f"{action_tail}"
     )
     actions = [
         f"Resolve {f.id} ({f.category}, {f.severity}) in {f.location.path}"
@@ -173,7 +182,24 @@ def _build_synth_user_prompt(
     return json.dumps(payload, sort_keys=True, indent=2)
 
 
-def synthesize_summary(
+def _categorize_reject_reason(exc: Exception) -> str:
+    if isinstance(exc, BudgetExceeded):
+        return "budget_exceeded"
+    if isinstance(exc, LLMError):
+        return "llm_error"
+    text = str(exc)
+    if "URLs and markdown links" in text:
+        return "url_guard"
+    if "sentences" in text:
+        return "sentence_count_guard"
+    if "Unknown finding id" in text:
+        return "unknown_id_guard"
+    if "Extra inputs are not permitted" in text or "extra_forbidden" in text:
+        return "extra_field_guard"
+    return "schema_validation"
+
+
+def synthesize_summary_with_reason(
     findings: Sequence[Finding],
     *,
     verdict: Verdict,
@@ -183,18 +209,15 @@ def synthesize_summary(
     budget: BudgetGuard | None,
     cache: LLMCache | None,
     use_llm: bool,
-) -> tuple[str, list[str], int, int, int, bool]:
-    """Generate final summary + before-merging checklist, falling back deterministically on error.
-
-    Returns ``(summary, before_merging, llm_calls, tokens_in, tokens_out, used_fallback)``.
-    """
+) -> tuple[str, list[str], int, int, int, bool, str | None]:
+    """Generate final summary + checklist and return optional guard rejection reason on fallback."""
     if not findings or not use_llm or llm is None:
         summary, actions = template_summary(findings, verdict, impact)
-        return summary, actions, 0, 0, 0, False
+        return summary, actions, 0, 0, 0, False, None
 
     if budget is not None and budget.is_exceeded():
         summary, actions = template_summary(findings, verdict, impact)
-        return summary, actions, 0, 0, 0, True
+        return summary, actions, 0, 0, 0, True, "budget_exceeded"
 
     top_findings = list(findings[:MAX_SYNTH_FINDINGS])
     valid_ids = frozenset(f.id for f in top_findings)
@@ -228,9 +251,11 @@ def synthesize_summary(
             active_budget.tokens_in - in_before,
             active_budget.tokens_out - out_before,
             False,
+            None,
         )
     except (LLMError, BudgetExceeded, ValidationError) as exc:
-        logger.warning("Synthesizer falling back to template summary: %s", exc)
+        reason = _categorize_reject_reason(exc)
+        logger.warning("Synthesizer falling back to template summary (%s): %s", reason, exc)
         summary, actions = template_summary(findings, verdict, impact)
         return (
             summary,
@@ -239,4 +264,33 @@ def synthesize_summary(
             active_budget.tokens_in - in_before,
             active_budget.tokens_out - out_before,
             True,
+            reason,
         )
+
+
+def synthesize_summary(
+    findings: Sequence[Finding],
+    *,
+    verdict: Verdict,
+    impact: int,
+    analysts: dict[str, str],
+    llm: LLM | None,
+    budget: BudgetGuard | None,
+    cache: LLMCache | None,
+    use_llm: bool,
+) -> tuple[str, list[str], int, int, int, bool]:
+    """Generate final summary + before-merging checklist, falling back deterministically on error.
+
+    Returns ``(summary, before_merging, llm_calls, tokens_in, tokens_out, used_fallback)``.
+    """
+    summary, actions, calls, ti, to, fallback, _reason = synthesize_summary_with_reason(
+        findings,
+        verdict=verdict,
+        impact=impact,
+        analysts=analysts,
+        llm=llm,
+        budget=budget,
+        cache=cache,
+        use_llm=use_llm,
+    )
+    return summary, actions, calls, ti, to, fallback

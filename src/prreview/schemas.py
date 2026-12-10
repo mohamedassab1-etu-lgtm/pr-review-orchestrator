@@ -144,6 +144,9 @@ class ReviewState(TypedDict, total=False):
     analysts: dict[str, str]
     notices: list[str]
     verified: list[Finding]
+    verified_confirmed: int
+    verified_downgraded: int
+    verified_dropped: int
     loops: int
     llm_calls: int
     tokens_in: int

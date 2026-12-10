@@ -479,7 +479,9 @@ def ingest_local(
     """
     settings = load_settings()
     timeout_s = tool_timeout_s if tool_timeout_s is not None else settings.tool_timeout_s
-    effective_workdir = Path(workdir).expanduser() if workdir is not None else settings.prreview_workdir
+    effective_workdir = (
+        Path(workdir).expanduser() if workdir is not None else settings.prreview_workdir
+    ).resolve()
 
     resolved_repo = _verify_git_repo(Path(repo_path), timeout_s)
     resolved_base = _resolve_commit(resolved_repo, base_sha, timeout_s)

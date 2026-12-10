@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import hashlib
+import json
 import logging
 import os
 import selectors
@@ -16,7 +17,14 @@ from typing import Any, TypeVar
 from pydantic import BaseModel, Field, ValidationError
 
 from prreview.config import Settings, load_settings
-from prreview.schemas import AgentName, AgentReport, PRContext
+from prreview.schemas import AgentName, AgentReport, Finding, PRContext
+from prreview.verifier import (
+    MAX_VERIFY_PAYLOAD_BYTES,
+    SandboxEnvelope,
+    VerifyPayload,
+    VerifyReport,
+    verify_findings_pure,
+)
 
 logger = logging.getLogger(__name__)
 
@@ -446,6 +454,7 @@ def _run_container(
     output_model: type[TModel],
     *,
     config_path: Path | None = None,
+    payload: dict[str, Any] | None = None,
     settings: Settings | None = None,
     docker_check_fn: Callable[[], None] = check_docker_available,
     ensure_image_fn: Callable[[Settings], str] | None = None,
@@ -474,7 +483,15 @@ def _run_container(
     )
 
     pr_in = pr.model_copy(update={"base_dir": "/work/base", "head_dir": "/work/head"})
-    stdin_bytes = pr_in.model_dump_json().encode("utf-8")
+    if payload is not None:
+        payload_bytes = json.dumps(payload).encode("utf-8")
+        if len(payload_bytes) > MAX_VERIFY_PAYLOAD_BYTES:
+            raise SandboxError(
+                f"Sandbox payload exceeds {MAX_VERIFY_PAYLOAD_BYTES} bytes ({len(payload_bytes)} bytes)"
+            )
+        stdin_bytes = SandboxEnvelope(pr=pr_in, payload=payload).model_dump_json().encode("utf-8")
+    else:
+        stdin_bytes = pr_in.model_dump_json().encode("utf-8")
 
     returncode, stdout_bytes, stderr_bytes = popen_runner_fn(
         cmd,
@@ -502,6 +519,7 @@ def run_agent_sandboxed(
     pr: PRContext,
     config_path: Path | None = None,
     *,
+    payload: dict[str, Any] | None = None,
     settings: Settings | None = None,
 ) -> AgentReport:
     """Run a registered PR analyser either inside Docker (`docker`) or in-process (`none`)."""
@@ -518,10 +536,46 @@ def run_agent_sandboxed(
         metrics["sandboxed"] = 0.0
         return report.model_copy(update={"metrics": metrics})
 
-    report = _run_container(agent_name, pr, AgentReport, config_path=config_path, settings=cfg)
+    report = _run_container(
+        agent_name,
+        pr,
+        AgentReport,
+        config_path=config_path,
+        payload=payload,
+        settings=cfg,
+    )
     metrics = dict(report.metrics)
     metrics["sandboxed"] = 1.0
     return report.model_copy(update={"metrics": metrics})
+
+
+def run_verify_sandboxed(
+    pr: PRContext,
+    findings: Sequence[Finding],
+    *,
+    config_path: Path | None = None,
+    settings: Settings | None = None,
+) -> VerifyReport:
+    """Run deterministic Verifier re-checks inside Docker (`docker`) or in-process (`none`)."""
+    try:
+        validated = VerifyPayload(findings=list(findings))
+    except ValidationError as exc:
+        raise SandboxError(f"Invalid verify payload: {exc}") from exc
+
+    cfg = settings or load_settings()
+    if cfg.sandbox_mode == "none":
+        logger.warning("Running verifier WITHOUT Docker sandbox (SANDBOX_MODE=none)")
+        return verify_findings_pure(pr, validated.findings, config_path=config_path)
+
+    payload_dict = validated.model_dump(mode="json")
+    return _run_container(
+        "verify",
+        pr,
+        VerifyReport,
+        config_path=config_path,
+        payload=payload_dict,
+        settings=cfg,
+    )
 
 
 def run_selftest_sandboxed(

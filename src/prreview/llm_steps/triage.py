@@ -148,6 +148,7 @@ def _apply_triage_verdict(
         data={
             "verdict": triage.verdict,
             "exploit_plausibility": triage.exploit_plausibility,
+            "previous_severity": finding.severity,
             "model": model_name,
         },
     )

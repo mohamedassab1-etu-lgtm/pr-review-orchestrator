@@ -19,7 +19,7 @@ from prreview.nodes.enrich import enrich_reports
 from prreview.nodes.ingest import IngestError, cleanup_worktrees, ingest_local
 from prreview.nodes.join import join_node
 from prreview.nodes.plan import plan_node
-from prreview.nodes.verify import verify_node
+from prreview.nodes.verify import VerifyRunner, verify_node
 from prreview.observability.budget import BudgetGuard
 from prreview.observability.trace import (
     TraceLogger,
@@ -32,7 +32,7 @@ from prreview.schemas import AgentName, AgentReport, FinalReview, PRContext, Rev
 from prreview.synthesis.merge import merge_and_rank_findings
 from prreview.synthesis.render import render_markdown
 from prreview.synthesis.scoring import score_and_verdict
-from prreview.synthesis.synthesizer import synthesize_summary
+from prreview.synthesis.synthesizer import synthesize_summary_with_reason
 
 DEFAULT_RECURSION_LIMIT = 25
 MAX_VERIFIER_LOOPS = 1
@@ -50,7 +50,7 @@ class ReviewOptions:
     explain: bool = True
     triage: bool = True
     synthesize: bool = True
-    verify: bool = False
+    verify: bool = True
     sandbox_mode: SandboxMode | None = None
     config_path: Path | None = None
     out_dir: Path | None = None
@@ -103,24 +103,28 @@ def _default_synthesize(
     cache: LLMCache | None,
     use_synth_llm: bool,
     elapsed_s: float,
-) -> tuple[FinalReview, list[str]]:
+) -> tuple[FinalReview, list[str], str | None]:
     merged = merge_and_rank_findings(state.get("verified", []))
     impact, verdict = score_and_verdict(merged)
     analysts = dict(state.get("analysts", {}))
     notices = list(state.get("notices", []))
 
-    summary, before_merging, synth_calls, s_in, s_out, fallback = synthesize_summary(
-        merged,
-        verdict=verdict,
-        impact=impact,
-        analysts=analysts,
-        llm=large_llm,
-        budget=budget,
-        cache=cache,
-        use_llm=use_synth_llm,
+    summary, before_merging, synth_calls, s_in, s_out, fallback, reject_reason = (
+        synthesize_summary_with_reason(
+            merged,
+            verdict=verdict,
+            impact=impact,
+            analysts=analysts,
+            llm=large_llm,
+            budget=budget,
+            cache=cache,
+            use_llm=use_synth_llm,
+        )
     )
     if fallback and budget.is_exceeded() and "LLM budget reached" not in " ".join(notices):
         notices.append("LLM budget reached; synthesizer used deterministic summary.")
+    if reject_reason is not None:
+        notices.append(f"summary: template (LLM output rejected: {reject_reason})")
 
     final = FinalReview(
         verdict=verdict,
@@ -132,12 +136,15 @@ def _default_synthesize(
             "tokens_in": float(int(state.get("tokens_in", 0)) + s_in),
             "tokens_out": float(int(state.get("tokens_out", 0)) + s_out),
             "llm_calls": float(int(state.get("llm_calls", 0)) + synth_calls),
+            "verified_confirmed": float(int(state.get("verified_confirmed", 0))),
+            "verified_downgraded": float(int(state.get("verified_downgraded", 0))),
+            "verified_dropped": float(int(state.get("verified_dropped", 0))),
             "seconds": round(elapsed_s, 4),
             "usd": 0.0,
         },
         notices=notices,
     )
-    return final, before_merging
+    return final, before_merging, reject_reason
 
 
 def build_graph(
@@ -149,6 +156,7 @@ def build_graph(
     budget: BudgetGuard | None = None,
     cache: LLMCache | None = None,
     agent_runner: AgentRunner | None = None,
+    verify_runner: VerifyRunner | None = None,
     synthesizer_fn: Callable[[ReviewState, LLM, BudgetGuard, LLMCache | None, bool, float], FinalReview]
     | None = None,
     ingest_fn: Callable[[], PRContext] | None = None,
@@ -197,8 +205,13 @@ def build_graph(
 
     @traced("verify")
     def _verify_node(state: ReviewState) -> dict[str, Any]:
-        _ = opts.verify
-        return verify_node(state)
+        return verify_node(
+            state,
+            verify_enabled=opts.verify,
+            verify_runner=verify_runner,
+            config_path=opts.config_path,
+            settings=cfg,
+        )
 
     @traced("synthesize")
     def _synthesize_node(state: ReviewState) -> dict[str, Any]:
@@ -213,7 +226,7 @@ def build_graph(
                 elapsed,
             )
             return {"final": final}
-        final_obj, before_merging = _default_synthesize(
+        final_obj, before_merging, reject_reason = _default_synthesize(
             state,
             large_llm,
             active_budget,
@@ -227,7 +240,10 @@ def build_graph(
             (out_path / "final.json").write_text(final_obj.model_dump_json(indent=2) + "\n", encoding="utf-8")
             md = render_markdown(final_obj, state["pr"], before_merging=before_merging)
             (out_path / "report.md").write_text(md, encoding="utf-8")
-        return {"final": final_obj}
+        out: dict[str, Any] = {"final": final_obj}
+        if reject_reason is not None:
+            out["trace_error"] = f"summary: template (LLM output rejected: {reject_reason})"
+        return out
 
     _dep_fn = _make_analyst_node(
         "dependency",
@@ -305,6 +321,7 @@ def run_review(
     budget: BudgetGuard | None = None,
     cache: LLMCache | None = None,
     agent_runner: AgentRunner | None = None,
+    verify_runner: VerifyRunner | None = None,
 ) -> FinalReview:
     """Ingest a local PR and run the full fixed LangGraph review pipeline returning `FinalReview`."""
     opts = options or ReviewOptions()
@@ -344,6 +361,7 @@ def run_review(
             budget=budget,
             cache=cache,
             agent_runner=agent_runner,
+            verify_runner=verify_runner,
             ingest_fn=_run_ingest,
             run_started_at=started,
         )

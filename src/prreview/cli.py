@@ -370,6 +370,10 @@ def review(
         bool,
         typer.Option("--no-explain", help="Disable LLM dependency explainer step."),
     ] = False,
+    verify: Annotated[
+        bool,
+        typer.Option("--verify/--no-verify", help="Run independent sandbox Verifier (A1 uses --no-verify)."),
+    ] = True,
     cleanup: Annotated[
         bool,
         typer.Option("--cleanup", help="Remove base/head worktrees after review (or on failure)."),
@@ -399,6 +403,7 @@ def review(
             use_llm=not no_llm,
             explain=not no_explain,
             triage=not no_triage,
+            verify=verify,
             sandbox_mode=typed_mode,
             config_path=config,
             out_dir=effective_out,

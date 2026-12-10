@@ -1,0 +1,9 @@
+run_id: b3_full
+use_llm: true
+explain: false
+triage: true
+synthesize: false
+verify: true
+mode: none
+seed: 42
+description: "B3 full label/verdict pipeline (deterministic analysers + LLM triage + sandbox Verifier)"

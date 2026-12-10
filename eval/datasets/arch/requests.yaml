@@ -1,0 +1,13 @@
+source_roots: ["."]
+
+layers:
+  - {name: interface, modules: ["requests.api", "requests.async"]}
+  - {name: application, modules: ["requests.sessions", "requests.models", "requests.auth", "requests.hooks"]}
+  - {name: domain, modules: ["requests.cookies", "requests.exceptions", "requests.defaults", "requests._oauth"]}
+  - {name: infrastructure, modules: ["requests.compat", "requests.certs", "requests.utils", "requests.packages"]}
+
+thresholds:
+  max_new_fanout: 8
+  max_new_fanin: 10
+  max_blast_radius_ratio: 0.30
+  instability_shift: 0.25

@@ -90,7 +90,9 @@ def _extract_metrics(result: Any, agent: AgentName | None) -> tuple[str, int, in
 
     reports = result.get("reports")
     if not isinstance(reports, list) or not reports:
-        return "ok", 0, 0, None
+        trace_error = result.get("trace_error")
+        err = str(trace_error)[:MAX_TRACE_ERROR_CHARS] if trace_error else None
+        return "ok", int(result.get("tokens_in", 0) or 0), int(result.get("tokens_out", 0) or 0), err
 
     agent_reports = [r for r in reports if isinstance(r, AgentReport)]
     if not agent_reports:

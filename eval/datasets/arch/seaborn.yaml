@@ -1,0 +1,13 @@
+source_roots: ["."]
+
+layers:
+  - {name: interface, modules: ["seaborn.objects", "seaborn.axisgrid", "seaborn.categorical", "seaborn.distributions", "seaborn.relational", "seaborn.regression", "seaborn.matrix", "seaborn.miscplot"]}
+  - {name: application, modules: ["seaborn._core", "seaborn._marks", "seaborn._stats"]}
+  - {name: domain, modules: ["seaborn._oldcore", "seaborn._statistics", "seaborn.algorithms", "seaborn.palettes"]}
+  - {name: infrastructure, modules: ["seaborn.utils", "seaborn._compat", "seaborn._decorators", "seaborn._docstrings", "seaborn.external"]}
+
+thresholds:
+  max_new_fanout: 8
+  max_new_fanin: 10
+  max_blast_radius_ratio: 0.30
+  instability_shift: 0.25

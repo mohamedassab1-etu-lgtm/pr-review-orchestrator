@@ -59,10 +59,11 @@ Deferred (listed as future work in the report): Debt LLM step, SWE-bench LLM ste
 - [x] Merge (`dedupe` + root-edge `cluster`), `scoring.py` (`AR6_bypass`/`SEC_sast` high -> `request_changes`, `AR4` high excluded), `synthesizer.py` (ID/link/sentence guard + template fallback), `render.py` Markdown report, CLI `prreview review`, `final.json` + `report.md` + `trace.jsonl`, failure-policy tests (tool crash, DockerUnavailable, invalid LLM JSON, budget exceeded, oversized PR, clean zero-token PR)
 **Exit test:** one command gives the full review on a toy branch in <= ~1 minute (`7.5s–15.9s` in Docker); killing a tool gives a partial report.
 
-## Phase 5 — Verifier, Benchmark & Tuning (Dec 10–11)
-- [ ] Dec 10: **Verifier** (reflection with external evidence, max 1 loop) + `eval/make_injections.py` for AR1, AR2/AR6, AR3, SEC + negative controls (about 40 labelled examples, 50/50 DEV/TEST split, seed committed) + baseline B1 (tools only)
-- [ ] Dec 11: baseline B0 (zero-shot diff), DEV tuning (thresholds, prompts, AR4 severity policy & category weights — note: AR4 flagged 2/2 SWE-bench gold PRs with zero edge changes — never tune on SWE-bench), start TEST runs overnight (B3, A2, A1)
-**Exit test:** Verifier + benchmark files committed; first results table on DEV.
+## Phase 5 — Verifier, Benchmark & Tuning (Dec 10–11 — In Progress)
+- [x] Dec 10 (Phase 5a): Deterministic sandbox **Verifier** (`ast` edges, single-rule Semgrep, `radon` complexity; code-owned `confirmed`/`inconclusive`/`contradicted` policy; `ReviewOptions.verify=True`, `--verify`/`--no-verify`), triage/template fixes, synthesizer diagnosis
+- [x] Dec 10 (Phase 5b–5c): `eval/make_injections.py` + `eval/oracle.py` (48 examples, 24/24 DEV/TEST, 40% `SEC_sast` circularity control) + `eval/run_benchmark.py`, `eval/metrics.py`, `eval/report.py`, baseline B1 on DEV
+- [ ] Dec 11: baseline B0 (zero-shot diff), DEV tuning (thresholds, prompts, AR4 severity policy & category weights — note: AR4 flagged 2/2 SWE-bench gold PRs with zero edge changes and 9/10 B1 DEV FPs — never tune on SWE-bench), start TEST runs overnight (B3, A2, A1)
+**Exit test:** Verifier + benchmark + B1 DEV table generated cleanly; all tests pass.
 
 ## Phase 6 — Final evaluation (Dec 12)
 - [ ] Dec 12: Collect B3, A2, and A1 results on TEST, generate results table with bootstrap CIs via one script, cost and latency from traces, deterministic SWE-bench check (up to 10 triples from `data/swe-bench/triples.json`, or down to the 2 triples already done; FP rate counts ONLY severity >= medium, `DEBT_untested` reported separately), README one-command reproduce

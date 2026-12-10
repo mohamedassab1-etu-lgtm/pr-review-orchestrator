@@ -1,0 +1,13 @@
+source_roots: ["src"]
+
+layers:
+  - {name: interface, modules: ["flask.cli", "flask.views", "flask.blueprints"]}
+  - {name: application, modules: ["flask.app", "flask.scaffold", "flask.templating", "flask.sessions", "flask.wrappers"]}
+  - {name: domain, modules: ["flask.ctx", "flask.globals", "flask.config", "flask.signals", "flask.json"]}
+  - {name: infrastructure, modules: ["flask.helpers", "flask.logging", "flask.debughelpers", "flask.typing"]}
+
+thresholds:
+  max_new_fanout: 8
+  max_new_fanin: 10
+  max_blast_radius_ratio: 0.30
+  instability_shift: 0.25

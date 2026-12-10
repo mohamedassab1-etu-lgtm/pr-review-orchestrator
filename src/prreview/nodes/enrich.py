@@ -76,6 +76,15 @@ def enrich_reports(
                 if out.metrics.get("llm_fallback") == 1.0 and budget.is_exceeded() and not budget_noticed:
                     notices.append(BUDGET_REACHED_NOTICE)
                     budget_noticed = True
+                downgraded_desc: list[str] = []
+                for orig, triaged in zip(report.findings, out.findings, strict=False):
+                    if orig.id == triaged.id and triaged.severity != orig.severity:
+                        downgraded_desc.append(f"{triaged.id} (was {orig.severity})")
+                if downgraded_desc:
+                    notices.append(
+                        f"LLM triage downgraded {len(downgraded_desc)} finding(s): "
+                        + ", ".join(downgraded_desc)
+                    )
                 updated_reports.append(out)
             else:
                 if use_llm and triage and budget.is_exceeded() and not budget_noticed:

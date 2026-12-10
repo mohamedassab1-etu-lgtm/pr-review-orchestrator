@@ -322,10 +322,14 @@ Skeletons & constraints:
 once; log tokens/latency; raise after retry so the node falls back to deterministic output.
 Model routing: small for explainers/triage/verifier, large for synthesizer; temperature 0.
 
-## 12. Verifier (Chapter 2 reflection with external evidence) — required (Dec 9)
-Input: one finding + evidence + minimal context. Deterministic re-check with the narrowest tool call (recompute the
-cycle on cited edges; re-run the single Semgrep rule on the single file; re-measure the cited function) → LLM decides
-keep/downgrade/drop. One pass per finding; top-N by severity only; total loop cap 1. Ablation A1 measures its value.
+## 12. Verifier (Chapter 2 external evidence re-check) — required
+Input: top 5 findings by risk among verifiable categories (`AR1_cycle`, `AR2_layer_violation`, `AR6_bypass`, `SEC_sast`,
+`DEBT_complexity`) sent to the ephemeral sandbox in a single call. Independent deterministic re-checks: Python stdlib
+`ast` + independent resolver for AR edges (present in head, absent in base); isolated single-rule/single-file Semgrep
+for `SEC_sast`; `radon` CCN for `DEBT_complexity` (`>= 70%` of cited `ccn_after` and above floor). Decision is owned by
+**code** (no LLM critic): `confirmed` -> keep, `inconclusive` -> downgrade one severity level, `contradicted` -> drop
+(with notice). `SEC_secret`, `DEBT_untested`, `AR3_coupling`, `AR4_blast_radius` are `not_applicable` (unchanged). Ablation
+A1 (`verify=False`) measures its value.
 
 ## 13. Analyser sandbox and host safeguards (decision D8)
 Analysed code is untrusted. In `SANDBOX_MODE=docker` (default), deterministic analysers run inside an ephemeral

@@ -1,0 +1,9 @@
+run_id: b1_tools_only
+use_llm: false
+explain: false
+triage: false
+synthesize: false
+verify: false
+mode: none
+seed: 42
+description: "B1 tools-only baseline (deterministic analysers, no verifier, no LLM)"

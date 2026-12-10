@@ -1,0 +1,9 @@
+run_id: a1_no_verify
+use_llm: true
+explain: false
+triage: true
+synthesize: false
+verify: false
+mode: none
+seed: 42
+description: "A1 ablation (B3 without Verifier)"
