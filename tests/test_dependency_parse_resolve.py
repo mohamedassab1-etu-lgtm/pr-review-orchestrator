@@ -30,6 +30,8 @@ else:
     from myapp.db import connection
 if TYPE_CHECKING:
     import dataclasses
+if t.TYPE_CHECKING:
+    import enum
 try:
     import ujson
 except ImportError:
@@ -59,6 +61,7 @@ def broken_syntax(:
     # TYPE_CHECKING true branch is typing_only, else branch is runtime.
     assert by_key[("myapp.api", ("routes",), 0)].typing_only is True
     assert by_key[("dataclasses", (), 0)].typing_only is True
+    assert by_key[("enum", (), 0)].typing_only is True
     assert by_key[("myapp.db", ("connection",), 0)].typing_only is False
 
     # try/except imports are normal runtime imports.

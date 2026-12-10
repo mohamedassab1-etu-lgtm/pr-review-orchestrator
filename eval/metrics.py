@@ -1,4 +1,4 @@
-"""Pure evaluation metrics, ROC-AUC, bootstrap CIs, stability, and error analysis (Phase 5c)."""
+"""Pure evaluation metrics, ROC-AUC, bootstrap CIs, stability, and error analysis (Phase 5c/6c)."""
 
 from __future__ import annotations
 
@@ -18,6 +18,12 @@ VERDICT_ORDER: dict[str, int] = {
     "comment": 1,
     "request_changes": 2,
     "block": 3,
+}
+
+_CLUSTER_EVIDENCE_KIND: dict[str, str] = {
+    "AR1_cycle": "cycle",
+    "AR2_layer_violation": "layer_violation",
+    "AR6_bypass": "layer_bypass",
 }
 
 
@@ -61,7 +67,7 @@ def _finding_evidence_edges(finding: dict[str, Any]) -> set[tuple[str, str]]:
 
 
 def finding_matches_example(finding: dict[str, Any], example: ManifestExample) -> bool:
-    """Return True if a predicted finding matches the positive ground-truth label."""
+    """Return True if a predicted finding strictly matches the positive ground-truth label."""
     if example.category is None:
         return False
     if finding.get("category") != example.category:
@@ -79,6 +85,35 @@ def finding_matches_example(finding: dict[str, Any], example: ManifestExample) -
         if tuple(example.edge) not in edges:
             return False
     return True
+
+
+def finding_matches_cluster_aware(finding: dict[str, Any], example: ManifestExample) -> bool:
+    """Return True if ``example.category`` appears as primary OR inside merged/clustered evidence."""
+    if finding_matches_example(finding, example):
+        return True
+    if example.category is None or not finding.get("introduced_by_pr", True):
+        return False
+
+    f_path = _norm_path(str((finding.get("location") or {}).get("path", "")))
+    ex_path = _norm_path(example.file)
+    if ex_path and f_path != ex_path:
+        return False
+
+    if example.category in EDGE_CATEGORIES and example.edge is not None:
+        if tuple(example.edge) not in _finding_evidence_edges(finding):
+            return False
+
+    want_ev_kind = _CLUSTER_EVIDENCE_KIND.get(example.category)
+    for ev in finding.get("evidence") or []:
+        if not isinstance(ev, dict):
+            continue
+        if ev.get("tool") == "merge" and ev.get("kind") == "cluster":
+            members = (ev.get("data") or {}).get("members") or []
+            if any(str(mid).startswith(f"{example.category}:") for mid in members):
+                return True
+        if want_ev_kind and ev.get("kind") == want_ev_kind:
+            return True
+    return False
 
 
 def _prf1(tp: int, fp: int, fn: int) -> dict[str, float]:
@@ -107,21 +142,32 @@ def _active_findings(final: dict[str, Any]) -> list[dict[str, Any]]:
     return out
 
 
+def example_is_correct(rec: ExampleResult) -> bool:
+    """Binary per-example accuracy under Final protocol §4 for paired bootstrap comparisons."""
+    active = _active_findings(rec.final)
+    if rec.example.category is not None:
+        return any(finding_matches_example(f, rec.example) for f in active)
+    return not any(f.get("category") != "DEBT_untested" for f in active)
+
+
 def compute_per_type_metrics(records: Sequence[ExampleResult]) -> dict[str, Any]:
-    """Compute per-category P/R/F1, micro average, macro average, and negative-control FP rates."""
+    """Compute per-type P/R/F1, explicit ``other`` row, micro/macro, cluster recall, and neg FPs."""
     pos_cats = sorted({r.example.category for r in records if r.example.category is not None})
     per_cat: dict[str, dict[str, float]] = {}
 
     total_tp = 0
     total_fp = 0
     total_fn = 0
+    total_cluster_tp = 0
 
     for cat in pos_cats:
         tp = 0
         fn = 0
         fp = 0
+        cluster_tp = 0
         for rec in records:
-            findings = [f for f in _active_findings(rec.final) if f.get("category") == cat]
+            active_all = _active_findings(rec.final)
+            findings = [f for f in active_all if f.get("category") == cat]
             if rec.example.category == cat:
                 matched = [f for f in findings if finding_matches_example(f, rec.example)]
                 if matched:
@@ -130,25 +176,40 @@ def compute_per_type_metrics(records: Sequence[ExampleResult]) -> dict[str, Any]
                 else:
                     fn += 1
                     fp += len(findings)
+                if any(finding_matches_cluster_aware(f, rec.example) for f in active_all):
+                    cluster_tp += 1
             else:
                 fp += len(findings)
 
-        per_cat[cat] = _prf1(tp, fp, fn)
+        row = _prf1(tp, fp, fn)
+        n_pos_cat = tp + fn
+        row["cluster_tp"] = float(cluster_tp)
+        row["cluster_recall"] = round(cluster_tp / n_pos_cat, 4) if n_pos_cat > 0 else 0.0
+        per_cat[cat] = row
         total_tp += tp
         total_fp += fp
         total_fn += fn
+        total_cluster_tp += cluster_tp
 
-    # Also count FPs in non-positive categories >= medium (excluding DEBT_untested).
-    extra_fp = 0
+    # Unlabeled >= medium findings (excluding DEBT_untested), e.g., AR4_blast_radius / DEBT_complexity.
+    other_fp = 0
+    other_by_cat: Counter[str] = Counter()
     for rec in records:
         for f in _active_findings(rec.final):
             f_cat = str(f.get("category", ""))
             if f_cat not in pos_cats and f_cat != "DEBT_untested":
-                extra_fp += 1
+                other_fp += 1
+                other_by_cat[f_cat] += 1
 
     neg_records = [r for r in records if r.example.category is None]
     neg_fp_ge_med = sum(
         1 for r in neg_records for f in _active_findings(r.final) if f.get("category") != "DEBT_untested"
+    )
+    neg_fp_advisory_ar4 = sum(
+        1
+        for r in neg_records
+        for f in _active_findings(r.final)
+        if f.get("category") not in ("DEBT_untested", "AR4_blast_radius")
     )
     neg_debt_untested = sum(
         1
@@ -160,18 +221,34 @@ def compute_per_type_metrics(records: Sequence[ExampleResult]) -> dict[str, Any]
     macro_r = sum(v["recall"] for v in per_cat.values()) / len(per_cat) if per_cat else 0.0
     macro_f1 = sum(v["f1"] for v in per_cat.values()) / len(per_cat) if per_cat else 0.0
 
+    total_pos = total_tp + total_fn
+    cluster_micro_r = round(total_cluster_tp / total_pos, 4) if total_pos > 0 else 0.0
+
     return {
         "per_category": per_cat,
-        "micro": _prf1(total_tp, total_fp + extra_fp, total_fn),
+        "other": {
+            "tp": 0.0,
+            "fp": float(other_fp),
+            "fn": 0.0,
+            "by_category": dict(sorted(other_by_cat.items())),
+        },
+        "micro": _prf1(total_tp, total_fp + other_fp, total_fn),
         "macro": {
             "precision": round(macro_p, 4),
             "recall": round(macro_r, 4),
             "f1": round(macro_f1, 4),
         },
-        "extra_non_target_fp": extra_fp,
+        "cluster_aware_recall": cluster_micro_r,
+        "extra_non_target_fp": other_fp,
         "neg_examples": len(neg_records),
         "fp_per_negative": round(neg_fp_ge_med / len(neg_records), 4) if neg_records else 0.0,
+        "fp_per_negative_advisory_ar4": (
+            round(neg_fp_advisory_ar4 / len(neg_records), 4) if neg_records else 0.0
+        ),
         "debt_untested_neg_rate": round(neg_debt_untested / len(neg_records), 4) if neg_records else 0.0,
+        "paired_correct_rate": round(sum(1 for r in records if example_is_correct(r)) / len(records), 4)
+        if records
+        else 0.0,
     }
 
 
@@ -232,7 +309,6 @@ def compute_impact_auc(records: Sequence[ExampleResult]) -> float | None:
     if n_pos == 0 or n_neg == 0:
         return None
 
-    # Sort ascending by score and assign average ranks (1-indexed) to ties.
     ordered = sorted(scored, key=lambda x: x[0])
     ranks_pos = 0.0
     idx = 0
@@ -250,20 +326,26 @@ def compute_impact_auc(records: Sequence[ExampleResult]) -> float | None:
     return round(u_stat / (n_pos * n_neg), 4)
 
 
-def compute_grounding_rate(records: Sequence[ExampleResult]) -> float | None:
-    """Compute verifier confirmed rate across verified checks (None when unverified)."""
-    total_confirmed = 0
-    total_checked = 0
+def compute_grounding_rate(records: Sequence[ExampleResult]) -> dict[str, Any] | None:
+    """Summarize verifier check outcomes across verified runs (None when unverified)."""
+    confirmed = 0
+    downgraded = 0
+    dropped = 0
     for rec in records:
         cost = rec.final.get("cost") or {}
-        conf = int(cost.get("verified_confirmed", 0) or 0)
-        down = int(cost.get("verified_downgraded", 0) or 0)
-        drop = int(cost.get("verified_dropped", 0) or 0)
-        total_confirmed += conf
-        total_checked += conf + down + drop
-    if total_checked == 0:
+        confirmed += int(cost.get("verified_confirmed", 0) or 0)
+        downgraded += int(cost.get("verified_downgraded", 0) or 0)
+        dropped += int(cost.get("verified_dropped", 0) or 0)
+    total = confirmed + downgraded + dropped
+    if total == 0:
         return None
-    return round(total_confirmed / total_checked, 4)
+    return {
+        "rate": round(confirmed / total, 4),
+        "confirmed": confirmed,
+        "downgraded": downgraded,
+        "dropped": dropped,
+        "checked": total,
+    }
 
 
 def _percentile(sorted_vals: Sequence[float], q: float) -> float:
@@ -360,7 +442,7 @@ def paired_bootstrap_diff(
     n = len(paired)
     diffs: list[float] = []
     for _ in range(n_boot):
-        idxs = [rng.randrange(n) for _ in range(n)]
+        idxs = [rng.randrange(n)] * 0 + [rng.randrange(n) for _ in range(n)]
         sa = [pa[i] for i in idxs]
         sb = [pb[i] for i in idxs]
         diffs.append(float(stat_fn(sa)) - float(stat_fn(sb)))
@@ -372,16 +454,79 @@ def paired_bootstrap_diff(
     )
 
 
+def compute_paired_comparison(
+    records_a: Sequence[ExampleResult],
+    records_b: Sequence[ExampleResult],
+    *,
+    n_boot: int = 1000,
+    seed: int = 42,
+) -> dict[str, Any]:
+    """Compare config A minus config B across micro F1, paired correctness, FP/neg, and verdict."""
+    return {
+        "micro_f1_diff": list(
+            paired_bootstrap_diff(
+                records_a,
+                records_b,
+                lambda rs: compute_per_type_metrics(rs)["micro"]["f1"],
+                n_boot=n_boot,
+                seed=seed,
+            )
+        ),
+        "paired_correct_diff": list(
+            paired_bootstrap_diff(
+                records_a,
+                records_b,
+                lambda rs: compute_per_type_metrics(rs)["paired_correct_rate"],
+                n_boot=n_boot,
+                seed=seed,
+            )
+        ),
+        "fp_per_neg_diff": list(
+            paired_bootstrap_diff(
+                records_a,
+                records_b,
+                lambda rs: compute_per_type_metrics(rs)["fp_per_negative"],
+                n_boot=n_boot,
+                seed=seed,
+            )
+        ),
+        "verdict_acc_diff": list(
+            paired_bootstrap_diff(
+                records_a,
+                records_b,
+                lambda rs: compute_verdict_accuracy(rs)["accuracy"],
+                n_boot=n_boot,
+                seed=seed,
+            )
+        ),
+    }
+
+
 def extract_error_cases(records: Sequence[ExampleResult]) -> dict[str, list[dict[str, Any]]]:
-    """Collect every false negative and every >=medium false positive (excluding DEBT_untested)."""
+    """Collect every strict FN, every >=medium FP (excluding DEBT_untested), and all verdict errors."""
     false_negatives: list[dict[str, Any]] = []
     false_positives: list[dict[str, Any]] = []
+    verdict_errors: list[dict[str, Any]] = []
 
     for rec in sorted(records, key=lambda r: r.example.id):
         ex = rec.example
         active = _active_findings(rec.final)
-        verdict = rec.final.get("verdict", "")
+        verdict = str(rec.final.get("verdict", ""))
         impact = rec.final.get("impact_score", 0)
+
+        if not _verdict_satisfies(verdict, ex.expected_min_verdict):
+            verdict_errors.append(
+                {
+                    "example_id": ex.id,
+                    "split": ex.split,
+                    "kind": ex.kind,
+                    "host": ex.host_repo,
+                    "expected_min_verdict": ex.expected_min_verdict,
+                    "predicted_verdict": verdict,
+                    "impact_score": impact,
+                    "template_id": ex.template_id,
+                }
+            )
 
         if ex.category is not None:
             matched = [f for f in active if finding_matches_example(f, ex)]
@@ -436,7 +581,11 @@ def extract_error_cases(records: Sequence[ExampleResult]) -> dict[str, list[dict
                 }
             )
 
-    return {"false_negatives": false_negatives, "false_positives": false_positives}
+    return {
+        "false_negatives": false_negatives,
+        "false_positives": false_positives,
+        "verdict_errors": verdict_errors,
+    }
 
 
 def evaluate_run_summary(
@@ -445,7 +594,7 @@ def evaluate_run_summary(
     n_boot: int = 1000,
     seed: int = 42,
 ) -> dict[str, Any]:
-    """Compute complete metrics report with 95% bootstrap CIs for a benchmark run."""
+    """Compute complete Final-protocol metrics report with 95% bootstrap CIs."""
     base = compute_per_type_metrics(records)
     hit3 = compute_hit_at_3(records)
     verdict_stats = compute_verdict_accuracy(records)
@@ -465,6 +614,12 @@ def evaluate_run_summary(
         n_boot=n_boot,
         seed=seed,
     )
+    fp_neg_adv_ci = bootstrap_ci(
+        records,
+        lambda rs: compute_per_type_metrics(rs)["fp_per_negative_advisory_ar4"],
+        n_boot=n_boot,
+        seed=seed,
+    )
     verdict_acc_ci = bootstrap_ci(
         records,
         lambda rs: compute_verdict_accuracy(rs)["accuracy"],
@@ -476,19 +631,25 @@ def evaluate_run_summary(
         "n_examples": len(records),
         "n_errors": sum(1 for r in records if r.error is not None),
         "per_category": base["per_category"],
+        "other": base["other"],
         "micro": base["micro"],
         "macro": base["macro"],
+        "cluster_aware_recall": base["cluster_aware_recall"],
+        "paired_correct_rate": base["paired_correct_rate"],
         "fp_per_negative": base["fp_per_negative"],
+        "fp_per_negative_advisory_ar4": base["fp_per_negative_advisory_ar4"],
         "debt_untested_neg_rate": base["debt_untested_neg_rate"],
         "hit_at_3": hit3,
         "verdict_accuracy": verdict_stats["accuracy"],
         "verdict_confusion_matrix": verdict_stats["confusion_matrix"],
         "impact_score_auc": auc,
-        "grounding_rate": grounding,
+        "grounding": grounding,
+        "grounding_rate": grounding["rate"] if grounding else None,
         "cost_latency": cost,
         "bootstrap_95ci": {
             "micro_f1": list(micro_f1_ci),
             "fp_per_negative": list(fp_neg_ci),
+            "fp_per_negative_advisory_ar4": list(fp_neg_adv_ci),
             "verdict_accuracy": list(verdict_acc_ci),
         },
     }

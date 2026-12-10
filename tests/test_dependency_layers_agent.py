@@ -292,3 +292,36 @@ def test_ar3_fanin_fanout_instability_shift_and_ar4_high_vs_medium(tmp_path: Pat
     assert "AR4_blast_radius" in by_cat
     assert by_cat["AR4_blast_radius"].severity == "medium"
     assert not str(by_cat["AR3_coupling"].location.path).startswith("/")
+
+
+def test_ar4_repo_relative_p90_suppresses_average_hub_modules(tmp_path: Path) -> None:
+    """In a coupled package where top modules reach >0.60, editing a 0.40 (<p90) module does not fire AR4."""
+    base = tmp_path / "base"
+    head = tmp_path / "head"
+    base_files = {
+        "architecture.yaml": _ARCH_YAML,
+        "src/myapp/__init__.py": "",
+        "src/myapp/a.py": "import myapp.mid\nimport myapp.top_hub\n",
+        "src/myapp/b.py": "import myapp.mid\nimport myapp.top_hub\n",
+        "src/myapp/c.py": "import myapp.top_hub\n",
+        "src/myapp/d.py": "import myapp.top_hub\n",
+        "src/myapp/mid.py": "import myapp.top_hub\n",
+        "src/myapp/top_hub.py": "def top(): return 1\n",
+    }
+    head_files = dict(base_files)
+    head_files["src/myapp/mid.py"] = "import myapp.top_hub\n# harmless body edit\n"
+
+    _write_tree(base, base_files)
+    _write_tree(head, head_files)
+
+    pr = PRContext(
+        repo=str(tmp_path),
+        base_sha="1111111",
+        head_sha="2222222",
+        base_dir=str(base),
+        head_dir=str(head),
+        changed_files=["src/myapp/mid.py"],
+        languages={".py": 1},
+    )
+    rep = analyze_dependencies(pr)
+    assert not any(f.category == "AR4_blast_radius" for f in rep.findings)

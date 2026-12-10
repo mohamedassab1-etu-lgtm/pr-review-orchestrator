@@ -1,0 +1,10 @@
+run_id: b0_diff_llm
+runner: b0
+use_llm: true
+explain: false
+triage: false
+synthesize: false
+verify: false
+mode: none
+seed: 42
+description: "B0 zero-shot LLM baseline on raw unified git diff (capped 6000 chars, no tools/graph)"

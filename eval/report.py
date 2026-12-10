@@ -1,4 +1,4 @@
-"""Generate Markdown summary tables, JSON metrics, and FN/FP error dumps (Phase 5c)."""
+"""Generate Markdown summary tables, paired comparisons, JSON metrics, and error dumps (Phase 6c/6g)."""
 
 from __future__ import annotations
 
@@ -12,7 +12,12 @@ _REPO_ROOT = Path(__file__).resolve().parents[1]
 if str(_REPO_ROOT) not in sys.path:
     sys.path.insert(0, str(_REPO_ROOT))
 
-from eval.metrics import ExampleResult, evaluate_run_summary, extract_error_cases  # noqa: E402
+from eval.metrics import (  # noqa: E402
+    ExampleResult,
+    compute_paired_comparison,
+    evaluate_run_summary,
+    extract_error_cases,
+)
 from eval.oracle import InjectionManifest  # noqa: E402
 
 DEFAULT_MANIFEST = Path("eval/datasets/injection_manifest.json")
@@ -64,38 +69,60 @@ def _format_run_markdown(
     ci = summary["bootstrap_95ci"]
     micro = summary["micro"]
     macro = summary["macro"]
+    other = summary["other"]
     cost = summary["cost_latency"]
+    grounding = summary.get("grounding")
+
+    grounding_str = (
+        f"{grounding['rate']:.3f} ({grounding['confirmed']}/{grounding['checked']} confirmed, "
+        f"{grounding['downgraded']} downgraded, {grounding['dropped']} dropped)"
+        if grounding
+        else "None (verify disabled or 0 checks)"
+    )
 
     lines = [
         f"# Evaluation Report: `{run_id}`",
         "",
-        "## Headline Metrics",
+        "## Headline Metrics (Strict Primary Match)",
         f"- Examples: {summary['n_examples']} (errors: {summary['n_errors']})",
-        f"- Micro P / R / F1: {micro['precision']:.3f} / {micro['recall']:.3f} / {micro['f1']:.3f} "
+        f"- Micro P / R / F1 (6 labeled TP/FN, all >=medium FP incl `other`, excl `DEBT_untested`): "
+        f"{micro['precision']:.3f} / {micro['recall']:.3f} / {micro['f1']:.3f} "
         f"(95% CI [{ci['micro_f1'][1]:.3f}, {ci['micro_f1'][2]:.3f}])",
-        f"- Macro P / R / F1: {macro['precision']:.3f} / {macro['recall']:.3f} / {macro['f1']:.3f}",
-        f"- FP per negative (>= medium, excl DEBT_untested): {summary['fp_per_negative']:.3f} "
+        f"- Macro P / R / F1 (mean over 6 labeled types): "
+        f"{macro['precision']:.3f} / {macro['recall']:.3f} / {macro['f1']:.3f}",
+        f"- Cluster-aware overall recall (primary or cluster Evidence): "
+        f"{summary['cluster_aware_recall']:.3f}",
+        f"- Paired example accuracy (strict positive or clean negative): "
+        f"{summary['paired_correct_rate']:.3f}",
+        f"- FP / negative (headline, AR4 included, excl `DEBT_untested`): "
+        f"{summary['fp_per_negative']:.3f} "
         f"(95% CI [{ci['fp_per_negative'][1]:.3f}, {ci['fp_per_negative'][2]:.3f}])",
-        f"- DEBT_untested rate on negatives (reported separately): {summary['debt_untested_neg_rate']:.3f}",
+        f"- FP / negative (AR4 advisory side-by-side, excl `AR4` & `DEBT_untested`): "
+        f"{summary['fp_per_negative_advisory_ar4']:.3f} "
+        f"(95% CI [{ci['fp_per_negative_advisory_ar4'][1]:.3f}, "
+        f"{ci['fp_per_negative_advisory_ar4'][2]:.3f}])",
+        f"- `DEBT_untested` rate on negatives (reported separately): {summary['debt_untested_neg_rate']:.3f}",
         f"- Hit@3: {summary['hit_at_3']:.3f}",
         f"- Verdict accuracy: {summary['verdict_accuracy']:.3f} "
         f"(95% CI [{ci['verdict_accuracy'][1]:.3f}, {ci['verdict_accuracy'][2]:.3f}])",
         f"- Impact-score ROC-AUC: {summary['impact_score_auc']}",
-        f"- Grounding rate: {summary['grounding_rate']}",
+        f"- Grounding rate: {grounding_str}",
         f"- Latency p50 / p95: {cost['latency_p50_s']:.2f}s / {cost['latency_p95_s']:.2f}s",
         f"- LLM usage: calls={int(cost['llm_calls'])}, "
         f"tokens_in={int(cost['tokens_in'])}, tokens_out={int(cost['tokens_out'])}",
         "",
         "## Per-Type Breakdown",
         "",
-        "| Category | TP | FP | FN | Precision | Recall | F1 |",
-        "|---|---:|---:|---:|---:|---:|---:|",
+        "| Category | TP | FP | FN | Precision | Recall | F1 | Cluster Recall |",
+        "|---|---:|---:|---:|---:|---:|---:|---:|",
     ]
     for cat, row in sorted(summary["per_category"].items()):
         lines.append(
             f"| {cat} | {int(row['tp'])} | {int(row['fp'])} | {int(row['fn'])} | "
-            f"{row['precision']:.3f} | {row['recall']:.3f} | {row['f1']:.3f} |"
+            f"{row['precision']:.3f} | {row['recall']:.3f} | {row['f1']:.3f} | {row['cluster_recall']:.3f} |"
         )
+    other_detail = ", ".join(f"{k}={v}" for k, v in other["by_category"].items()) or "none"
+    lines.append(f"| other ({other_detail}) | 0 | {int(other['fp'])} | 0 | — | — | — | — |")
 
     lines.extend(
         [
@@ -106,17 +133,13 @@ def _format_run_markdown(
             json.dumps(summary["verdict_confusion_matrix"], indent=2),
             "```",
             "",
-        ]
-    )
-
-    lines.extend(
-        [
             f"## Error Analysis Dump (FN={len(errors['false_negatives'])}, "
-            f"FP={len(errors['false_positives'])})",
+            f"FP={len(errors['false_positives'])}, "
+            f"VerdictErrors={len(errors['verdict_errors'])})",
             "",
+            "### False Negatives",
         ]
     )
-    lines.append("### False Negatives")
     if not errors["false_negatives"]:
         lines.append("- None")
     for fn in errors["false_negatives"]:
@@ -135,8 +158,88 @@ def _format_run_markdown(
             f"- `{fp['example_id']}` ({fp['host']}, {fp['kind']}, expected `{fp['expected_category']}`, "
             f"verdict=`{fp['verdict']}`, impact={fp['impact_score']}): fp={fp['fp_findings']}"
         )
+
+    lines.append("")
+    lines.append("### Verdict Errors")
+    if not errors["verdict_errors"]:
+        lines.append("- None")
+    for ve in errors["verdict_errors"]:
+        lines.append(
+            f"- `{ve['example_id']}` ({ve['host']}, {ve['kind']}, "
+            f"expected_min=`{ve['expected_min_verdict']}`, "
+            f"predicted=`{ve['predicted_verdict']}`, impact={ve['impact_score']}, tmpl=`{ve['template_id']}`)"
+        )
     lines.append("")
     return "\n".join(lines)
+
+
+def _format_comparison_section(
+    all_summaries: dict[str, dict[str, Any]],
+    records_by_run: dict[str, list[ExampleResult]],
+    pairs: list[tuple[str, str]],
+) -> tuple[str, dict[str, Any]]:
+    lines = [
+        "# Multi-Config Comparison Summary",
+        "",
+        "| Run ID | Micro F1 | Macro F1 | Cluster R | FP/neg (AR4 incl) | "
+        "FP/neg (AR4 adv) | Verdict Acc | AUC | p50 / p95 (s) | LLM Calls | Tokens |",
+        "|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|",
+    ]
+    for rid, s in all_summaries.items():
+        c = s["cost_latency"]
+        tok = int(c["tokens_in"] + c["tokens_out"])
+        lines.append(
+            f"| `{rid}` | {s['micro']['f1']:.3f} | {s['macro']['f1']:.3f} | "
+            f"{s['cluster_aware_recall']:.3f} | {s['fp_per_negative']:.3f} | "
+            f"{s['fp_per_negative_advisory_ar4']:.3f} | {s['verdict_accuracy']:.3f} | "
+            f"{s['impact_score_auc']} | {c['latency_p50_s']:.2f} / {c['latency_p95_s']:.2f} | "
+            f"{int(c['llm_calls'])} | {tok} |"
+        )
+
+    paired_out: dict[str, Any] = {}
+    active_pairs = [(a, b) for a, b in pairs if a in records_by_run and b in records_by_run]
+    if active_pairs:
+        lines.extend(
+            [
+                "",
+                "## Paired Bootstrap Comparisons (95% CI, 1000 resamples over PRs)",
+                "",
+                "| Comparison | Micro F1 Δ [95% CI] | Paired Correct Δ [95% CI] | "
+                "FP/neg Δ [95% CI] | Verdict Acc Δ [95% CI] |",
+                "|---|---:|---:|---:|---:|",
+            ]
+        )
+        for a, b in active_pairs:
+            cmp_res = compute_paired_comparison(records_by_run[a], records_by_run[b])
+            key = f"{a}_minus_{b}"
+            paired_out[key] = cmp_res
+
+            def _fmt(ci_trip: list[float]) -> str:
+                return f"{ci_trip[0]:+.3f} [{ci_trip[1]:+.3f}, {ci_trip[2]:+.3f}]"
+
+            lines.append(
+                f"| `{a} - {b}` | {_fmt(cmp_res['micro_f1_diff'])} | "
+                f"{_fmt(cmp_res['paired_correct_diff'])} | "
+                f"{_fmt(cmp_res['fp_per_neg_diff'])} | "
+                f"{_fmt(cmp_res['verdict_acc_diff'])} |"
+            )
+    lines.append("")
+    return "\n".join(lines), paired_out
+
+
+def resolve_final_test_runs(reports_root: Path = DEFAULT_REPORTS_ROOT) -> list[str]:
+    """Select the available `*_test` run directories in standard order: b1, a1, a2, b3, b0."""
+    ordered_candidates = (
+        "b1_tools_only_test",
+        "a1_no_verify_test",
+        "a2_no_triage_test",
+        "b3_full_test",
+        "b0_diff_llm_test",
+    )
+    found = [rid for rid in ordered_candidates if (reports_root / rid / "results.jsonl").is_file()]
+    if not found:
+        raise FileNotFoundError(f"No TEST runs found under {reports_root}")
+    return found
 
 
 def generate_reports(
@@ -145,15 +248,18 @@ def generate_reports(
     manifest_path: Path = DEFAULT_MANIFEST,
     reports_root: Path = DEFAULT_REPORTS_ROOT,
     results_dir: Path = DEFAULT_RESULTS_DIR,
+    final_mode: bool = False,
 ) -> dict[str, Any]:
-    """Compute metrics, write ``eval/results/<run_id>.md/.json`` and ``summary.md``."""
+    """Compute metrics, paired comparisons, ``eval/results/<run_id>.md/.json``, and ``summary.md``."""
     manifest = InjectionManifest.model_validate_json(manifest_path.read_bytes())
     results_dir.mkdir(parents=True, exist_ok=True)
     all_summaries: dict[str, Any] = {}
+    records_by_run: dict[str, list[ExampleResult]] = {}
     md_sections: list[str] = []
 
     for run_id in run_ids:
         records = load_run_records(run_id, manifest, reports_root=reports_root)
+        records_by_run[run_id] = records
         summary = evaluate_run_summary(records)
         errors = extract_error_cases(records)
         payload = {"run_id": run_id, "summary": summary, "errors": errors}
@@ -163,26 +269,55 @@ def generate_reports(
         all_summaries[run_id] = summary
         md_sections.append(md_text)
 
-    combined_md = "\n---\n\n".join(md_sections)
-    (results_dir / "summary.md").write_text(combined_md, encoding="utf-8")
-    (results_dir / "summary.json").write_text(json.dumps(all_summaries, indent=2) + "\n", encoding="utf-8")
+    default_pairs: list[tuple[str, str]] = []
+    if final_mode:
+        default_pairs = [
+            ("b3_full_test", "b1_tools_only_test"),
+            ("b3_full_test", "a1_no_verify_test"),
+            ("b3_full_test", "a2_no_triage_test"),
+            ("b3_full_test", "b0_diff_llm_test"),
+        ]
+    else:
+        default_pairs = [
+            ("b3_full_dev", "b1_tools_only_dev"),
+            ("b3_full_dev", "a1_no_verify_dev"),
+            ("b3_full_dev", "a2_no_triage_dev"),
+            ("b3_full_dev", "b0_diff_llm_dev"),
+        ]
+
+    cmp_md, paired_out = _format_comparison_section(all_summaries, records_by_run, default_pairs)
+    combined_md = cmp_md + "\n---\n\n" + "\n---\n\n".join(md_sections)
+    out_stem = "final_summary" if final_mode else "summary"
+    (results_dir / f"{out_stem}.md").write_text(combined_md, encoding="utf-8")
+    (results_dir / f"{out_stem}.json").write_text(
+        json.dumps({"summaries": all_summaries, "paired": paired_out}, indent=2) + "\n",
+        encoding="utf-8",
+    )
     print(combined_md)
-    return all_summaries
+    return {"summaries": all_summaries, "paired": paired_out}
 
 
 def main(argv: list[str] | None = None) -> int:
-    parser = argparse.ArgumentParser(description="Compute evaluation tables and error analysis.")
-    parser.add_argument("--runs", nargs="+", required=True, help="Run IDs under reports/eval/.")
+    parser = argparse.ArgumentParser(description="Compute evaluation tables, paired CIs, and error dumps.")
+    parser.add_argument("--runs", nargs="+", default=None, help="Run IDs under reports/eval/.")
+    parser.add_argument("--final", action="store_true", help="Pick latest TEST runs automatically.")
     parser.add_argument("--manifest", type=Path, default=DEFAULT_MANIFEST)
     parser.add_argument("--reports-root", type=Path, default=DEFAULT_REPORTS_ROOT)
     parser.add_argument("--out-dir", type=Path, default=DEFAULT_RESULTS_DIR)
     args = parser.parse_args(argv)
 
+    run_ids = args.runs
+    if args.final:
+        run_ids = resolve_final_test_runs(args.reports_root)
+    if not run_ids:
+        parser.error("Provide --runs <id ...> or pass --final")
+
     generate_reports(
-        args.runs,
+        run_ids,
         manifest_path=args.manifest,
         reports_root=args.reports_root,
         results_dir=args.out_dir,
+        final_mode=bool(args.final),
     )
     return 0
 

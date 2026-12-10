@@ -5,8 +5,10 @@ from __future__ import annotations
 import argparse
 import hashlib
 import json
+import subprocess
 import sys
 import time
+from collections.abc import Callable
 from datetime import UTC, datetime
 from importlib import metadata
 from pathlib import Path
@@ -18,6 +20,7 @@ _REPO_ROOT = Path(__file__).resolve().parents[1]
 if str(_REPO_ROOT) not in sys.path:
     sys.path.insert(0, str(_REPO_ROOT))
 
+from eval.baselines.b0 import run_b0_review  # noqa: E402
 from eval.oracle import InjectionManifest, ManifestExample  # noqa: E402
 from prreview.config import SandboxMode, load_settings  # noqa: E402
 from prreview.graph import ReviewOptions, run_review  # noqa: E402
@@ -37,6 +40,30 @@ def _tool_versions() -> dict[str, str]:
     return versions
 
 
+def _repo_is_dirty() -> bool:
+    proc = subprocess.run(
+        ["git", "-C", str(_REPO_ROOT), "status", "--porcelain"],
+        capture_output=True,
+        text=True,
+        shell=False,
+        timeout=15,
+        check=False,
+    )
+    return proc.returncode != 0 or bool(proc.stdout.strip())
+
+
+def _git_head_commit() -> str:
+    proc = subprocess.run(
+        ["git", "-C", str(_REPO_ROOT), "rev-parse", "HEAD"],
+        capture_output=True,
+        text=True,
+        shell=False,
+        timeout=15,
+        check=False,
+    )
+    return proc.stdout.strip() or "unknown"
+
+
 def _enforce_test_guard(
     *,
     split: str,
@@ -44,29 +71,71 @@ def _enforce_test_guard(
     config_path: Path,
     config_name: str,
     config_hash: str,
+    manifest_hash: str,
     ledger_path: Path,
+    results_path: Path,
+    total_examples: int,
+    git_dirty_fn: Callable[[], bool] | None = None,
 ) -> None:
-    """Enforce Phase 5c TEST-split lock: requires ``--final`` and disallows duplicate runs."""
+    """Enforce Phase 6g TEST-split lock cleanly (clean tree, manifest lock, single run)."""
     if split != "test":
         return
     if not final_flag:
         raise RuntimeError("Running --split test requires passing --final explicitly.")
+    dirty_check = git_dirty_fn if git_dirty_fn is not None else _repo_is_dirty
+    if dirty_check():
+        raise RuntimeError(
+            "Running --split test requires a clean git working tree (commit changes and tag dev-freeze)."
+        )
+
+    entries: list[dict[str, Any]] = []
     if ledger_path.is_file():
         for raw_line in ledger_path.read_text(encoding="utf-8").splitlines():
-            if not raw_line.strip():
-                continue
-            entry = json.loads(raw_line)
-            if entry.get("config_name") == config_name or entry.get("config_hash") == config_hash:
-                raise RuntimeError(
-                    f"Refusing duplicate TEST run for config {config_name!r} "
-                    f"(already recorded in {ledger_path})"
-                )
+            if raw_line.strip():
+                entries.append(json.loads(raw_line))
+
+    for entry in entries:
+        recorded_mhash = entry.get("manifest_hash")
+        if recorded_mhash and recorded_mhash != manifest_hash:
+            raise RuntimeError(
+                f"Manifest hash changed ({manifest_hash} != {recorded_mhash}) since first TEST run"
+            )
+
+    matching = [
+        e for e in entries if e.get("config_name") == config_name or e.get("config_hash") == config_hash
+    ]
+    if matching:
+        done_count = len(_load_completed_ids(results_path))
+        completed_recorded = any(e.get("status") == "completed" for e in matching)
+        if completed_recorded or done_count >= total_examples:
+            raise RuntimeError(
+                f"Refusing duplicate TEST run for config {config_name!r} (already recorded in {ledger_path})"
+            )
+        # Incomplete interrupted TEST run may resume cleanly with matching manifest/config.
+        return
+
     ledger_path.parent.mkdir(parents=True, exist_ok=True)
     record = {
         "ts": datetime.now(tz=UTC).isoformat(),
+        "status": "started",
         "config_name": config_name,
         "config_path": config_path.as_posix(),
         "config_hash": config_hash,
+        "manifest_hash": manifest_hash,
+        "git_commit": _git_head_commit(),
+    }
+    with ledger_path.open("a", encoding="utf-8") as fh:
+        fh.write(json.dumps(record) + "\n")
+
+
+def _mark_test_completed(ledger_path: Path, config_name: str, config_hash: str, manifest_hash: str) -> None:
+    record = {
+        "ts": datetime.now(tz=UTC).isoformat(),
+        "status": "completed",
+        "config_name": config_name,
+        "config_hash": config_hash,
+        "manifest_hash": manifest_hash,
+        "git_commit": _git_head_commit(),
     }
     with ledger_path.open("a", encoding="utf-8") as fh:
         fh.write(json.dumps(record) + "\n")
@@ -95,25 +164,14 @@ def run_benchmark(
     manifest_path: Path = DEFAULT_MANIFEST,
     reports_root: Path = DEFAULT_REPORTS_DIR,
     ledger_path: Path = TEST_RUNS_LEDGER,
+    git_dirty_fn: Callable[[], bool] | None = None,
 ) -> Path:
     """Run configured review pipeline over DEV or TEST examples cleanly with resumability."""
     raw_cfg_bytes = config_path.read_bytes()
     cfg_dict: dict[str, Any] = yaml.safe_load(raw_cfg_bytes) or {}
     cfg_hash = hashlib.sha256(raw_cfg_bytes).hexdigest()[:16]
-    run_id = str(cfg_dict.get("run_id") or config_path.stem)
-    if split == "test":
-        run_id = f"{run_id}_test"
-    else:
-        run_id = f"{run_id}_{split}"
-
-    _enforce_test_guard(
-        split=split,
-        final_flag=final_flag,
-        config_path=config_path,
-        config_name=str(cfg_dict.get("run_id") or config_path.stem),
-        config_hash=cfg_hash,
-        ledger_path=ledger_path,
-    )
+    config_name = str(cfg_dict.get("run_id") or config_path.stem)
+    run_id = f"{config_name}_test" if split == "test" else f"{config_name}_{split}"
 
     raw_manifest = manifest_path.read_bytes()
     manifest_hash = hashlib.sha256(raw_manifest).hexdigest()[:16]
@@ -124,13 +182,30 @@ def run_benchmark(
 
     effective_mode: SandboxMode = mode_override or cfg_dict.get("mode", "none")
     run_dir = reports_root / run_id
+    results_path = run_dir / "results.jsonl"
+
+    _enforce_test_guard(
+        split=split,
+        final_flag=final_flag,
+        config_path=config_path,
+        config_name=config_name,
+        config_hash=cfg_hash,
+        manifest_hash=manifest_hash,
+        ledger_path=ledger_path,
+        results_path=results_path,
+        total_examples=len(selected),
+        git_dirty_fn=git_dirty_fn,
+    )
+
     run_dir.mkdir(parents=True, exist_ok=True)
     workdir = (run_dir / "workdir").resolve()
     workdir.mkdir(parents=True, exist_ok=True)
 
     settings = load_settings(env_file=None)
+    runner_kind = str(cfg_dict.get("runner") or "pipeline")
     meta = {
         "run_id": run_id,
+        "runner": runner_kind,
         "split": split,
         "config_path": config_path.as_posix(),
         "config_hash": cfg_hash,
@@ -151,7 +226,6 @@ def run_benchmark(
     }
     (run_dir / "run_config.yaml").write_text(yaml.safe_dump(meta, sort_keys=False), encoding="utf-8")
 
-    results_path = run_dir / "results.jsonl"
     completed_ids = _load_completed_ids(results_path)
 
     with results_path.open("a", encoding="utf-8") as fh:
@@ -178,13 +252,22 @@ def run_benchmark(
             started = time.perf_counter()
             row: dict[str, Any]
             try:
-                final = run_review(
-                    ex.repo_dir,
-                    ex.base_sha,
-                    ex.head_sha,
-                    options=opts,
-                    settings=settings,
-                )
+                if runner_kind == "b0":
+                    final = run_b0_review(
+                        ex.repo_dir,
+                        ex.base_sha,
+                        ex.head_sha,
+                        settings=settings,
+                        out_dir=ex_out,
+                    )
+                else:
+                    final = run_review(
+                        ex.repo_dir,
+                        ex.base_sha,
+                        ex.head_sha,
+                        options=opts,
+                        settings=settings,
+                    )
                 wall_s = round(time.perf_counter() - started, 4)
                 row = {
                     "example_id": ex.id,
@@ -210,6 +293,9 @@ def run_benchmark(
 
             fh.write(json.dumps(row) + "\n")
             fh.flush()
+
+    if split == "test" and len(_load_completed_ids(results_path)) >= len(selected):
+        _mark_test_completed(ledger_path, config_name, cfg_hash, manifest_hash)
 
     return run_dir
 

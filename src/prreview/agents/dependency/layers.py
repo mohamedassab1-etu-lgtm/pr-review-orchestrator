@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import math
 from collections import defaultdict
 from collections.abc import Sequence
 from pathlib import Path
@@ -17,6 +18,8 @@ from prreview.schemas import Evidence, Finding, Location, Severity, make_finding
 
 MIN_EDGES_FOR_INSTABILITY_SHIFT = 3
 HIGH_BLAST_RATIO = 0.6
+MIN_MODULES_FOR_AR4_PERCENTILE = 5
+AR4_BASE_QUANTILE = 0.90
 
 CONFIDENCE_DEFAULT = 0.95
 CONFIDENCE_HEURISTIC = 0.85
@@ -350,8 +353,24 @@ def _detect_coupling(
     return findings
 
 
+def _base_blast_p90(g_base: nx.DiGraph) -> float:
+    """Compute interpolated 90th-percentile base blast ratio when the repo has >=5 modules."""
+    n = g_base.number_of_nodes()
+    if n < MIN_MODULES_FOR_AR4_PERCENTILE:
+        return 0.0
+    ratios = sorted(len(nx.ancestors(g_base, mod)) / n for mod in g_base.nodes())
+    pos = AR4_BASE_QUANTILE * (len(ratios) - 1)
+    lo = math.floor(pos)
+    hi = math.ceil(pos)
+    if lo == hi:
+        return float(ratios[lo])
+    frac = pos - lo
+    return float(ratios[lo] * (1.0 - frac) + ratios[hi] * frac)
+
+
 def _detect_blast_radius(
     changed_modules: Sequence[str],
+    g_base: nx.DiGraph,
     g_head: nx.DiGraph,
     head_index: ModuleIndex,
     thresholds: ThresholdsConfig,
@@ -362,7 +381,10 @@ def _detect_blast_radius(
 
     dependents = sorted(blast_radius(g_head, changed_modules))
     ratio = len(dependents) / total_modules
-    if ratio <= thresholds.max_blast_radius_ratio:
+    base_p90 = _base_blast_p90(g_base)
+    # Design note (6d DEV tuning): require both the configured absolute floor AND repo-relative
+    # top-decile (`>= p90(base)`) so baseline hub repos like Flask/Seaborn do not flag average modules.
+    if ratio <= thresholds.max_blast_radius_ratio or ratio < base_p90:
         return [], ratio
 
     severity: Severity = SEVERITY_AR4_HIGH if ratio >= HIGH_BLAST_RATIO else SEVERITY_AR4_MEDIUM
@@ -377,6 +399,7 @@ def _detect_blast_radius(
                 "dependents_count": len(dependents),
                 "total_modules": total_modules,
                 "blast_ratio": round(ratio, 4),
+                "base_p90": round(base_p90, 4),
             },
         )
     ]
@@ -409,7 +432,7 @@ def detect_dependency_regressions(
         findings.extend(_detect_layer_and_bypass(graph_delta, g_head, head_index, config))
     findings.extend(_detect_coupling(graph_delta, g_head, head_index, config.thresholds))
     blast_findings, max_blast_ratio = _detect_blast_radius(
-        changed_modules, g_head, head_index, config.thresholds
+        changed_modules, graph_delta.relabeled_base, g_head, head_index, config.thresholds
     )
     findings.extend(blast_findings)
 

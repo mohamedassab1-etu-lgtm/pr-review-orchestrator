@@ -1,0 +1,183 @@
+{
+  "run_id": "a2_no_triage_dev",
+  "summary": {
+    "n_examples": 24,
+    "n_errors": 0,
+    "per_category": {
+      "AR1_cycle": {
+        "tp": 3.0,
+        "fp": 0.0,
+        "fn": 0.0,
+        "precision": 1.0,
+        "recall": 1.0,
+        "f1": 1.0,
+        "cluster_tp": 3.0,
+        "cluster_recall": 1.0
+      },
+      "AR2_layer_violation": {
+        "tp": 3.0,
+        "fp": 0.0,
+        "fn": 0.0,
+        "precision": 1.0,
+        "recall": 1.0,
+        "f1": 1.0,
+        "cluster_tp": 3.0,
+        "cluster_recall": 1.0
+      },
+      "AR3_coupling": {
+        "tp": 2.0,
+        "fp": 0.0,
+        "fn": 0.0,
+        "precision": 1.0,
+        "recall": 1.0,
+        "f1": 1.0,
+        "cluster_tp": 2.0,
+        "cluster_recall": 1.0
+      },
+      "AR6_bypass": {
+        "tp": 2.0,
+        "fp": 0.0,
+        "fn": 0.0,
+        "precision": 1.0,
+        "recall": 1.0,
+        "f1": 1.0,
+        "cluster_tp": 2.0,
+        "cluster_recall": 1.0
+      },
+      "SEC_sast": {
+        "tp": 2.0,
+        "fp": 0.0,
+        "fn": 1.0,
+        "precision": 1.0,
+        "recall": 0.6667,
+        "f1": 0.8,
+        "cluster_tp": 2.0,
+        "cluster_recall": 0.6667
+      },
+      "SEC_secret": {
+        "tp": 1.0,
+        "fp": 0.0,
+        "fn": 0.0,
+        "precision": 1.0,
+        "recall": 1.0,
+        "f1": 1.0,
+        "cluster_tp": 1.0,
+        "cluster_recall": 1.0
+      }
+    },
+    "other": {
+      "tp": 0.0,
+      "fp": 0.0,
+      "fn": 0.0,
+      "by_category": {}
+    },
+    "micro": {
+      "tp": 13.0,
+      "fp": 0.0,
+      "fn": 1.0,
+      "precision": 1.0,
+      "recall": 0.9286,
+      "f1": 0.963
+    },
+    "macro": {
+      "precision": 1.0,
+      "recall": 0.9444,
+      "f1": 0.9667
+    },
+    "cluster_aware_recall": 0.9286,
+    "paired_correct_rate": 0.9583,
+    "fp_per_negative": 0.0,
+    "fp_per_negative_advisory_ar4": 0.0,
+    "debt_untested_neg_rate": 1.0,
+    "hit_at_3": 0.9286,
+    "verdict_accuracy": 0.9583,
+    "verdict_confusion_matrix": {
+      "approve_or_comment": {
+        "approve": 10
+      },
+      "comment": {
+        "comment": 4
+      },
+      "request_changes": {
+        "approve": 1,
+        "block": 1,
+        "request_changes": 8
+      }
+    },
+    "impact_score_auc": 0.9607,
+    "grounding": {
+      "rate": 1.0,
+      "confirmed": 11,
+      "downgraded": 0,
+      "dropped": 0,
+      "checked": 11
+    },
+    "grounding_rate": 1.0,
+    "cost_latency": {
+      "latency_p50_s": 3.7157,
+      "latency_p95_s": 5.2006,
+      "tokens_in": 0.0,
+      "tokens_out": 0.0,
+      "llm_calls": 0.0
+    },
+    "bootstrap_95ci": {
+      "micro_f1": [
+        0.963,
+        0.8665,
+        1.0
+      ],
+      "fp_per_negative": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "fp_per_negative_advisory_ar4": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "verdict_accuracy": [
+        0.9583,
+        0.875,
+        1.0
+      ]
+    }
+  },
+  "errors": {
+    "false_negatives": [
+      {
+        "example_id": "sec_sast_05_flask",
+        "split": "dev",
+        "kind": "SEC_sast",
+        "host": "flask",
+        "expected_category": "SEC_sast",
+        "expected_file": "src/flask/app.py",
+        "expected_edge": null,
+        "template_id": "ctrl_sast_os_popen",
+        "verdict": "approve",
+        "impact_score": 2,
+        "findings": [
+          {
+            "id": "DEBT_untested:a3c6e4366f079604",
+            "category": "DEBT_untested",
+            "severity": "low",
+            "path": "src/flask/app.py"
+          }
+        ]
+      }
+    ],
+    "false_positives": [],
+    "verdict_errors": [
+      {
+        "example_id": "sec_sast_05_flask",
+        "split": "dev",
+        "kind": "SEC_sast",
+        "host": "flask",
+        "expected_min_verdict": "request_changes",
+        "predicted_verdict": "approve",
+        "impact_score": 2,
+        "template_id": "ctrl_sast_os_popen"
+      }
+    ]
+  }
+}

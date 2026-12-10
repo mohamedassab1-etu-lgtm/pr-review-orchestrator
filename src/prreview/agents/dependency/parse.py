@@ -53,7 +53,12 @@ def _is_type_checking_condition(cond: Node | None, source: bytes) -> bool:
     if cond is None:
         return False
     text = _node_text(cond, source).strip()
-    return text in ("TYPE_CHECKING", "typing.TYPE_CHECKING")
+    if text == "TYPE_CHECKING":
+        return True
+    if text.endswith(".TYPE_CHECKING"):
+        prefix = text[: -len(".TYPE_CHECKING")]
+        return all(part.isidentifier() for part in prefix.split("."))
+    return False
 
 
 def _extract_dotted_or_aliased_name(node: Node, source: bytes) -> str:

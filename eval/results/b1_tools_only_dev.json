@@ -6,19 +6,23 @@
     "per_category": {
       "AR1_cycle": {
         "tp": 3.0,
-        "fp": 2.0,
+        "fp": 0.0,
         "fn": 0.0,
-        "precision": 0.6,
+        "precision": 1.0,
         "recall": 1.0,
-        "f1": 0.75
+        "f1": 1.0,
+        "cluster_tp": 3.0,
+        "cluster_recall": 1.0
       },
       "AR2_layer_violation": {
-        "tp": 2.0,
+        "tp": 3.0,
         "fp": 0.0,
-        "fn": 1.0,
+        "fn": 0.0,
         "precision": 1.0,
-        "recall": 0.6667,
-        "f1": 0.8
+        "recall": 1.0,
+        "f1": 1.0,
+        "cluster_tp": 3.0,
+        "cluster_recall": 1.0
       },
       "AR3_coupling": {
         "tp": 2.0,
@@ -26,15 +30,19 @@
         "fn": 0.0,
         "precision": 1.0,
         "recall": 1.0,
-        "f1": 1.0
+        "f1": 1.0,
+        "cluster_tp": 2.0,
+        "cluster_recall": 1.0
       },
       "AR6_bypass": {
-        "tp": 1.0,
+        "tp": 2.0,
         "fp": 0.0,
-        "fn": 1.0,
+        "fn": 0.0,
         "precision": 1.0,
-        "recall": 0.5,
-        "f1": 0.6667
+        "recall": 1.0,
+        "f1": 1.0,
+        "cluster_tp": 2.0,
+        "cluster_recall": 1.0
       },
       "SEC_sast": {
         "tp": 2.0,
@@ -42,7 +50,9 @@
         "fn": 1.0,
         "precision": 1.0,
         "recall": 0.6667,
-        "f1": 0.8
+        "f1": 0.8,
+        "cluster_tp": 2.0,
+        "cluster_recall": 0.6667
       },
       "SEC_secret": {
         "tp": 1.0,
@@ -50,59 +60,75 @@
         "fn": 0.0,
         "precision": 1.0,
         "recall": 1.0,
-        "f1": 1.0
+        "f1": 1.0,
+        "cluster_tp": 1.0,
+        "cluster_recall": 1.0
       }
     },
+    "other": {
+      "tp": 0.0,
+      "fp": 0.0,
+      "fn": 0.0,
+      "by_category": {}
+    },
     "micro": {
-      "tp": 11.0,
-      "fp": 12.0,
-      "fn": 3.0,
-      "precision": 0.4783,
-      "recall": 0.7857,
-      "f1": 0.5946
+      "tp": 13.0,
+      "fp": 0.0,
+      "fn": 1.0,
+      "precision": 1.0,
+      "recall": 0.9286,
+      "f1": 0.963
     },
     "macro": {
-      "precision": 0.9333,
-      "recall": 0.8056,
-      "f1": 0.8361
+      "precision": 1.0,
+      "recall": 0.9444,
+      "f1": 0.9667
     },
-    "fp_per_negative": 0.5,
+    "cluster_aware_recall": 0.9286,
+    "paired_correct_rate": 0.9583,
+    "fp_per_negative": 0.0,
+    "fp_per_negative_advisory_ar4": 0.0,
     "debt_untested_neg_rate": 1.0,
-    "hit_at_3": 0.7857,
+    "hit_at_3": 0.9286,
     "verdict_accuracy": 0.9583,
     "verdict_confusion_matrix": {
       "approve_or_comment": {
-        "approve": 5,
-        "comment": 5
+        "approve": 10
       },
       "comment": {
         "comment": 4
       },
       "request_changes": {
+        "approve": 1,
         "block": 1,
-        "comment": 1,
         "request_changes": 8
       }
     },
-    "impact_score_auc": 0.8893,
+    "impact_score_auc": 0.9607,
+    "grounding": null,
     "grounding_rate": null,
     "cost_latency": {
-      "latency_p50_s": 3.7533,
-      "latency_p95_s": 4.449,
+      "latency_p50_s": 4.0907,
+      "latency_p95_s": 5.2177,
       "tokens_in": 0.0,
       "tokens_out": 0.0,
       "llm_calls": 0.0
     },
     "bootstrap_95ci": {
       "micro_f1": [
-        0.5946,
-        0.35,
-        0.7895
+        0.963,
+        0.8665,
+        1.0
       ],
       "fp_per_negative": [
-        0.5,
-        0.1667,
-        0.8182
+        0.0,
+        0.0,
+        0.0
+      ],
+      "fp_per_negative_advisory_ar4": [
+        0.0,
+        0.0,
+        0.0
       ],
       "verdict_accuracy": [
         0.9583,
@@ -114,76 +140,6 @@
   "errors": {
     "false_negatives": [
       {
-        "example_id": "ar2_layer_violation_03_flask",
-        "split": "dev",
-        "kind": "AR2_layer_violation",
-        "host": "flask",
-        "expected_category": "AR2_layer_violation",
-        "expected_file": "src/flask/templating.py",
-        "expected_edge": [
-          "flask.templating",
-          "flask.views"
-        ],
-        "template_id": null,
-        "verdict": "request_changes",
-        "impact_score": 61,
-        "findings": [
-          {
-            "id": "AR1_cycle:9abf735f81091c29",
-            "category": "AR1_cycle",
-            "severity": "high",
-            "path": "src/flask/templating.py"
-          },
-          {
-            "id": "AR4_blast_radius:96b6817b42776a60",
-            "category": "AR4_blast_radius",
-            "severity": "high",
-            "path": "src/flask/templating.py"
-          },
-          {
-            "id": "DEBT_untested:43a71fd843322a44",
-            "category": "DEBT_untested",
-            "severity": "low",
-            "path": "src/flask/templating.py"
-          }
-        ]
-      },
-      {
-        "example_id": "ar6_bypass_03_flask",
-        "split": "dev",
-        "kind": "AR6_bypass",
-        "host": "flask",
-        "expected_category": "AR6_bypass",
-        "expected_file": "src/flask/wrappers.py",
-        "expected_edge": [
-          "flask.wrappers",
-          "flask.logging"
-        ],
-        "template_id": null,
-        "verdict": "request_changes",
-        "impact_score": 61,
-        "findings": [
-          {
-            "id": "AR1_cycle:fa6fc9c2ff1c8d23",
-            "category": "AR1_cycle",
-            "severity": "high",
-            "path": "src/flask/wrappers.py"
-          },
-          {
-            "id": "AR4_blast_radius:bb87f912367fa279",
-            "category": "AR4_blast_radius",
-            "severity": "high",
-            "path": "src/flask/wrappers.py"
-          },
-          {
-            "id": "DEBT_untested:42e821735df55d0e",
-            "category": "DEBT_untested",
-            "severity": "low",
-            "path": "src/flask/wrappers.py"
-          }
-        ]
-      },
-      {
         "example_id": "sec_sast_05_flask",
         "split": "dev",
         "kind": "SEC_sast",
@@ -192,15 +148,9 @@
         "expected_file": "src/flask/app.py",
         "expected_edge": null,
         "template_id": "ctrl_sast_os_popen",
-        "verdict": "comment",
-        "impact_score": 31,
+        "verdict": "approve",
+        "impact_score": 2,
         "findings": [
-          {
-            "id": "AR4_blast_radius:339e5c22e9cde49e",
-            "category": "AR4_blast_radius",
-            "severity": "high",
-            "path": "src/flask/app.py"
-          },
           {
             "id": "DEBT_untested:a3c6e4366f079604",
             "category": "DEBT_untested",
@@ -210,198 +160,17 @@
         ]
       }
     ],
-    "false_positives": [
-      {
-        "example_id": "ar1_cycle_03_flask",
-        "split": "dev",
-        "kind": "AR1_cycle",
-        "host": "flask",
-        "expected_category": "AR1_cycle",
-        "expected_file": "src/flask/cli.py",
-        "verdict": "request_changes",
-        "impact_score": 61,
-        "fp_findings": [
-          {
-            "id": "AR4_blast_radius:fa732e1307674fca",
-            "category": "AR4_blast_radius",
-            "severity": "high",
-            "path": "src/flask/cli.py"
-          }
-        ]
-      },
-      {
-        "example_id": "ar1_cycle_04_flask",
-        "split": "dev",
-        "kind": "AR1_cycle",
-        "host": "flask",
-        "expected_category": "AR1_cycle",
-        "expected_file": "src/flask/blueprints.py",
-        "verdict": "comment",
-        "impact_score": 44,
-        "fp_findings": [
-          {
-            "id": "AR4_blast_radius:cfb630f366e1da0f",
-            "category": "AR4_blast_radius",
-            "severity": "high",
-            "path": "src/flask/blueprints.py"
-          }
-        ]
-      },
-      {
-        "example_id": "ar2_layer_violation_03_flask",
-        "split": "dev",
-        "kind": "AR2_layer_violation",
-        "host": "flask",
-        "expected_category": "AR2_layer_violation",
-        "expected_file": "src/flask/templating.py",
-        "verdict": "request_changes",
-        "impact_score": 61,
-        "fp_findings": [
-          {
-            "id": "AR1_cycle:9abf735f81091c29",
-            "category": "AR1_cycle",
-            "severity": "high",
-            "path": "src/flask/templating.py"
-          },
-          {
-            "id": "AR4_blast_radius:96b6817b42776a60",
-            "category": "AR4_blast_radius",
-            "severity": "high",
-            "path": "src/flask/templating.py"
-          }
-        ]
-      },
-      {
-        "example_id": "ar6_bypass_03_flask",
-        "split": "dev",
-        "kind": "AR6_bypass",
-        "host": "flask",
-        "expected_category": "AR6_bypass",
-        "expected_file": "src/flask/wrappers.py",
-        "verdict": "request_changes",
-        "impact_score": 61,
-        "fp_findings": [
-          {
-            "id": "AR1_cycle:fa6fc9c2ff1c8d23",
-            "category": "AR1_cycle",
-            "severity": "high",
-            "path": "src/flask/wrappers.py"
-          },
-          {
-            "id": "AR4_blast_radius:bb87f912367fa279",
-            "category": "AR4_blast_radius",
-            "severity": "high",
-            "path": "src/flask/wrappers.py"
-          }
-        ]
-      },
-      {
-        "example_id": "ctrl_docstring_02_flask",
-        "split": "dev",
-        "kind": "ctrl_docstring",
-        "host": "flask",
-        "expected_category": null,
-        "expected_file": "src/flask/testing.py",
-        "verdict": "comment",
-        "impact_score": 31,
-        "fp_findings": [
-          {
-            "id": "AR4_blast_radius:29f2cda8f4aa69ca",
-            "category": "AR4_blast_radius",
-            "severity": "high",
-            "path": "src/flask/testing.py"
-          }
-        ]
-      },
-      {
-        "example_id": "ctrl_rename_var_02_flask",
-        "split": "dev",
-        "kind": "ctrl_rename_var",
-        "host": "flask",
-        "expected_category": null,
-        "expected_file": "src/flask/ctx.py",
-        "verdict": "comment",
-        "impact_score": 31,
-        "fp_findings": [
-          {
-            "id": "AR4_blast_radius:874c066f12f88faa",
-            "category": "AR4_blast_radius",
-            "severity": "high",
-            "path": "src/flask/ctx.py"
-          }
-        ]
-      },
-      {
-        "example_id": "gold_mwaskom__seaborn_2848",
-        "split": "dev",
-        "kind": "gold_pr",
-        "host": "seaborn",
-        "expected_category": null,
-        "expected_file": "seaborn/_oldcore.py",
-        "verdict": "comment",
-        "impact_score": 18,
-        "fp_findings": [
-          {
-            "id": "AR4_blast_radius:c0f9e67f4adc7de3",
-            "category": "AR4_blast_radius",
-            "severity": "medium",
-            "path": "seaborn/_oldcore.py"
-          }
-        ]
-      },
-      {
-        "example_id": "gold_pallets__flask_4992",
-        "split": "dev",
-        "kind": "gold_pr",
-        "host": "flask",
-        "expected_category": null,
-        "expected_file": "src/flask/config.py",
-        "verdict": "comment",
-        "impact_score": 31,
-        "fp_findings": [
-          {
-            "id": "AR4_blast_radius:4a47d7ce26ee0783",
-            "category": "AR4_blast_radius",
-            "severity": "high",
-            "path": "src/flask/config.py"
-          }
-        ]
-      },
-      {
-        "example_id": "gold_pallets__flask_5063",
-        "split": "dev",
-        "kind": "gold_pr",
-        "host": "flask",
-        "expected_category": null,
-        "expected_file": "src/flask/cli.py",
-        "verdict": "comment",
-        "impact_score": 33,
-        "fp_findings": [
-          {
-            "id": "AR4_blast_radius:fa732e1307674fca",
-            "category": "AR4_blast_radius",
-            "severity": "high",
-            "path": "src/flask/cli.py"
-          }
-        ]
-      },
+    "false_positives": [],
+    "verdict_errors": [
       {
         "example_id": "sec_sast_05_flask",
         "split": "dev",
         "kind": "SEC_sast",
         "host": "flask",
-        "expected_category": "SEC_sast",
-        "expected_file": "src/flask/app.py",
-        "verdict": "comment",
-        "impact_score": 31,
-        "fp_findings": [
-          {
-            "id": "AR4_blast_radius:339e5c22e9cde49e",
-            "category": "AR4_blast_radius",
-            "severity": "high",
-            "path": "src/flask/app.py"
-          }
-        ]
+        "expected_min_verdict": "request_changes",
+        "predicted_verdict": "approve",
+        "impact_score": 2,
+        "template_id": "ctrl_sast_os_popen"
       }
     ]
   }

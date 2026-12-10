@@ -180,6 +180,8 @@ def test_hand_computed_metrics_auc_hit3_grounding_and_stability() -> None:
         "precision": 0.5,
         "recall": 0.5,
         "f1": 0.5,
+        "cluster_tp": 1.0,
+        "cluster_recall": 0.5,
     }
     assert per_type["per_category"]["SEC_sast"] == {
         "tp": 1.0,
@@ -188,12 +190,17 @@ def test_hand_computed_metrics_auc_hit3_grounding_and_stability() -> None:
         "precision": 1.0,
         "recall": 1.0,
         "f1": 1.0,
+        "cluster_tp": 1.0,
+        "cluster_recall": 1.0,
     }
-    # micro: TP=2 (AR1+SEC), FP=1 (AR1) + 1 (extra AR4) = 2, FN=1 => P=2/4=0.5, R=2/3=0.6667
+    assert per_type["other"]["fp"] == 1.0
+    assert per_type["other"]["by_category"] == {"AR4_blast_radius": 1}
+    # micro: TP=2 (AR1+SEC), FP=1 (AR1) + 1 (other AR4) = 2, FN=1 => P=2/4=0.5, R=2/3=0.6667
     assert per_type["micro"]["tp"] == 2.0
     assert per_type["micro"]["fp"] == 2.0
     assert per_type["micro"]["fn"] == 1.0
     assert per_type["fp_per_negative"] == 0.5  # 1 >=medium FP across 2 negatives
+    assert per_type["fp_per_negative_advisory_ar4"] == 0.0
     assert per_type["debt_untested_neg_rate"] == 0.5  # 1 negative with DEBT_untested out of 2
 
     # Hit@3: 2 of 3 positives matched in top 3 -> 0.6667
@@ -211,7 +218,8 @@ def test_hand_computed_metrics_auc_hit3_grounding_and_stability() -> None:
     assert compute_impact_auc(records) == 0.75
 
     # Grounding rate: 2 confirmed / (2 confirmed + 0 down + 1 drop) = 0.6667
-    assert compute_grounding_rate(records) == pytest.approx(0.6667, abs=1e-4)
+    g_res = compute_grounding_rate(records)
+    assert g_res is not None and g_res["rate"] == pytest.approx(0.6667, abs=1e-4)
 
     # Latency p50=3.0, p95=4.8 (0.95*(5-1)=3.8 -> 4.0 + 0.8*1.0 = 4.8)
     cl = compute_cost_and_latency(records)
@@ -237,6 +245,7 @@ def test_hand_computed_metrics_auc_hit3_grounding_and_stability() -> None:
     errs = extract_error_cases(records)
     assert [e["example_id"] for e in errs["false_negatives"]] == ["e2"]
     assert {e["example_id"] for e in errs["false_positives"]} == {"e2", "e5"}
+    assert {e["example_id"] for e in errs["verdict_errors"]} == {"e2", "e5"}
 
 
 def test_runner_resumability_and_test_guard(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
@@ -304,6 +313,7 @@ def test_runner_resumability_and_test_guard(tmp_path: Path, monkeypatch: pytest.
         manifest_path=manifest_path,
         reports_root=reports_root,
         ledger_path=ledger,
+        git_dirty_fn=lambda: False,
     )
     assert len(calls) == 1
     assert ledger.is_file()
@@ -316,4 +326,5 @@ def test_runner_resumability_and_test_guard(tmp_path: Path, monkeypatch: pytest.
             manifest_path=manifest_path,
             reports_root=reports_root,
             ledger_path=ledger,
+            git_dirty_fn=lambda: False,
         )
