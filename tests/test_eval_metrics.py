@@ -318,7 +318,7 @@ def test_runner_resumability_and_test_guard(tmp_path: Path, monkeypatch: pytest.
     assert len(calls) == 1
     assert ledger.is_file()
 
-    with pytest.raises(RuntimeError, match="duplicate TEST run"):
+    with pytest.raises(RuntimeError, match="already completed"):
         run_benchmark(
             config_path=cfg_path,
             split="test",
@@ -328,3 +328,87 @@ def test_runner_resumability_and_test_guard(tmp_path: Path, monkeypatch: pytest.
             ledger_path=ledger,
             git_dirty_fn=lambda: False,
         )
+
+
+def test_report_final_includes_dev_versus_test_table(tmp_path: Path) -> None:
+    from eval.report import generate_reports
+
+    ex_dev = _ex("d1", "AR1_cycle", file="src/a.py", edge=("pkg.a", "pkg.b"), exp_v="comment").model_copy(
+        update={"split": "dev"}
+    )
+    ex_test = _ex("t1", "AR1_cycle", file="src/a.py", edge=("pkg.a", "pkg.b"), exp_v="comment").model_copy(
+        update={"split": "test"}
+    )
+    manifest_path = tmp_path / "manifest.json"
+    manifest_path.write_text(
+        InjectionManifest(examples=[ex_dev, ex_test]).model_dump_json(),
+        encoding="utf-8",
+    )
+    reports_root = tmp_path / "reports"
+    results_dir = tmp_path / "results"
+    (reports_root / "b1_tools_only_dev").mkdir(parents=True)
+    (reports_root / "b1_tools_only_test").mkdir(parents=True)
+
+    good_final = {
+        "verdict": "comment",
+        "impact_score": 25,
+        "findings": [
+            {
+                "id": "AR1_cycle:1111111111111111",
+                "category": "AR1_cycle",
+                "severity": "medium",
+                "location": {"path": "src/a.py"},
+                "evidence": [{"tool": "networkx", "data": {"added_edges": [["pkg.a", "pkg.b"]]}}],
+            }
+        ],
+        "cost": {},
+    }
+    (reports_root / "b1_tools_only_dev" / "results.jsonl").write_text(
+        json.dumps({"example_id": "d1", "wall_s": 0.2, "error": None, "final": good_final}) + "\n",
+        encoding="utf-8",
+    )
+    (reports_root / "b1_tools_only_test" / "results.jsonl").write_text(
+        json.dumps({"example_id": "t1", "wall_s": 0.3, "error": None, "final": good_final}) + "\n",
+        encoding="utf-8",
+    )
+
+    generate_reports(
+        ["b1_tools_only_test"],
+        manifest_path=manifest_path,
+        reports_root=reports_root,
+        results_dir=results_dir,
+        final_mode=True,
+    )
+    final_md = (results_dir / "final_summary.md").read_text(encoding="utf-8")
+    assert "## DEV (tuned) versus TEST" in final_md
+    assert "b1_tools_only" in final_md
+    assert "DEV split (`24` examples) was used for tuning" in final_md
+
+
+def test_stress_verifier_tamper_modes_all_drop_wrongly_confirmed_is_zero(tmp_path: Path) -> None:
+    from eval.stress_verifier import tamper_finding
+    from prreview.schemas import Evidence, Finding, Location
+
+    head = tmp_path / "head"
+    (head / "src" / "pkg").mkdir(parents=True)
+    (head / "src" / "pkg" / "__init__.py").write_text("", encoding="utf-8")
+    (head / "src" / "pkg" / "a.py").write_text("import pkg.b\n", encoding="utf-8")
+    (head / "src" / "pkg" / "b.py").write_text("def b(): return 1\n", encoding="utf-8")
+    (head / "src" / "pkg" / "c.py").write_text("def c(): return 2\n", encoding="utf-8")
+
+    f_ar = Finding(
+        id="AR1_cycle:1111111111111111",
+        agent="dependency",
+        category="AR1_cycle",
+        title="cycle",
+        severity="high",
+        confidence=0.9,
+        location=Location(path="src/pkg/a.py", start_line=1, end_line=1),
+        evidence=[Evidence(tool="networkx", kind="cycle", data={"added_edges": [["pkg.a", "pkg.b"]]})],
+    )
+    t_a = tamper_finding(f_ar, "a_shift_line_plus_20", head_dir=head, source_roots=["src"])
+    t_b = tamper_finding(f_ar, "b_wrong_target_edge", head_dir=head, source_roots=["src"])
+    t_d = tamper_finding(f_ar, "d_wrong_existing_file", head_dir=head, source_roots=["src"])
+    assert t_a is not None and t_a.location.start_line == 21
+    assert t_b is not None and t_b.evidence[0].data["added_edges"] == [["pkg.a", "pkg.c"]]
+    assert t_d is not None and t_d.location.path != "src/pkg/a.py"

@@ -242,6 +242,65 @@ def resolve_final_test_runs(reports_root: Path = DEFAULT_REPORTS_ROOT) -> list[s
     return found
 
 
+def _load_dev_summaries_for_final(
+    test_run_ids: list[str],
+    results_dir: Path,
+    manifest: InjectionManifest,
+    reports_root: Path,
+) -> dict[str, dict[str, Any]]:
+    dev_summaries: dict[str, dict[str, Any]] = {}
+    for tid in test_run_ids:
+        if not tid.endswith("_test"):
+            continue
+        did = f"{tid[:-5]}_dev"
+        cached_json = results_dir / f"{did}.json"
+        if cached_json.is_file():
+            payload = json.loads(cached_json.read_text(encoding="utf-8"))
+            if isinstance(payload, dict) and "summary" in payload:
+                dev_summaries[did] = payload["summary"]
+                continue
+        if (reports_root / did / "results.jsonl").is_file():
+            recs = load_run_records(did, manifest, reports_root=reports_root)
+            dev_summaries[did] = evaluate_run_summary(recs)
+    return dev_summaries
+
+
+def _format_dev_vs_test_section(
+    test_run_ids: list[str],
+    all_summaries: dict[str, dict[str, Any]],
+    dev_summaries: dict[str, dict[str, Any]],
+) -> str:
+    rows: list[str] = []
+    for tid in test_run_ids:
+        did = f"{tid[:-5]}_dev" if tid.endswith("_test") else f"{tid}_dev"
+        ts = all_summaries.get(tid)
+        ds = dev_summaries.get(did)
+        if ts is None or ds is None:
+            continue
+        cfg = tid[:-5] if tid.endswith("_test") else tid
+        rows.append(
+            f"| `{cfg}` | {ds['micro']['f1']:.3f} | {ts['micro']['f1']:.3f} | "
+            f"{ds['macro']['f1']:.3f} | {ts['macro']['f1']:.3f} | "
+            f"{ds['fp_per_negative']:.3f} | {ts['fp_per_negative']:.3f} | "
+            f"{ds['verdict_accuracy']:.3f} | {ts['verdict_accuracy']:.3f} |"
+        )
+    if not rows:
+        return ""
+    lines = [
+        "## DEV (tuned) versus TEST",
+        "",
+        "Notice: the DEV split (`24` examples) was used for tuning thresholds and bug fixes; "
+        "the TEST split (`24` untouched examples) is the reported final evaluation result.",
+        "",
+        "| Config | DEV Micro F1 | TEST Micro F1 | DEV Macro F1 | TEST Macro F1 | "
+        "DEV FP/neg | TEST FP/neg | DEV Verdict Acc | TEST Verdict Acc |",
+        "|---|---:|---:|---:|---:|---:|---:|---:|---:|",
+        *rows,
+        "",
+    ]
+    return "\n".join(lines)
+
+
 def generate_reports(
     run_ids: list[str],
     *,
@@ -286,7 +345,17 @@ def generate_reports(
         ]
 
     cmp_md, paired_out = _format_comparison_section(all_summaries, records_by_run, default_pairs)
-    combined_md = cmp_md + "\n---\n\n" + "\n---\n\n".join(md_sections)
+    dev_vs_test_md = ""
+    if final_mode:
+        dev_summaries = _load_dev_summaries_for_final(run_ids, results_dir, manifest, reports_root)
+        dev_vs_test_md = _format_dev_vs_test_section(run_ids, all_summaries, dev_summaries)
+
+    combined_md = (
+        cmp_md
+        + ("\n" + dev_vs_test_md if dev_vs_test_md else "")
+        + "\n---\n\n"
+        + "\n---\n\n".join(md_sections)
+    )
     out_stem = "final_summary" if final_mode else "summary"
     (results_dir / f"{out_stem}.md").write_text(combined_md, encoding="utf-8")
     (results_dir / f"{out_stem}.json").write_text(

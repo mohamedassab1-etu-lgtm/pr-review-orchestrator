@@ -40,21 +40,48 @@ def _tool_versions() -> dict[str, str]:
     return versions
 
 
-def _repo_is_dirty() -> bool:
+_ALLOWED_DIRTY_PREFIXES = ("reports/", "eval/results/")
+_ALLOWED_DIRTY_EXACT = frozenset({"reports", "eval/results", "eval/datasets/test_runs.jsonl"})
+
+
+def _is_allowed_test_artifact(rel_path: str) -> bool:
+    norm = rel_path.strip().strip('"').replace("\\", "/")
+    if norm in _ALLOWED_DIRTY_EXACT:
+        return True
+    return any(norm.startswith(prefix) for prefix in _ALLOWED_DIRTY_PREFIXES)
+
+
+def _list_dirty_files(repo_root: Path = _REPO_ROOT) -> list[str]:
     proc = subprocess.run(
-        ["git", "-C", str(_REPO_ROOT), "status", "--porcelain"],
+        ["git", "-C", str(repo_root), "status", "--porcelain", "-uall"],
         capture_output=True,
         text=True,
         shell=False,
         timeout=15,
         check=False,
     )
-    return proc.returncode != 0 or bool(proc.stdout.strip())
+    if proc.returncode != 0:
+        raise RuntimeError(f"git status failed in {repo_root}: {proc.stderr.strip()}")
+
+    dirty: list[str] = []
+    for raw_line in proc.stdout.splitlines():
+        if len(raw_line) < 4:
+            continue
+        path_part = raw_line[3:].strip()
+        if " -> " in path_part:
+            path_part = path_part.split(" -> ", 1)[1].strip()
+        if not _is_allowed_test_artifact(path_part):
+            dirty.append(path_part)
+    return dirty
 
 
-def _git_head_commit() -> str:
+def _repo_is_dirty(repo_root: Path = _REPO_ROOT) -> bool:
+    return bool(_list_dirty_files(repo_root))
+
+
+def _git_head_commit(repo_root: Path = _REPO_ROOT) -> str:
     proc = subprocess.run(
-        ["git", "-C", str(_REPO_ROOT), "rev-parse", "HEAD"],
+        ["git", "-C", str(repo_root), "rev-parse", "HEAD"],
         capture_output=True,
         text=True,
         shell=False,
@@ -72,20 +99,27 @@ def _enforce_test_guard(
     config_name: str,
     config_hash: str,
     manifest_hash: str,
+    git_commit: str,
     ledger_path: Path,
-    results_path: Path,
-    total_examples: int,
-    git_dirty_fn: Callable[[], bool] | None = None,
+    git_dirty_fn: Callable[[], bool | list[str]] | None = None,
+    repo_root: Path = _REPO_ROOT,
 ) -> None:
-    """Enforce Phase 6g TEST-split lock cleanly (clean tree, manifest lock, single run)."""
+    """Enforce Phase 6.5 TEST-split lock: clean tree, hash locks, crash resume, no re-runs."""
     if split != "test":
         return
     if not final_flag:
         raise RuntimeError("Running --split test requires passing --final explicitly.")
-    dirty_check = git_dirty_fn if git_dirty_fn is not None else _repo_is_dirty
-    if dirty_check():
+
+    if git_dirty_fn is not None:
+        dirty_res = git_dirty_fn()
+        dirty_files = ["<working-tree>"] if dirty_res is True else (list(dirty_res) if dirty_res else [])
+    else:
+        dirty_files = _list_dirty_files(repo_root)
+
+    if dirty_files:
         raise RuntimeError(
-            "Running --split test requires a clean git working tree (commit changes and tag dev-freeze)."
+            f"Refusing --split test: unclean git working tree ({', '.join(dirty_files)}). "
+            "Commit changes and tag dev-freeze first."
         )
 
     entries: list[dict[str, Any]] = []
@@ -98,20 +132,32 @@ def _enforce_test_guard(
         recorded_mhash = entry.get("manifest_hash")
         if recorded_mhash and recorded_mhash != manifest_hash:
             raise RuntimeError(
-                f"Manifest hash changed ({manifest_hash} != {recorded_mhash}) since first TEST run"
+                f"Manifest hash mismatch ({manifest_hash} != {recorded_mhash}) since first TEST run"
             )
 
-    matching = [
-        e for e in entries if e.get("config_name") == config_name or e.get("config_hash") == config_hash
-    ]
+    matching = [e for e in entries if e.get("config_name") == config_name]
     if matching:
-        done_count = len(_load_completed_ids(results_path))
-        completed_recorded = any(e.get("status") == "completed" for e in matching)
-        if completed_recorded or done_count >= total_examples:
+        if any(e.get("status") == "completed" for e in matching):
             raise RuntimeError(
-                f"Refusing duplicate TEST run for config {config_name!r} (already recorded in {ledger_path})"
+                f"Refusing duplicate TEST run: config {config_name!r} already completed in {ledger_path}"
             )
-        # Incomplete interrupted TEST run may resume cleanly with matching manifest/config.
+        prev = matching[-1]
+        if prev.get("git_commit") != git_commit:
+            raise RuntimeError(
+                f"Cannot resume TEST {config_name!r}: "
+                f"commit mismatch ({git_commit} != {prev.get('git_commit')})"
+            )
+        if prev.get("manifest_hash") != manifest_hash:
+            raise RuntimeError(
+                f"Cannot resume TEST {config_name!r}: manifest hash mismatch "
+                f"({manifest_hash} != {prev.get('manifest_hash')})"
+            )
+        if prev.get("config_hash") != config_hash:
+            raise RuntimeError(
+                f"Cannot resume TEST {config_name!r}: config hash mismatch "
+                f"({config_hash} != {prev.get('config_hash')})"
+            )
+        # Status was 'started' at identical commit, manifest hash, and config hash -> resume.
         return
 
     ledger_path.parent.mkdir(parents=True, exist_ok=True)
@@ -122,20 +168,26 @@ def _enforce_test_guard(
         "config_path": config_path.as_posix(),
         "config_hash": config_hash,
         "manifest_hash": manifest_hash,
-        "git_commit": _git_head_commit(),
+        "git_commit": git_commit,
     }
     with ledger_path.open("a", encoding="utf-8") as fh:
         fh.write(json.dumps(record) + "\n")
 
 
-def _mark_test_completed(ledger_path: Path, config_name: str, config_hash: str, manifest_hash: str) -> None:
+def _mark_test_completed(
+    ledger_path: Path,
+    config_name: str,
+    config_hash: str,
+    manifest_hash: str,
+    git_commit: str,
+) -> None:
     record = {
         "ts": datetime.now(tz=UTC).isoformat(),
         "status": "completed",
         "config_name": config_name,
         "config_hash": config_hash,
         "manifest_hash": manifest_hash,
-        "git_commit": _git_head_commit(),
+        "git_commit": git_commit,
     }
     with ledger_path.open("a", encoding="utf-8") as fh:
         fh.write(json.dumps(record) + "\n")
@@ -164,7 +216,8 @@ def run_benchmark(
     manifest_path: Path = DEFAULT_MANIFEST,
     reports_root: Path = DEFAULT_REPORTS_DIR,
     ledger_path: Path = TEST_RUNS_LEDGER,
-    git_dirty_fn: Callable[[], bool] | None = None,
+    git_dirty_fn: Callable[[], bool | list[str]] | None = None,
+    repo_root: Path = _REPO_ROOT,
 ) -> Path:
     """Run configured review pipeline over DEV or TEST examples cleanly with resumability."""
     raw_cfg_bytes = config_path.read_bytes()
@@ -183,6 +236,7 @@ def run_benchmark(
     effective_mode: SandboxMode = mode_override or cfg_dict.get("mode", "none")
     run_dir = reports_root / run_id
     results_path = run_dir / "results.jsonl"
+    git_commit = _git_head_commit(repo_root)
 
     _enforce_test_guard(
         split=split,
@@ -191,10 +245,10 @@ def run_benchmark(
         config_name=config_name,
         config_hash=cfg_hash,
         manifest_hash=manifest_hash,
+        git_commit=git_commit,
         ledger_path=ledger_path,
-        results_path=results_path,
-        total_examples=len(selected),
         git_dirty_fn=git_dirty_fn,
+        repo_root=repo_root,
     )
 
     run_dir.mkdir(parents=True, exist_ok=True)
@@ -295,7 +349,7 @@ def run_benchmark(
             fh.flush()
 
     if split == "test" and len(_load_completed_ids(results_path)) >= len(selected):
-        _mark_test_completed(ledger_path, config_name, cfg_hash, manifest_hash)
+        _mark_test_completed(ledger_path, config_name, cfg_hash, manifest_hash, git_commit)
 
     return run_dir
 

@@ -149,8 +149,8 @@ def test_clean_tree_manifest_lock_and_git_commit_ledger(tmp_path: Path) -> None:
     ledger = tmp_path / "test_runs.jsonl"
     reports_root = tmp_path / "reports"
 
-    # Dirty git tree refused
-    with pytest.raises(RuntimeError, match="clean git working tree"):
+    # Dirty git tree refused listing exact files
+    with pytest.raises(RuntimeError, match="src/changed.py"):
         run_benchmark(
             config_path=cfg_a,
             split="test",
@@ -158,7 +158,7 @@ def test_clean_tree_manifest_lock_and_git_commit_ledger(tmp_path: Path) -> None:
             manifest_path=manifest_path,
             reports_root=reports_root,
             ledger_path=ledger,
-            git_dirty_fn=lambda: True,
+            git_dirty_fn=lambda: ["src/changed.py"],
         )
 
     # First TEST run succeeds & records git_commit + manifest_hash
@@ -171,7 +171,7 @@ def test_clean_tree_manifest_lock_and_git_commit_ledger(tmp_path: Path) -> None:
         manifest_path=manifest_path,
         reports_root=reports_root,
         ledger_path=ledger,
-        git_dirty_fn=lambda: False,
+        git_dirty_fn=lambda: [],
     )
     rows = [json.loads(line) for line in ledger.read_text(encoding="utf-8").splitlines() if line.strip()]
     assert [r["status"] for r in rows] == ["started", "completed"]
@@ -184,7 +184,7 @@ def test_clean_tree_manifest_lock_and_git_commit_ledger(tmp_path: Path) -> None:
         InjectionManifest(seed=99, examples=[ex_test]).model_dump_json(),
         encoding="utf-8",
     )
-    with pytest.raises(RuntimeError, match="Manifest hash changed"):
+    with pytest.raises(RuntimeError, match="Manifest hash mismatch"):
         run_benchmark(
             config_path=cfg_b,
             split="test",
@@ -193,5 +193,206 @@ def test_clean_tree_manifest_lock_and_git_commit_ledger(tmp_path: Path) -> None:
             manifest_path=manifest_path,
             reports_root=reports_root,
             ledger_path=ledger,
-            git_dirty_fn=lambda: False,
+            git_dirty_fn=lambda: [],
+        )
+
+
+def test_simulated_crash_resumes_and_mismatch_refuses(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Simulated crash ('started' in ledger) resumes remaining examples and refuses commit/config drift."""
+    cfg_path = tmp_path / "b1.yaml"
+    cfg_path.write_text("run_id: crash_cfg\nuse_llm: false\nverify: false\nmode: none\n", encoding="utf-8")
+
+    e1 = ManifestExample(
+        id="t1",
+        split="test",
+        kind="ctrl_reformat",
+        host_repo="toy",
+        repo_dir="data/repos/toy_host/repo",
+        base_sha="a" * 40,
+        head_sha="1" * 40,
+        category=None,
+        file="src/a.py",
+        expected_min_verdict="approve_or_comment",
+    )
+    e2 = e1.model_copy(update={"id": "t2", "head_sha": "2" * 40})
+    manifest_path = tmp_path / "manifest.json"
+    manifest_path.write_text(InjectionManifest(examples=[e1, e2]).model_dump_json(), encoding="utf-8")
+    ledger = tmp_path / "test_runs.jsonl"
+    reports_root = tmp_path / "reports"
+
+    class _FakeFinal:
+        verdict = "approve"
+        impact_score = 0
+        findings: list[object] = []
+
+        def model_dump_json(self) -> str:
+            return json.dumps({"verdict": "approve", "impact_score": 0, "findings": [], "cost": {}})
+
+    calls: list[str] = []
+
+    def _crash_on_second(_repo: str, _b: str, head: str, **_kw: object) -> _FakeFinal:
+        calls.append(head)
+        if head == "2" * 40:
+            raise KeyboardInterrupt("simulated mid-run crash")
+        return _FakeFinal()
+
+    monkeypatch.setattr("eval.run_benchmark.run_review", _crash_on_second)
+    with pytest.raises(KeyboardInterrupt, match="simulated mid-run crash"):
+        run_benchmark(
+            config_path=cfg_path,
+            split="test",
+            final_flag=True,
+            manifest_path=manifest_path,
+            reports_root=reports_root,
+            ledger_path=ledger,
+            git_dirty_fn=lambda: [],
+        )
+
+    started_rows = [
+        json.loads(line) for line in ledger.read_text(encoding="utf-8").splitlines() if line.strip()
+    ]
+    assert [r["status"] for r in started_rows] == ["started"]
+
+    # Changing config hash while trying to resume MUST refuse
+    bad_cfg = tmp_path / "b1_mod.yaml"
+    bad_cfg.write_text(
+        "run_id: crash_cfg\nuse_llm: false\nverify: false\nmode: none\nextra: 1\n", encoding="utf-8"
+    )
+    with pytest.raises(RuntimeError, match="config hash mismatch"):
+        run_benchmark(
+            config_path=bad_cfg,
+            split="test",
+            final_flag=True,
+            manifest_path=manifest_path,
+            reports_root=reports_root,
+            ledger_path=ledger,
+            git_dirty_fn=lambda: [],
+        )
+
+    # Resume with exact same commit/manifest/config skips t1, runs ONLY t2, marks completed
+    calls.clear()
+
+    def _succeed_all(_repo: str, _b: str, head: str, **_kw: object) -> _FakeFinal:
+        calls.append(head)
+        return _FakeFinal()
+
+    monkeypatch.setattr("eval.run_benchmark.run_review", _succeed_all)
+    run_benchmark(
+        config_path=cfg_path,
+        split="test",
+        final_flag=True,
+        manifest_path=manifest_path,
+        reports_root=reports_root,
+        ledger_path=ledger,
+        git_dirty_fn=lambda: [],
+    )
+    assert calls == ["2" * 40]
+    done_rows = [json.loads(line) for line in ledger.read_text(encoding="utf-8").splitlines() if line.strip()]
+    assert [r["status"] for r in done_rows] == ["started", "completed"]
+
+    # Completed config can NEVER run again
+    with pytest.raises(RuntimeError, match="already completed"):
+        run_benchmark(
+            config_path=cfg_path,
+            split="test",
+            final_flag=True,
+            manifest_path=manifest_path,
+            reports_root=reports_root,
+            ledger_path=ledger,
+            git_dirty_fn=lambda: [],
+        )
+
+
+def test_real_git_repo_ignores_test_artifacts_and_refuses_untracked_files(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """In a real temporary git repo, two sequential TEST configs succeed despite outputs of the first."""
+    repo = tmp_path / "clone"
+    target_repo = tmp_path / "target_pr"
+    base_sha, head_sha = _init_tiny_git_diff_repo(target_repo)
+
+    repo.mkdir()
+    subprocess.run(["git", "-C", str(repo), "init", "-b", "main"], check=True, capture_output=True)
+    subprocess.run(["git", "-C", str(repo), "config", "user.name", "Test"], check=True, capture_output=True)
+    subprocess.run(
+        ["git", "-C", str(repo), "config", "user.email", "t@example.invalid"], check=True, capture_output=True
+    )
+
+    (repo / "eval" / "configs").mkdir(parents=True)
+    (repo / "eval" / "datasets").mkdir(parents=True)
+    cfg1 = repo / "eval" / "configs" / "c1.yaml"
+    cfg2 = repo / "eval" / "configs" / "c2.yaml"
+    cfg3 = repo / "eval" / "configs" / "c3.yaml"
+    cfg1.write_text("run_id: seq_c1\nuse_llm: false\nverify: false\nmode: none\n", encoding="utf-8")
+    cfg2.write_text("run_id: seq_c2\nuse_llm: false\nverify: false\nmode: none\n", encoding="utf-8")
+    cfg3.write_text("run_id: seq_c3\nuse_llm: false\nverify: false\nmode: none\n", encoding="utf-8")
+
+    ex_test = ManifestExample(
+        id="seq_01",
+        split="test",
+        kind="ctrl_reformat",
+        host_repo="tiny",
+        repo_dir=str(target_repo),
+        base_sha=base_sha,
+        head_sha=head_sha,
+        category=None,
+        file="app.py",
+        expected_min_verdict="approve_or_comment",
+    )
+    manifest_path = repo / "eval" / "datasets" / "injection_manifest.json"
+    manifest_path.write_text(InjectionManifest(examples=[ex_test]).model_dump_json(), encoding="utf-8")
+
+    subprocess.run(["git", "-C", str(repo), "add", "-A"], check=True, capture_output=True)
+    subprocess.run(["git", "-C", str(repo), "commit", "-m", "clean base"], check=True, capture_output=True)
+
+    class _FakeFinal:
+        verdict = "approve"
+        impact_score = 0
+        findings: list[object] = []
+
+        def model_dump_json(self) -> str:
+            return json.dumps({"verdict": "approve", "impact_score": 0, "findings": [], "cost": {}})
+
+    monkeypatch.setattr("eval.run_benchmark.run_review", lambda *_a, **_kw: _FakeFinal())
+
+    reports_root = repo / "reports" / "eval"
+    ledger = repo / "eval" / "datasets" / "test_runs.jsonl"
+
+    # Config 1 writes reports/ and test_runs.jsonl inside clone; also create eval/results/ artifact.
+    run_benchmark(
+        config_path=cfg1,
+        split="test",
+        final_flag=True,
+        manifest_path=manifest_path,
+        reports_root=reports_root,
+        ledger_path=ledger,
+        repo_root=repo,
+    )
+    (repo / "eval" / "results").mkdir(parents=True, exist_ok=True)
+    (repo / "eval" / "results" / "summary.md").write_text("# summary\n", encoding="utf-8")
+
+    # Config 2 MUST succeed without clean-tree error despite reports/, eval/results/, and test_runs.jsonl!
+    run_benchmark(
+        config_path=cfg2,
+        split="test",
+        final_flag=True,
+        manifest_path=manifest_path,
+        reports_root=reports_root,
+        ledger_path=ledger,
+        repo_root=repo,
+    )
+
+    # Now add a stray untracked file -> Config 3 MUST be refused listing that exact file!
+    (repo / "stray_debug.py").write_text("x = 1\n", encoding="utf-8")
+    with pytest.raises(RuntimeError, match="stray_debug.py"):
+        run_benchmark(
+            config_path=cfg3,
+            split="test",
+            final_flag=True,
+            manifest_path=manifest_path,
+            reports_root=reports_root,
+            ledger_path=ledger,
+            repo_root=repo,
         )

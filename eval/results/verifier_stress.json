@@ -1,0 +1,330 @@
+{
+  "source_run": "reports/eval/b1_tools_only_dev/examples",
+  "by_tamper_type": {
+    "a_shift_line_plus_20": {
+      "total": 10,
+      "contradicted_dropped": 10,
+      "inconclusive_downgraded": 0,
+      "wrongly_confirmed": 0,
+      "a1_no_verify_kept": 10,
+      "dropped_rate": 1.0,
+      "downgraded_rate": 0.0,
+      "wrongly_confirmed_rate": 0.0,
+      "a1_kept_rate": 1.0
+    },
+    "b_wrong_target_edge": {
+      "total": 8,
+      "contradicted_dropped": 8,
+      "inconclusive_downgraded": 0,
+      "wrongly_confirmed": 0,
+      "a1_no_verify_kept": 8,
+      "dropped_rate": 1.0,
+      "downgraded_rate": 0.0,
+      "wrongly_confirmed_rate": 0.0,
+      "a1_kept_rate": 1.0
+    },
+    "c_mismatch_semgrep_rule": {
+      "total": 2,
+      "contradicted_dropped": 2,
+      "inconclusive_downgraded": 0,
+      "wrongly_confirmed": 0,
+      "a1_no_verify_kept": 2,
+      "dropped_rate": 1.0,
+      "downgraded_rate": 0.0,
+      "wrongly_confirmed_rate": 0.0,
+      "a1_kept_rate": 1.0
+    },
+    "d_wrong_existing_file": {
+      "total": 10,
+      "contradicted_dropped": 10,
+      "inconclusive_downgraded": 0,
+      "wrongly_confirmed": 0,
+      "a1_no_verify_kept": 10,
+      "dropped_rate": 1.0,
+      "downgraded_rate": 0.0,
+      "wrongly_confirmed_rate": 0.0,
+      "a1_kept_rate": 1.0
+    }
+  },
+  "overall": {
+    "total": 30,
+    "contradicted_dropped": 30,
+    "inconclusive_downgraded": 0,
+    "wrongly_confirmed": 0,
+    "a1_no_verify_kept": 30,
+    "dropped_rate": 1.0,
+    "a1_kept_rate": 1.0
+  },
+  "cases": [
+    {
+      "example_id": "ar1_cycle_02_toy",
+      "category": "AR1_cycle",
+      "tamper_type": "a_shift_line_plus_20",
+      "verify_status": "contradicted",
+      "verify_tool": "ast",
+      "kept_after_policy": 0,
+      "detail": "No AST import at line 25+/-2 resolves to cited edge targets"
+    },
+    {
+      "example_id": "ar1_cycle_02_toy",
+      "category": "AR1_cycle",
+      "tamper_type": "b_wrong_target_edge",
+      "verify_status": "contradicted",
+      "verify_tool": "ast",
+      "kept_after_policy": 0,
+      "detail": "No AST import at line 5+/-2 resolves to cited edge targets"
+    },
+    {
+      "example_id": "ar1_cycle_02_toy",
+      "category": "AR1_cycle",
+      "tamper_type": "d_wrong_existing_file",
+      "verify_status": "contradicted",
+      "verify_tool": "ast",
+      "kept_after_policy": 0,
+      "detail": "No AST import at line 5+/-2 resolves to cited edge targets"
+    },
+    {
+      "example_id": "ar1_cycle_03_flask",
+      "category": "AR1_cycle",
+      "tamper_type": "a_shift_line_plus_20",
+      "verify_status": "contradicted",
+      "verify_tool": "ast",
+      "kept_after_policy": 0,
+      "detail": "No AST import at line 43+/-2 resolves to cited edge targets"
+    },
+    {
+      "example_id": "ar1_cycle_03_flask",
+      "category": "AR1_cycle",
+      "tamper_type": "b_wrong_target_edge",
+      "verify_status": "contradicted",
+      "verify_tool": "ast",
+      "kept_after_policy": 0,
+      "detail": "No AST import at line 23+/-2 resolves to cited edge targets"
+    },
+    {
+      "example_id": "ar1_cycle_03_flask",
+      "category": "AR1_cycle",
+      "tamper_type": "d_wrong_existing_file",
+      "verify_status": "contradicted",
+      "verify_tool": "ast",
+      "kept_after_policy": 0,
+      "detail": "No AST import at line 23+/-2 resolves to cited edge targets"
+    },
+    {
+      "example_id": "ar1_cycle_04_flask",
+      "category": "AR1_cycle",
+      "tamper_type": "a_shift_line_plus_20",
+      "verify_status": "contradicted",
+      "verify_tool": "ast",
+      "kept_after_policy": 0,
+      "detail": "No AST import at line 31+/-2 resolves to cited edge targets"
+    },
+    {
+      "example_id": "ar1_cycle_04_flask",
+      "category": "AR1_cycle",
+      "tamper_type": "b_wrong_target_edge",
+      "verify_status": "contradicted",
+      "verify_tool": "ast",
+      "kept_after_policy": 0,
+      "detail": "No AST import at line 11+/-2 resolves to cited edge targets"
+    },
+    {
+      "example_id": "ar1_cycle_04_flask",
+      "category": "AR1_cycle",
+      "tamper_type": "d_wrong_existing_file",
+      "verify_status": "contradicted",
+      "verify_tool": "ast",
+      "kept_after_policy": 0,
+      "detail": "No AST import at line 11+/-2 resolves to cited edge targets"
+    },
+    {
+      "example_id": "ar2_layer_violation_01_toy",
+      "category": "AR2_layer_violation",
+      "tamper_type": "a_shift_line_plus_20",
+      "verify_status": "contradicted",
+      "verify_tool": "ast",
+      "kept_after_policy": 0,
+      "detail": "No AST import at line 26+/-2 resolves to cited edge targets"
+    },
+    {
+      "example_id": "ar2_layer_violation_01_toy",
+      "category": "AR2_layer_violation",
+      "tamper_type": "b_wrong_target_edge",
+      "verify_status": "contradicted",
+      "verify_tool": "ast",
+      "kept_after_policy": 0,
+      "detail": "No AST import at line 6+/-2 resolves to cited edge targets"
+    },
+    {
+      "example_id": "ar2_layer_violation_01_toy",
+      "category": "AR2_layer_violation",
+      "tamper_type": "d_wrong_existing_file",
+      "verify_status": "contradicted",
+      "verify_tool": "ast",
+      "kept_after_policy": 0,
+      "detail": "No AST import at line 6+/-2 resolves to cited edge targets"
+    },
+    {
+      "example_id": "ar2_layer_violation_03_flask",
+      "category": "AR2_layer_violation",
+      "tamper_type": "a_shift_line_plus_20",
+      "verify_status": "contradicted",
+      "verify_tool": "ast",
+      "kept_after_policy": 0,
+      "detail": "No AST import at line 35+/-2 resolves to cited edge targets"
+    },
+    {
+      "example_id": "ar2_layer_violation_03_flask",
+      "category": "AR2_layer_violation",
+      "tamper_type": "b_wrong_target_edge",
+      "verify_status": "contradicted",
+      "verify_tool": "ast",
+      "kept_after_policy": 0,
+      "detail": "No AST import at line 15+/-2 resolves to cited edge targets"
+    },
+    {
+      "example_id": "ar2_layer_violation_03_flask",
+      "category": "AR2_layer_violation",
+      "tamper_type": "d_wrong_existing_file",
+      "verify_status": "contradicted",
+      "verify_tool": "ast",
+      "kept_after_policy": 0,
+      "detail": "No AST import at line 15+/-2 resolves to cited edge targets"
+    },
+    {
+      "example_id": "ar2_layer_violation_04_requests",
+      "category": "AR2_layer_violation",
+      "tamper_type": "a_shift_line_plus_20",
+      "verify_status": "contradicted",
+      "verify_tool": "ast",
+      "kept_after_policy": 0,
+      "detail": "No AST import at line 46+/-2 resolves to cited edge targets"
+    },
+    {
+      "example_id": "ar2_layer_violation_04_requests",
+      "category": "AR2_layer_violation",
+      "tamper_type": "b_wrong_target_edge",
+      "verify_status": "contradicted",
+      "verify_tool": "ast",
+      "kept_after_policy": 0,
+      "detail": "No AST import at line 26+/-2 resolves to cited edge targets"
+    },
+    {
+      "example_id": "ar2_layer_violation_04_requests",
+      "category": "AR2_layer_violation",
+      "tamper_type": "d_wrong_existing_file",
+      "verify_status": "contradicted",
+      "verify_tool": "ast",
+      "kept_after_policy": 0,
+      "detail": "No AST import at line 26+/-2 resolves to cited edge targets"
+    },
+    {
+      "example_id": "ar6_bypass_02_flask",
+      "category": "AR6_bypass",
+      "tamper_type": "a_shift_line_plus_20",
+      "verify_status": "contradicted",
+      "verify_tool": "ast",
+      "kept_after_policy": 0,
+      "detail": "No AST import at line 26+/-2 resolves to cited edge targets"
+    },
+    {
+      "example_id": "ar6_bypass_02_flask",
+      "category": "AR6_bypass",
+      "tamper_type": "b_wrong_target_edge",
+      "verify_status": "contradicted",
+      "verify_tool": "ast",
+      "kept_after_policy": 0,
+      "detail": "No AST import at line 6+/-2 resolves to cited edge targets"
+    },
+    {
+      "example_id": "ar6_bypass_02_flask",
+      "category": "AR6_bypass",
+      "tamper_type": "d_wrong_existing_file",
+      "verify_status": "contradicted",
+      "verify_tool": "ast",
+      "kept_after_policy": 0,
+      "detail": "No AST import at line 6+/-2 resolves to cited edge targets"
+    },
+    {
+      "example_id": "ar6_bypass_03_flask",
+      "category": "AR6_bypass",
+      "tamper_type": "a_shift_line_plus_20",
+      "verify_status": "contradicted",
+      "verify_tool": "ast",
+      "kept_after_policy": 0,
+      "detail": "No AST import at line 30+/-2 resolves to cited edge targets"
+    },
+    {
+      "example_id": "ar6_bypass_03_flask",
+      "category": "AR6_bypass",
+      "tamper_type": "b_wrong_target_edge",
+      "verify_status": "contradicted",
+      "verify_tool": "ast",
+      "kept_after_policy": 0,
+      "detail": "No AST import at line 10+/-2 resolves to cited edge targets"
+    },
+    {
+      "example_id": "ar6_bypass_03_flask",
+      "category": "AR6_bypass",
+      "tamper_type": "d_wrong_existing_file",
+      "verify_status": "contradicted",
+      "verify_tool": "ast",
+      "kept_after_policy": 0,
+      "detail": "No AST import at line 10+/-2 resolves to cited edge targets"
+    },
+    {
+      "example_id": "sec_sast_02_flask",
+      "category": "SEC_sast",
+      "tamper_type": "a_shift_line_plus_20",
+      "verify_status": "contradicted",
+      "verify_tool": "semgrep",
+      "kept_after_policy": 0,
+      "detail": "No match for py-subprocess-shell-true near line 28"
+    },
+    {
+      "example_id": "sec_sast_02_flask",
+      "category": "SEC_sast",
+      "tamper_type": "c_mismatch_semgrep_rule",
+      "verify_status": "contradicted",
+      "verify_tool": "semgrep",
+      "kept_after_policy": 0,
+      "detail": "No match for py-yaml-unsafe-load near line 8"
+    },
+    {
+      "example_id": "sec_sast_02_flask",
+      "category": "SEC_sast",
+      "tamper_type": "d_wrong_existing_file",
+      "verify_status": "contradicted",
+      "verify_tool": "semgrep",
+      "kept_after_policy": 0,
+      "detail": "No match for py-subprocess-shell-true near line 8"
+    },
+    {
+      "example_id": "sec_sast_03_requests",
+      "category": "SEC_sast",
+      "tamper_type": "a_shift_line_plus_20",
+      "verify_status": "contradicted",
+      "verify_tool": "semgrep",
+      "kept_after_policy": 0,
+      "detail": "No match for py-yaml-unsafe-load near line 96"
+    },
+    {
+      "example_id": "sec_sast_03_requests",
+      "category": "SEC_sast",
+      "tamper_type": "c_mismatch_semgrep_rule",
+      "verify_status": "contradicted",
+      "verify_tool": "semgrep",
+      "kept_after_policy": 0,
+      "detail": "No match for py-pickle-loads near line 76"
+    },
+    {
+      "example_id": "sec_sast_03_requests",
+      "category": "SEC_sast",
+      "tamper_type": "d_wrong_existing_file",
+      "verify_status": "contradicted",
+      "verify_tool": "semgrep",
+      "kept_after_policy": 0,
+      "detail": "No match for py-yaml-unsafe-load near line 76"
+    }
+  ]
+}
