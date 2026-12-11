@@ -17,6 +17,7 @@ dill==0.4.1
 distro==1.9.0
 exceptiongroup==1.2.2
 face==26.0.1
+fastapi==0.167.0
 filelock==4.3.2
 fsspec==2026.9.0
 glom==25.12.0
@@ -76,7 +77,7 @@ pathspec==1.1.1
 peewee==3.19.0
 pluggy==1.7.0
 protobuf==7.36.2
--e git+ssh://git@github.com/mohamedassab1-etu-lgtm/pr-review-orchestrator.git@6bcced5e99dde1bd3ff3a5c92ce410e034876837#egg=prreview
+-e git+ssh://git@github.com/mohamedassab1-etu-lgtm/pr-review-orchestrator.git@b7268d10708948f248ac0951802aa1e1de5808ac#egg=prreview
 pyarrow==26.0.1
 pycparser==3.12
 pydantic==2.14.4

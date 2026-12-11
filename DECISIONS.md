@@ -19,7 +19,7 @@
 | 6 | Architecture rules | `architecture.yaml` per analysed repo (layers, forbidden edges, thresholds) |
 | 7 | Ground truth for evaluation | Mutation injection into real PRs; small manually annotated natural set only if time remains |
 | 8 | Where analysis runs | Ephemeral Docker container for analysers only (`--network none`, read-only, non-root uid `10001`); host handles ingestion and LLM/GitHub/OSV calls (`SANDBOX_MODE=docker\|none`) |
-| 9 | Delivery surface | CLI + JSON/Markdown report; GitHub comment only after everything else |
+| 9 | Delivery surface | CLI + JSON/Markdown report + local single-user FastAPI web UI (`prreview serve`); GitHub comment remains deferred |
 | 10 | Scope of "done" | 2-week MVP (hard deadline 2026-12-14) = 3 sandboxed analysts + Verifier + synthesizer + injection benchmark (B0, B1, B3, A2, A1) + live demo |
 
 ---
@@ -102,9 +102,12 @@
 
 ## D9. Delivery surface
 
-- **Choice:** CLI producing a `FinalReview` JSON and a Markdown report. Posting a GitHub review comment (`POST /repos/{owner}/{repo}/pulls/{n}/reviews`) comes last, dry-run by default, behind human approval (HITL).
-- **Optional:** small dashboard or MCP packaging if time remains.
-- **Rationale:** The evaluation does not need GitHub integration; the bot must not be built before the evaluation exists.
+- **Choice:** CLI producing a `FinalReview` JSON and a Markdown report, plus a local single-user web UI (`prreview serve`, FastAPI + uvicorn, Phase 7) for the live demo. Posting a GitHub review comment (`POST /repos/{owner}/{repo}/pulls/{n}/reviews`) stays deferred behind human approval (HITL).
+- **Web UI security & execution model (2026-12-11):**
+  - Local single-user tool bound strictly to `127.0.0.1` (non-loopback refused unless `--unsafe-bind`).
+  - Per-launch random token required via `X-Prreview-Token` (constant-time compare) on every `/api/*` request; DNS-rebinding `Host` check (`127.0.0.1:<port>` / `localhost:<port>`), CSRF `Origin` check on `POST`, strict CSP (`default-src 'self'`, `script-src 'self'`, `object-src 'none'`, `frame-ancestors 'none'`), `nosniff`, `no-referrer`, and `Cache-Control: no-store` on `/api/*`.
+  - One review at a time running as an isolated CLI subprocess (`python -m prreview review ...`) without a shell or the UI token in child env, queue limit + `>= 3 GB` RAM check before LLM/Docker runs, process-group kill on cancel/timeout, capped stdout/stderr/body, validated hex run IDs / static paths / repo roots / SHAs, and zero secrets in responses.
+- **Rationale:** Subprocess execution reuses the exact tested CLI path so a crash, timeout, or cancellation cannot bring down the UI server, while single-user localhost hardening mitigates local privilege escalation, DNS rebinding, CSRF, and untrusted-repo XSS.
 
 ## D10. Scope of "done"
 
@@ -148,4 +151,5 @@
 | 2026-12-09 | D10, Verifier | Verifier runs a deterministic re-check inside the analyser sandbox using an INDEPENDENT implementation (`ast` for AR1/AR2/AR6 edges, isolated single-rule Semgrep for `SEC_sast`, `radon` for `DEBT_complexity`); decision is owned by CODE (`contradicted` -> drop, `inconclusive` -> downgrade one severity, `confirmed` -> keep); no LLM critic (external evidence beats internal critique; CPU budget; LLM critic deferred). `ReviewOptions.verify` defaults to `True` (`--verify`/`--no-verify`); `A1` sets `verify=False` | Eliminate verifier LLM cost/latency while guaranteeing independent grounded re-checks |
 | 2026-12-10 | D7, Evaluation Protocol | Frozen Final Evaluation Protocol added to `docs/EVALUATION.md` before DEV tuning or TEST runs: `"other"` row for unlabeled FPs so `micro` reconciles; strict headline matching + side-by-side cluster-aware recall; headline `FP/neg` (AR4 included) + side-by-side advisory-AR4 `FP/neg`; binary per-example `correct` + paired 1,000-bootstrap 95% CIs; explicit `verdict_errors` dump and benchmark limitations | Prevent post-hoc metric shifting and make all B0/B1/B3/A1/A2 comparisons transparent and reproducible |
 | 2026-12-10 | Invariant 1, Dependency Parser | Fixed `src/prreview/agents/dependency/parse.py` `_is_type_checking_condition` to recognize aliased `*.TYPE_CHECKING` guards (e.g. `if t.TYPE_CHECKING:` in Flask) instead of only `TYPE_CHECKING` / `typing.TYPE_CHECKING` | Real detector bug surfaced by 6a DEV triage (`ar2_layer_violation_03_flask`, `ar6_bypass_03_flask`): typing-only imports had caused phantom `AR1_cycle` detections clustering away `AR2`/`AR6`. DEV Macro F1 improved `0.836 -> 0.967` |
+| 2026-12-11 | D9, Web UI | Added local single-user FastAPI + uvicorn demo UI (`prreview serve`): `127.0.0.1` bind, per-launch token (`X-Prreview-Token`), Host/Origin checks, strict CSP, subprocess-per-review CLI isolation, queue/RAM bounds, and no UI deps inside the analyser Docker image | Isolate crashes/cancels/timeouts from the server, reuse tested CLI execution path, and mitigate DNS rebinding, CSRF, and untrusted-repo XSS |
 | 2026-12-10 | D5, DEV Tuning (AR4 Policy) | Chosen **Candidate 1** (repo-relative top-decile `p90` gate in `_detect_blast_radius`: emit `AR4_blast_radius` only when `blast_ratio > max_blast_radius_ratio` AND `blast_ratio >= p90(base_blast_ratios)` for repos with `>= 5` modules) over Candidate 2 (`edges > 0 or ratio >= 0.60`, which leaves 4 FPs on edge-adding Flask PRs) and Candidate 3 (severity `"low"` when zero-edge & `< 0.60`, same 4 residual FPs). `W_CAT`, `k`, and merge cluster priority kept unchanged | Minimizes DEV `FP/neg` (`0.500 -> 0.000`) and raises DEV `Micro F1` (`0.703 -> 0.963`) without lowering recall of any labeled type (`Macro F1 = 0.967`) or breaking any of the 13 toy-repo exit tests (using zero per-repo or per-example constants) |

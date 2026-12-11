@@ -27,6 +27,7 @@ dependencies = [
 dev = ["pytest>=8.0", "ruff>=0.5", "mypy>=1.8", "import-linter>=2.0"]
 security = ["semgrep"]            # runs inside the Linux analyser container (SANDBOX_MODE=docker) or WSL2 (none)
 data = ["datasets>=2.19", "huggingface_hub>=0.23"]
+web = ["fastapi>=0.115", "uvicorn>=0.30"]
 
 [project.scripts]
 prreview = "prreview.cli:app"

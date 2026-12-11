@@ -572,3 +572,75 @@ def sandbox_cleanup() -> None:
     except (SandboxError, OSError) as exc:
         typer.echo(_format_single_line_error(exc), err=True)
         raise typer.Exit(code=1) from None
+
+
+@app.command()
+def serve(
+    port: Annotated[
+        int,
+        typer.Option("--port", min=1, max=65535, help="Local TCP port for the web UI server."),
+    ] = 8765,
+    host: Annotated[
+        str,
+        typer.Option("--host", help="Bind host (must be loopback unless --unsafe-bind is set)."),
+    ] = "127.0.0.1",
+    allow_root: Annotated[
+        list[Path] | None,
+        typer.Option(
+            "--allow-root",
+            help="Additional local directory root(s) allowed for repository paths (repeatable).",
+        ),
+    ] = None,
+    open_browser: Annotated[
+        bool,
+        typer.Option("--open", help="Try opening the launch URL in the default browser."),
+    ] = False,
+    unsafe_bind: Annotated[
+        bool,
+        typer.Option("--unsafe-bind", help="Allow binding a non-loopback host (unsafe on shared networks)."),
+    ] = False,
+) -> None:
+    """Start the local single-user FastAPI web UI (`prreview serve`)."""
+    _configure_stderr_logging()
+    try:
+        import secrets
+        import webbrowser
+
+        import uvicorn
+
+        from prreview.web.app import create_app
+        from prreview.web.security import (
+            WebSecurityConfig,
+            WebValidationError,
+            compute_allowed_roots,
+            validate_bind_host,
+        )
+
+        settings = load_settings()
+        bound_host = validate_bind_host(host, unsafe_bind=unsafe_bind)
+        repo_root = Path(__file__).resolve().parents[2]
+        allowed_roots = compute_allowed_roots(settings, repo_root, allow_root or [])
+        token = secrets.token_urlsafe(32)
+        security = WebSecurityConfig(
+            host=bound_host,
+            port=port,
+            unsafe_bind=unsafe_bind,
+            token=token,
+            allowed_roots=allowed_roots,
+        )
+        web_app = create_app(settings=settings, security=security, repo_root=repo_root)
+        url_host = f"[{bound_host}]" if ":" in bound_host and not bound_host.startswith("[") else bound_host
+        launch_url = f"http://{url_host}:{port}/?token={token}"
+        typer.echo(f"PR Review Web UI listening on {launch_url}")
+        typer.echo(f"API header: X-Prreview-Token: {token}", err=True)
+
+        if open_browser:
+            try:
+                webbrowser.open(launch_url)
+            except Exception:
+                pass
+
+        uvicorn.run(web_app, host=bound_host, port=port, log_level="warning")
+    except (WebValidationError, ImportError, ValueError, OSError) as exc:
+        typer.echo(_format_single_line_error(exc), err=True)
+        raise typer.Exit(code=1) from None

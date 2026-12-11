@@ -2,9 +2,9 @@
 
 ## Current status
 - Plan: 2 weeks, start 2026-12-02, internal deadline 2026-12-13, **hard deadline 2026-12-14** (buffer only on Dec 14). Docker is used ONLY as an ephemeral sandbox for PR analysers (`SANDBOX_MODE=docker`, decision D8).
-- Day / phase: Day 8 (Dec 10) — Phase 6.5 TEST hardening & Verifier stress test complete; ready for user to commit, `git tag dev-freeze`, and run `./eval/run_test_suite.sh` (TEST untouched).
-- Done: Phase 6 DEV (triage, `t.TYPE_CHECKING` fix, `p90` AR4 gate, `B1`/`B3`/`A1`/`A2`/`B0` DEV runs), plus Phase 6.5 (ledger crash-resume, artifact-scoped clean-tree TEST guard, `eval/run_test_suite.sh --dry-run` + 3 GB RAM wait + `test_suite.log`, `eval/stress_verifier.py` dropping `30/30` tampered DEV findings vs `30/30` kept by A1, and `report.py --final` DEV-vs-TEST table + `docs/EVALUATION.md` grounding/readability note).
-- Next: User runs `git tag dev-freeze` and `./eval/run_test_suite.sh` on TEST split, followed by Phase 6/7 SWE-bench deterministic check, README reproduce instructions, report, and live demo rehearsal.
+- Day / phase: Day 9 (Dec 11) — **Phase 7a (Local Web UI Backend) complete**; ready for Phase 7b (frontend).
+- Done: Phase 6 final TEST evaluation committed at `80c6f89` (`b1_tools_only_test`, `a2_no_triage_test`, `a1_no_verify_test`, `b3_full_test`, `b0_diff_llm_test`, `final_summary.{json,md}`). Phase 7a complete: `pyproject.toml` `[web]` extra (`fastapi==0.167.0`, `uvicorn==0.55.0`), `src/prreview/web/` (`app.py`, `security.py`, `status.py`, `evaldata.py`, `scenarios.py`, `replays.py`, `github.py`, `runs.py`, placeholder `static/index.html`), `prreview serve` CLI, and `tests/test_web_backend.py`.
+- Next: Phase 7b (frontend HTML/JS/CSS), Phase 7c (demo replays + README), report, slides, and rehearsal.
 - Open problems: None blocking DEV; note `sec_sast_05_flask` (`ctrl_sast_os_popen`) remains a false negative by design (intentional circularity control excluded from vendored rules). Cut (a) optional 3-repeat stability script in 6g per pre-approved cut order.
 - Decisions needing approval: none (all open questions in `DECISIONS.md` answered and logged).
 
