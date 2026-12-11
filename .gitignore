@@ -19,3 +19,6 @@ reports/
 trace*.jsonl
 
 # NOTE: do NOT ignore .agents/ (Antigravity must index rules and workflows) and keep eval/datasets/ manifests tracked
+.handoff/
+.claude/settings.local.json
+*.bak-*
