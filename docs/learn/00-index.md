@@ -1,9 +1,9 @@
-# PR Review Orchestrator — Study Guide (Phases 1, 1.5, 2, 3, 4, and 5)
+# PR Review Orchestrator — Study Guide (Phases 1 to 6.5)
 
-Welcome to your step-by-step guide to everything built in **Phase 1** (Foundations), **Phase 1.5** (Analyser Sandbox), **Phase 2** (Dependency Analyst, `1e160c0`), **Phase 3** (Debt/Security + LLM Steps, `58730f2`), **Phase 4** (LangGraph Workflow, Scoring, Synthesizer, `752b6d0`), and **Phase 5** (Deterministic Verifier, Injection Benchmark, Oracle, and B1 DEV Baseline, commit `0ff688d`).
-Every part explains concepts from zero—no prior knowledge of git internals, Docker, Pydantic, tree-sitter, graph algorithms, static analysis, Semgrep, LLM engineering, prompt injection, LangGraph, concurrency, scoring formulas, evaluation methodology, bootstrap statistics, YAML, HTTP APIs, or `pytest` assumed—and connects every idea directly to the real files you will defend in front of your professor.
+Welcome to your step-by-step guide to everything built in **Phase 1** (Foundations), **Phase 1.5** (Analyser Sandbox), **Phase 2** (Dependency Analyst, `1e160c0`), **Phase 3** (Debt/Security + LLM Steps, `58730f2`), **Phase 4** (LangGraph Workflow, Scoring, Synthesizer, `752b6d0`), **Phase 5** (Verifier, Injection Benchmark, Oracle, B1 DEV, `0ff688d`), and **Phase 6 & 6.5** (DEV Error Triage, `AR4` `p90` Tuning, `B0` Baseline, Verifier Stress Test, Sealed TEST Suite at `dev-freeze`).
+Every part explains concepts from zero—no prior knowledge of git internals, Docker, Pydantic, tree-sitter, graph algorithms, static analysis, Semgrep, LLM engineering, prompt injection, LangGraph, concurrency, scoring formulas, evaluation methodology, overfitting/tuning, bootstrap statistics, YAML, HTTP APIs, or `pytest` assumed—and connects every idea directly to the real files you will defend in front of your professor.
 
-> **Important status note:** As of Phase 5 (`0ff688d`), the **deterministic Verifier (`verify_findings_pure`), 48-PR stratified mutation benchmark + independent oracle (`eval/`), resumable runner (`results.jsonl`, TEST `--final` guard), and B1 DEV baseline (`175` default unit tests)** are built and recorded. Phase 6 metric fixes, DEV-only `AR4` tuning, and the sealed TEST split run belong to Phase 6 (built separately). Where documentation (`docs/PROJECT_SPEC.md`, `docs/EVALUATION.md`) differs from the actual code, each part flags them explicitly.
+> **Important status note:** As of Phase 6.5 (frozen code tag `dev-freeze` `f1cd496b` + committed TEST results), the **t.TYPE_CHECKING bug fix, DEV-only `AR4` `p90` gate, `B0` diff-only baseline, 30-case Verifier stress test, and single-use sealed TEST suite (`eval/datasets/test_runs.jsonl`, `eval/results/final_summary.md`)** are complete and recorded. Where documentation (`docs/PROJECT_SPEC.md`, `docs/EVALUATION.md`) differs from the actual code, each part flags them explicitly.
 
 ---
 
@@ -44,8 +44,13 @@ Each file is designed to be read comfortably in **20–30 minutes**, including r
 | **28** | [28-benchmark-generator-and-manifest.md](28-benchmark-generator-and-manifest.md) | `eval/make_injections.py` Git plumbing (`2026-12-01` SHAs), leaf sampling, 4 host repos, 48-item manifest table, and oracle hand exercise | 25 min |
 | **29** | [29-metrics-and-runner.md](29-metrics-and-runner.md) | Micro vs Macro F1, `hit@3`, verdict accuracy trap, Mann-Whitney `ROC-AUC`, 1,000-resample bootstrap CIs, resumable runner, and `--final` TEST guard | 30 min |
 | **30** | [30-results-and-honest-limits.md](30-results-and-honest-limits.md) | Reading B1 DEV (`0.595` micro vs `0.836` macro), 3 FNs & `10` `AR4` FPs, open Flask cycle question, 5-min presentation, and top 5 defense Q&A | 30 min |
+| **31** | [31-error-triage-and-the-detector-bug.md](31-error-triage-and-the-detector-bug.md) | DEV error triage (4 classes), `t.TYPE_CHECKING` Flask detector bug vs `oracle.py`, fixed chain matcher, and `Macro F1` `0.836 -> 0.967` jump | 25 min |
+| **32** | [32-metric-protocol-and-tuning.md](32-metric-protocol-and-tuning.md) | Overfitting & forking paths, Final protocol (`other` row, cluster recall, advisory `AR4`), 3 DEV candidates, and `p90` gate (`FP/neg` `0.500 -> 0.000`) | 25 min |
+| **33** | [33-baselines-ablations-and-dev-results.md](33-baselines-ablations-and-dev-results.md) | Why `B1 == B3 == A1 == A2` on DEV, naive `B0` diff-only LLM (`0.270` F1), paired bootstrap CIs, and cost/latency trade-offs | 25 min |
+| **34** | [34-test-machinery-and-stress-test.md](34-test-machinery-and-stress-test.md) | One-shot TEST ledger (`test_runs.jsonl`), hash-drift & clean-tree guards, `run_test_suite.sh`, and 30/30 Verifier stress test | 25 min |
+| **35** | [35-final-test-results.md](35-final-test-results.md) | Sealed TEST ledger & results (`0.966` Micro F1 vs `B0` `0.229`), DEV vs TEST (`seaborn-3190` + Semgrep alias), threats, 5-min outline & Q&A | 30 min |
 
-**Total study time:** ~14 hours across 31 focused parts.
+**Total study time:** ~16.5 hours across 36 focused parts.
 
 ---
 
@@ -91,7 +96,7 @@ Every tracked folder and file currently in `pr-review-orchestrator/` (excluding 
 - `docs/PROJECT_SPEC.md` — Technical specification: taxonomy, LangGraph workflow, data schemas, scoring formula, and sandbox rules.
 - `docs/ROADMAP.md` — 2-week schedule (`2026-12-02` to `2026-12-14`) with exit tests and scope-cut priorities.
 - `docs/SETUP.md` — WSL2 Ubuntu, virtual environment, Ollama, Docker, and `.env` setup guide.
-- `docs/learn/` — This 31-part study guide (`00-index.md` through `30-results-and-honest-limits.md`).
+- `docs/learn/` — This 36-part study guide (`00-index.md` through `35-final-test-results.md`).
 
 ### `rules/` — Vendored Offline Security Rules
 - `rules/python_security.yaml` — 8 offline Semgrep rules (`py-sql-injection` taint CWE-89, CWE-78, CWE-502, CWE-95, CWE-327, CWE-295) copied into the sandbox image.
@@ -100,17 +105,21 @@ Every tracked folder and file currently in `pr-review-orchestrator/` (excluding 
 - `data/.gitkeep` — Empty marker keeping `data/` tracked in Git while everything inside it is git-ignored.
 - `data/repos/` — Local blobless Git clones (`mwaskom__seaborn`, `pallets__flask`, `psf__requests`, `pytest-dev__pytest`) used for evaluation triples.
 - `data/swe-bench/` — Downloaded SWE-bench metadata (`lite.jsonl`, `lite_summary.json`, `triples.json`) and temporary `.patch` files under `_tmp_worktrees/`.
-- `eval/configs/{b1,b3,a1,a2}.yaml` — Experiment definitions for Tools-Only (`B1`), Full (`B3`), No-Verifier (`A1`), and No-Triage (`A2`).
+- `eval/baselines/b0.py` — Naive diff-only 7B LLM baseline (`<=6000` chars) feeding the same merge/scoring layer.
+- `eval/configs/{b0,b1,b3,a1,a2}.yaml` — Experiment definitions for Naive LLM (`B0`), Tools-Only (`B1`), Full (`B3`), No-Verifier (`A1`), and No-Triage (`A2`).
 - `eval/datasets/.gitkeep` — Empty marker keeping `eval/datasets/` tracked in Git.
 - `eval/datasets/arch/{flask,requests,seaborn,toy}.yaml` — 4-layer architecture models for the 4 benchmark host repositories.
-- `eval/datasets/injection_manifest.json` — Frozen 48-PR stratified manifest (`24` DEV, `24` TEST, `seed=42`, `40%` `SEC_sast` circularity controls).
+- `eval/datasets/injection_manifest.json` — Frozen 48-PR stratified manifest (`24` DEV, `24` TEST, `seed=42`, `40%` `SEC_sast` circularity controls, hash `e47db9e1bbf74511`).
 - `eval/datasets/swebench_subset.json` — Committed frozen manifest of selected SWE-bench instances (seed 42).
+- `eval/datasets/test_runs.jsonl` — Append-only TEST execution ledger (`started`/`completed` with commit, manifest, and config hashes).
 - `eval/make_injections.py` — Deterministic Git-plumbing mutation injector creating `inj/<id>` branches and resampling against `eval/oracle.py`.
-- `eval/metrics.py` — Pure classification (`P`/`R`/`F1`), `hit@3`, `verdict_accuracy`, `ROC-AUC`, `bootstrap_ci`, `paired_bootstrap_diff`, and `jaccard_stability`.
+- `eval/metrics.py` — Pure classification (`P`/`R`/`F1` + `other` row + cluster recall), `hit@3`, `verdict_accuracy`, `ROC-AUC`, `bootstrap_ci`, `paired_bootstrap_diff`, and `jaccard_stability`.
 - `eval/oracle.py` — Import-guarded independent mutation validator using `ast`, `tree-sitter`, and `networkx`.
-- `eval/report.py` — Generates `eval/results/*.{json,md}` headline summaries, per-type tables, and FN/FP dumps.
-- `eval/results/b1_tools_only_dev.{json,md}` — Recorded `B1` DEV-split baseline metrics (`0ff688d`, `24` examples, `0` errors).
-- `eval/run_benchmark.py` — Crash-resumable runner (`results.jsonl`, `run_config.yaml`, `--final` TEST ledger lock).
+- `eval/report.py` — Generates `eval/results/*.{json,md}` headline summaries, paired tables, DEV-vs-TEST comparisons, and FN/FP dumps.
+- `eval/results/{b0,b1,b3,a1,a2}*_{dev,test}.{json,md}` — Recorded DEV and sealed TEST per-config metrics, `summary.{json,md}`, `final_summary.{json,md}`, and `verifier_stress.{json,md}`.
+- `eval/run_benchmark.py` — Crash-resumable runner (`results.jsonl`, `run_config.yaml`, clean-tree guard, and hash-verified `--final` TEST ledger lock).
+- `eval/run_test_suite.sh` — Ordered one-shot TEST launcher (`b1, a2, a1, b3, b0`) with `--dry-run` and 3072 MB RAM check before LLM configs.
+- `eval/stress_verifier.py` — Deterministic 30-tamper Verifier fault-rejection benchmark (`line +20`, wrong module, wrong rule, wrong file).
 
 ### `scripts/` — Standalone Helper Scripts
 - `scripts/download_datasets.py` — CLI utility to download SWE-bench/CodeReviewer, clone repos, and generate `triples.json`.
@@ -164,6 +173,7 @@ Every tracked folder and file currently in `pr-review-orchestrator/` (excluding 
 ### `tests/` — Automated Test Suite
 - `tests/conftest.py` — Session-scoped `toy_repo` fixture building `myapp` once per `pytest` run in a temporary directory.
 - `tests/fixtures/toy_repo.py` — Deterministic generator for `myapp`: 10 base commits, 13 PR branches (`regress/*` and `harmless/*`), and `expected.json`.
+- `tests/test_b0_and_test_guard.py` — Unit tests for `B0` diff-only baseline and Phase 6.5 ledger resume/refuse, clean-tree guard, and simulated crash recovery.
 - `tests/test_cli.py` — Tests `prreview ingest` and `python -m prreview` CLI commands using `CliRunner` and a real subprocess call.
 - `tests/test_config_budget.py` — Tests `.env` parsing, invalid setting rejection, and `BudgetGuard` limits.
 - `tests/test_debt_agent.py` — Unit tests for `lizard` complexity, `ClassSpan` qualification, `p90`/`p95` thresholds, and `DEBT_untested`.
@@ -195,10 +205,10 @@ Every tracked folder and file currently in `pr-review-orchestrator/` (excluding 
 Imagine a pull request (PR) as a proposed edit to a house's plumbing and wiring.
 Before approving the edit, you want inspectors to compare the **old blueprint** (`base` commit) against the **new blueprint** (`head` commit)—without ever letting unknown code run on your own computer.
 
-Here is the whole story in two parts: **what runs today (Phases 1–5 at `0ff688d`)** and **what Phase 6 adds next (metric fixes, DEV tuning, and TEST runs)**.
+Here is the whole story across **Phases 1–6.5 (`dev-freeze` + committed TEST results)**:
 
 ```
-TODAY (Phases 1, 1.5, 2, 3, 4 & 5 — Built & Tested at 0ff688d)
+PHASES 1 to 6.5 (Built, Tuned on DEV Only, and Sealed on TEST)
 ==========================================================================
 [Local Git Repo] + base_sha + head_sha
        |
@@ -210,7 +220,7 @@ TODAY (Phases 1, 1.5, 2, 3, 4 & 5 — Built & Tested at 0ff688d)
 | Ephemeral Docker Container (--network none, --read-only, uid 10001)    |
 |   /work/base (ro)  &  /work/head (ro)  &  /work/architecture.yaml (ro) |
 |   stdin: PRContext / SandboxEnvelope  --->  sandbox_entry.py  -> JSON  |
-|     - `selftest`   (9 checks)  |  - `dependency` (AR1/2/3/4/6)         |
+|     - `selftest`   (9 checks)  |  - `dependency` (AR1/2/3/4/6 + p90)   |
 |     - `debt` (lizard + p90/95) |  - `security` (Semgrep x2 + secrets)  |
 |     - `verify` (`ast`, single-rule `semgrep`, `radon` re-checks)       |
 +------------------------------------------------------------------------+
@@ -222,28 +232,19 @@ TODAY (Phases 1, 1.5, 2, 3, 4 & 5 — Built & Tested at 0ff688d)
        v  (6) `synthesize` (dedupe -> cluster -> rank -> score/verdict by code
                             -> top-8 guarded summary/template -> render Markdown)
        |
-       v  outputs in `reports/<head[:12]>/` + `eval/` benchmark suite (48 PRs)
-          `final.json` + `report.md` + `trace.jsonl` (9 lines)
-
-
-COMING NEXT (Phase 6 — Built Separately)
-==========================================================================
-- Reconcile per-type vs micro FP reporting & resolve 2 open Flask cases
-- Tune `AR4` strictly on DEV, then run `B1`/`B3`/`A1`/`A2` ONCE on sealed TEST
+       v  outputs in `reports/<head[:12]>/` + `eval/` benchmark (48 PRs)
+          DEV triage -> `t.TYPE_CHECKING` fix + `AR4` p90 gate -> tag `dev-freeze`
+          -> 1x sealed TEST suite (`b1, a2, a1, b3, b0`) in `final_summary.md`
 ```
 
-### Part A: What happens today when you run `prreview review` (or evaluate `eval/`)
+### What happens when you run `prreview review` and evaluate `eval/`
 
 1. **You give the CLI three inputs:** a local repository path (`--repo`), a base commit (`--base`), and a head commit (`--head`). `cli.py` validates `base`, resolves `head`, and configures `_DynamicStderr` so `STDOUT` carries only Markdown or `--json`.
 2. **Ingestion (`ingest`) + Planner (`plan`):** Git creates hardened detached worktrees (`base` and `head`), computes `-M -z`/`-U0` diffs, filters binaries/huge/symlink files into `PRContext`, and `plan_node` runs all 3 analysts (or skips `dependency`/`debt` on docs/config/build PRs).
 3. **Parallel Sandboxed Analysts (`dependency | debt | security`):** LangGraph fans out all three threads gated by `Semaphore(SANDBOX_MAX_PARALLEL=2)` inside `--network none` Docker containers (or `--mode none`). Unhandled analyst crashes convert cleanly to `"failed"` `AgentReport`s via `@traced(..., agent=...)`.
 4. **Join + Host Enrich + Deterministic Verify:** `join` waits for all 3, sorts reports into `enriched_reports`, and builds honest notices. `enrich` runs host `explain` (`<=8`) and `triage` (`<=3` `SEC_sast`) under one shared `BudgetGuard`. `verify_node` then sends up to `5` verifiable findings (`AR1`/`AR2`/`AR6`/`SEC_sast`/`DEBT_complexity`) inside `SandboxEnvelope` to independent tools (`ast`, single-rule `semgrep`, `radon`), keeping `confirmed`, downgrading `inconclusive` by 1 tier, and dropping `contradicted` (never dropping on container error).
 5. **Code-Owned Merge, Scoring & Report (`synthesize`):** `merge.py` deduplicates overlapping hits and collapses shared-edge `AR1`/`AR2` cascades; `scoring.py` computes `0–100` impact and verdict purely in code; `synthesizer.py` generates a 3–5 sentence summary (with explicit 3-sentence prompt rules + `template_summary()` fallback); `render.py` outputs secret-redacted `report.md`, `final.json`, and 9-line `trace.jsonl`. Exit code is `0` even on `"block"`.
-6. **Non-Circular Evaluation (`eval/`):** `make_injections.py` + `oracle.py` build 48 stratified PRs (`24` DEV / `24` TEST) across `flask`, `requests`, `seaborn`, and `toy` (including 40% `SEC_sast` circularity controls), while `run_benchmark.py` runs `B1` (`0ff688d`), `B3`, `A1`, and `A2` with crash-resumable logs and a `--final` TEST lock.
-
-### Part B: What happens next in Phase 6
-
-1. **Metric Fixes, DEV Tuning & Sealed TEST Run:** Reconcile the Per-Type FP table with Micro F1 (`extra_fp`), investigate the 2 open Flask `resolve.py` vs `oracle.py` cycle questions, tune `AR4` strictly on DEV, and run each final configuration (`B1`, `B3`, `A1`, `A2`) once on TEST.
+6. **Non-Circular Evaluation (`eval/`):** `make_injections.py` + `oracle.py` build 48 stratified PRs (`24` DEV / `24` TEST) across `flask`, `requests`, `seaborn`, and `toy` (including 40% `SEC_sast` circularity controls). DEV triage exposed the `t.TYPE_CHECKING` bug (`Macro F1` `0.836 -> 0.967`) and validated 1 DEV-only `AR4` `p90` tuning change (`FP/neg` `0.500 -> 0.000`). At tag `dev-freeze`, `run_test_suite.sh` ran `b1`, `a2`, `a1`, `b3`, and naive `b0` once on TEST (`0.966` vs `0.229` Micro F1), locked permanently in `eval/datasets/test_runs.jsonl`.
 
 ---
 

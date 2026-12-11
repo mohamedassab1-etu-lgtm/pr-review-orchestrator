@@ -7,8 +7,9 @@ Use this file as your quick reference while coding and right before your defense
 ## 1. Alphabetical Glossary (One Line Each)
 
 - **`addopts`**: Default command-line flags (`-q -m 'not integration and not docker'`) configured in `pyproject.toml` for every `pytest` run.
-- **Ablation (`A1`, `A2`)**: Controlled experiment disabling one component (`A1`: no verifier; `A2`: no LLM triage) relative to full `B3` to isolate its contribution.
-- **Agent vs workflow**: Spectrum from fixed code-directed pipelines (`workflow`, low autonomy) to LLM-planned tool loops (`agent`); our Phase 4–5 graph is a low-autonomy agentic workflow.
+- **Ablation (`A1`, `A2`)**: Controlled experiment disabling one component (`A1`: no verifier; `A2`: no LLM triage) relative to full `B3` to isolate its contribution (on DEV/TEST both tied `B1`).
+- **Agent vs workflow**: Spectrum from fixed code-directed pipelines (`workflow`, low autonomy) to LLM-planned tool loops (`agent`); our Phase 4–6 graph is a low-autonomy agentic workflow.
+- **Alias (`t.TYPE_CHECKING` / `from ... as ...`)**: Alternate module/symbol name in Python imports; `parse.py` matches any identifier chain ending in `.TYPE_CHECKING`, and Semgrep resolves `from subprocess import run as exec_cmd`.
 - **Ancestor (Git)**: A commit `A` reachable by walking backward through parent commits from `B` (verified with `git merge-base --is-ancestor`).
 - **`ancestors` vs `descendants` (NetworkX)**: With `u -> v` meaning "`u` imports `v`", `nx.ancestors(g, v)` are modules depending on `v` (blast radius), while `nx.descendants(g, u)` are modules `u` imports.
 - **`Annotated`**: Python typing wrapper (`Annotated[T, meta]`) used in `ReviewState` to attach LangGraph's `operator.add` reducer to `reports`.
@@ -28,6 +29,7 @@ Use this file as your quick reference while coding and right before your defense
 - **`--cap-drop ALL` / `no-new-privileges`**: Docker security flags stripping all Linux kernel capabilities and blocking privilege escalation inside the sandbox.
 - **Circularity & Circularity control**: Trap of judging a tool with labels it helped pick; mitigated by `test_import_independence_guard` and 40% `SEC_sast` templates (`ctrl_sast_os_popen`) Semgrep misses by design.
 - **`ClassSpan`**: `(start_line, end_line, "Outer::Inner")` interval built by `tree-sitter` in `complexity.py` to restore class names onto `lizard`'s flat method names.
+- **Clean tree guard**: Preflight check in `run_benchmark.py` refusing `--final` TEST runs if any tracked or untracked file outside `reports/`, `eval/results/`, or `test_runs.jsonl` is dirty.
 - **Closure**: An inner function that remembers variables from its enclosing function (how `@traced(...)` remembers `node_name` and `agent`).
 - **Cluster (`cluster_by_root_edge`)**: Union-Find grouping that collapses multiple architectural findings sharing one root import edge under the single highest-priority finding.
 - **Commit (Git)**: Immutable snapshot of repository files, metadata (author, date), and parent commit pointer(s).
@@ -48,8 +50,10 @@ Use this file as your quick reference while coding and right before your defense
 - **Dedupe (`dedupe_findings`)**: Deterministic merge collapsing findings sharing the same path, category family, and overlapping lines while keeping max confidence and merging evidence.
 - **Degraded mode**: Running `analyze_dependencies` without `architecture.yaml` (`degraded_mode=1.0`); skips `AR2`/`AR6` while still checking `AR1`, `AR3`, and `AR4`.
 - **Detached `HEAD`**: Git checkout pointing directly to a commit SHA rather than a branch name (used for worktrees).
+- **Detector bug**: Flaw in our own analysis logic (such as `parse.py` missing `t.TYPE_CHECKING` in Flask) rather than a benchmark label bug or genuine model limit.
 - **Deterministic / Determinism**: Always producing identical outputs (SHAs with fixed `2026-12-01` dates, finding IDs, sorted lists) given identical inputs and seed.
-- **DEV / TEST split**: Stratified 50/50 benchmark split (`24` DEV for diagnosis/tuning, `24` sealed TEST unlocked once per final config).
+- **`dev-freeze`**: Git tag (`f1cd496b`) marking the clean, frozen repository snapshot evaluated once by all five configurations on the sealed TEST split.
+- **DEV / TEST split**: Stratified 50/50 benchmark split (`24` DEV for diagnosis/tuning, `24` sealed TEST unlocked once at `dev-freeze`).
 - **Digest pinning (`@sha256:...`)**: Locking a Docker base image by its exact cryptographic SHA-256 hash instead of a mutable tag.
 - **Directed graph (`DiGraph`)**: Graph of nodes connected by one-way arrows (`u -> v` means "`u` imports `v`").
 - **Docker container**: A live, isolated Linux process instance created from a Docker image (`--rm` deletes it on exit).
@@ -57,12 +61,15 @@ Use this file as your quick reference while coding and right before your defense
 - **`.dockerignore`**: Deny-by-default whitelist (`*`, `!src/`, `!docker/`, `!rules/`) keeping `.env`, `.git`, and `data/` out of `docker build`.
 - **`dotenv_values()`**: `python-dotenv` function reading `.env` into a Python dict without mutating process-wide `os.environ` (unlike `load_dotenv()`).
 - **Downgrade-only policy**: Rule in `triage.py` allowing the LLM only to downgrade a `SEC_sast` finding to `"info"` (`false_positive`), never to raise severity.
+- **Drift (hash drift)**: Mismatch between a crashed TEST run's recorded `(git_commit, manifest_hash, config_hash)` and the current run, causing the ledger guard to refuse resumption.
+- **Dry run (`--dry-run`)**: Flag on `eval/run_test_suite.sh` printing the exact 5 TEST commands and guards without writing any results or touching the ledger.
 - **Dynamic import**: Runtime import calls like `__import__` or `importlib.import_module`—counted by `parse.py`, never executed or guessed as edges.
 - **Editable install (`pip install -e`)**: Installs `prreview` as a live link to `src/` so code edits take effect immediately without reinstalling.
 - **Edge (LangGraph)**: Transition arrow between nodes (`add_edge`), including list fan-in edges (`["dependency", "debt", "security"] -> "join"`).
 - **Ellipsis (`...`) (Semgrep)**: Semgrep wildcard matching zero or more arbitrary statements or arguments between pattern tokens.
 - **Ephemeral container**: Short-lived container (`--rm`) created for one analyser call and destroyed immediately afterward.
 - **Envelope (`SandboxEnvelope`)**: Typed stdin JSON wrapper `{"pr": PRContext, "payload": ...}` (`extra="forbid"`, `<=2 MB`) passing verifier candidates into the sandbox.
+- **Error triage**: Systematically classifying benchmark misses into detector bugs, oracle/label bugs, metric-definition issues, or real limitations before tuning.
 - **Exit code**: Integer returned to the shell (`0` = success, `1` = handled failure, `2` = CLI usage error, `124` = `SIGALRM` timeout).
 - **`extra="forbid"`**: Pydantic `ConfigDict` setting rejecting unknown/misspelled keys in YAML/JSON schemas instead of ignoring typos.
 - **`F1` score**: Harmonic mean of Precision and Recall (`2*P*R / (P+R)`), punishing low values on either side.
@@ -78,6 +85,7 @@ Use this file as your quick reference while coding and right before your defense
 - **Fixture (`pytest`)**: Reusable test setup function (`toy_repo`, `tmp_path`, `tmp_path_factory`) injected via test function arguments.
 - **Flat layout vs `src` layout**: Packages sitting directly under `.` (`["."]`) vs inside `src/` (`["src"]`), auto-detected by `default_source_roots`.
 - **Fork bomb**: Denial-of-service attack spawning endless processes; blocked inside Docker by `--pids-limit 256`.
+- **Forking paths (garden of)**: Trying multiple undocumented tweaks after seeing DEV results without pre-registration, turning noise into illusory gains.
 - **`functools.wraps`**: Decorator helper copying the wrapped function's original name and docstring onto `wrapper`.
 - **`.gitignore`**: Lists untracked files/folders (`.env`, `data/`, `.cache/`, `reports/`) that Git must never commit.
 - **Ground truth / Label**: Known defect (`category`, `file`, `edge`) planted during benchmark construction rather than guessed by our detectors.
@@ -98,7 +106,7 @@ Use this file as your quick reference while coding and right before your defense
 - **LangGraph**: Workflow orchestration framework chosen in **D2** for fixed-graph parallel fan-out, reducers, and bounded loops.
 - **Layer (architecture vs Docker)**: Either an ordered software tier (`interface` -> `application` -> `domain` -> `infrastructure`, matched via longest prefix) or a cached step in `Dockerfile.sandbox`.
 - **Lazy import**: Import inside a function or `lambda` body (`lazy=True`), deferred until that function runs.
-- **Leakage (data leakage) & Ledger (`test_runs.jsonl`)**: Tuning on sealed TEST data (`leakage`) vs our single-run append-only log blocking duplicate `--final` TEST runs (`ledger`).
+- **Leakage (data leakage) & Ledger (`test_runs.jsonl`)**: Tuning on sealed TEST data (`leakage`) vs our single-run append-only log tracking `started`/`completed` hashes and blocking reruns (`ledger`).
 - **`Literal`**: Typing construct restricting a field to an exact fixed set of strings (e.g., `Literal["A", "M", "D", "R"]`).
 - **`LLMCache` / `LLMError`**: Disk cache keyed by SHA-256 of `(model, system, user, params, json_schema)`, and the non-retried transport/server exception.
 - **Longest-prefix resolution**: Testing `a.b.c` before `a.b` (or longest module prefix in `layer_index`) to find the most specific indexed module/layer.
@@ -121,11 +129,14 @@ Use this file as your quick reference while coding and right before your defense
 - **`operator.add`**: Python `+` function used as LangGraph's list-concatenation reducer on `ReviewState.reports`.
 - **Option / Path injection**: Sneaking CLI flags (`--output=x`) or `../` escapes via untrusted SHAs/filenames; blocked by `validate_sha` and `safe_resolve_in_worktree`.
 - **Oracle (`eval/oracle.py`)**: Independent `ast` + `tree-sitter` + `networkx` validator ensuring each benchmark mutation creates one valid, unambiguous fault.
+- **Overfitting to validation data**: Tuning rules so tightly to DEV quirks that DEV scores look inflated (`FP/neg 0.000`) while TEST drops back (`0.100`).
 - **Package-init cycle**: Import loop contained inside one package subtree including its `__init__.py`; given `confidence=0.70` and `severity="medium"`.
-- **Paired comparison (`paired_bootstrap_diff`)**: Resampling identical `example.id` indices across Config A and Config B to remove PR-difficulty variance.
+- **Paired comparison (`paired_bootstrap_diff`)**: Resampling identical `example.id` indices across Config A and Config B to remove PR-difficulty variance (`B3 - B0` = `+0.737` TEST Micro F1).
 - **Partial result (Invariant 6)**: Returning a review with available findings plus a failed/partial analyst notice instead of crashing when one tool fails.
 - **Payload (`VerifyPayload`)**: Size-capped (`1 MB`), path-validated JSON list of top-5 verifiable findings sent via `SandboxEnvelope`.
-- **Percentile (`p50` / `p90` / `p95`)**: Interpolated quantile cutoffs used for repo-relative complexity (`p90`/`p95`) and evaluation latencies (`p50=3.75s`, `p95=4.45s`).
+- **Percentile (`p50` / `p90` / `p95`)**: Interpolated quantile cutoffs used for repo-relative complexity (`p90`/`p95`) and evaluation latencies.
+- **Percentile gate (`p90` gate)**: Phase 6 `AR4` rule requiring `blast_ratio > 0.30` AND `blast_ratio >= base_p90` (when `len(g_base) >= 5`), dropping DEV `FP/neg` from `0.500` to `0.000`.
+- **Phantom edge**: False runtime import edge emitted because `parse.py` failed to treat `t.TYPE_CHECKING` as type-only, causing a false `AR1` cycle in Flask.
 - **`Popen` + `selectors`**: Non-blocking incremental subprocess reader in `sandbox.py` enforcing `5 MB` stdout / `256 KB` stderr caps in real time.
 - **`PRContext` / `AgentReport` / `Finding` / `FinalReview`**: Core Pydantic v2 data contracts in `schemas.py` connecting every pipeline stage.
 - **Precision & Recall**: Alert purity `TP / (TP + FP)` (`precision`) vs defect coverage `TP / (TP + FN)` (`recall`).
@@ -138,6 +149,7 @@ Use this file as your quick reference while coding and right before your defense
 - **Qualified name (`Class::method`)**: Disambiguated function identifier (`Class::method#2` on duplicate names) built from `tree-sitter` `ClassSpan`s.
 - **`radon` / `lizard`**: Static code-complexity calculators (`lizard` computes per-function CCN, NLOC, and parameters in `complexity.py`).
 - **Redaction (`first4****`)**: Masking secret literals to their first 4 chars + `****` (plus length and SHA-256 prefix) before storing evidence or building prompts.
+- **Regression to the mean**: Expected slight drop when moving from a tuned DEV split (`FP/neg 0.000`) to unseen TEST PRs (`FP/neg 0.100` on `seaborn-3190`).
 - **`recursion_limit`**: LangGraph runtime circuit breaker (`config={"recursion_limit": 25}` on `.invoke()`) bounding maximum graph supersteps.
 - **Reducer (`operator.add`)**: Merge function attached to a LangGraph state key (`Annotated[list[AgentReport], operator.add]`) so parallel nodes append instead of overwriting.
 - **Reflection (Ch. 2 external feedback)**: Checking initial output against external evidence (`verify_findings_pure`) rather than self-critique by the same generator.
@@ -157,6 +169,7 @@ Use this file as your quick reference while coding and right before your defense
 - **Saturating transform (`1 - exp(-total/k)`)**: Exponential curve in `scoring.py` mapping unbounded total risk into `[0, 100]` with diminishing returns on minor spam.
 - **SCC (Strongly Connected Component)**: Maximal group of graph nodes where every node reaches every other node (`len(scc) > 1` indicates a cycle).
 - **Seed (`seed=42`)**: Deterministic PRNG initializer controlling benchmark sampling, stratified splitting, and bootstrap resamples.
+- **Selection rule**: Rule frozen *before* DEV tuning (`minimize FP/neg without hurting any labeled type recall or 13 toy exit tests; <=3 changes, no per-repo constants`).
 - **`Semaphore` (`SANDBOX_MAX_PARALLEL`)**: Thread limiter (`threading.Semaphore(2)`) capping concurrent Docker containers so WSL stays within RAM limits.
 - **`Semgrep`**: Offline static security scanner running inside the sandbox against 8 vendored YAML rules in `rules/python_security.yaml`.
 - **SHA / SHA-256**: Git commit identifier (160-bit hex) and cryptographic hash function used for finding IDs, cache keys, secret hashes, and sandbox hashes.
@@ -165,6 +178,7 @@ Use this file as your quick reference while coding and right before your defense
 - **`src` layout**: Placing package code inside `src/prreview/` so tests only import the properly installed package.
 - **State (LangGraph)**: Shared `ReviewState` dictionary where each node reads needed inputs and returns only the partial keys it updates.
 - **`STDOUT` vs `STDERR`**: Separate output streams—`STDOUT` carries Markdown or `--json` (`_DynamicStderr` keeps `STDERR` safe across `CliRunner` runs).
+- **Stress test (Verifier, `stress_verifier.py`)**: Deterministic 30-tamper evaluation showing Verifier drops `30/30` corrupted findings (`+20` line, wrong module/rule/file) while `A1` keeps `100%`.
 - **Stratification (`_stratified_split`)**: Splitting examples 50/50 within each `kind` and `SEC_sast_control` stratum (`<=1` balance) before assigning DEV/TEST.
 - **Structured output (`format`)**: Passing a Pydantic JSON schema to Ollama's `/api/chat` `"format"` field to constrain generated JSON.
 - **Supervisor topology**: Star-shaped orchestration pattern (`plan` fanning out to parallel workers into `join -> synthesize`), avoiding $n(n-1)/2$ mesh channels.
@@ -195,7 +209,7 @@ Use this file as your quick reference while coding and right before your defense
 - **Witness path (`shortest_path`)**: Shortest closed cycle loop `nx.shortest_path(g_head, v, u) + [v]` stored as `AR1` evidence.
 - **Workflow (fixed graph)**: Deterministic code-defined sequence of stages (`build_graph`), trading LLM autonomy for predictability and bounded cost.
 - **Worktree (`git worktree`)**: Separate checked-out folder attached to the same `.git` database so `base` and `head` sit side-by-side.
-- **Zero-shot (`B0`)**: Baseline feeding raw PR diff directly to an LLM with zero static-analysis tools or graph context.
+- **Zero-shot (`B0`)**: Baseline (`eval/baselines/b0.py`) feeding up to 6,000 chars of raw PR diff to the 7B LLM (`0.229` TEST Micro F1 vs `0.966` for `B3`).
 - **Zero-token path**: Optimization skipping LLM calls completely when deterministic tools find zero candidates.
 
 ---
@@ -255,6 +269,11 @@ curl http://localhost:11434/api/tags
 
 # Check dataset & SWE-bench triple status
 python3 scripts/download_datasets.py check
+
+# Preview (never run) the sealed TEST suite & inspect committed final results
+bash eval/run_test_suite.sh --dry-run
+cat eval/datasets/test_runs.jsonl
+sed -n '1,30p' eval/results/final_summary.md
 ```
 
 ---
@@ -307,12 +326,13 @@ python3 scripts/download_datasets.py check
                                       |
                                       v
 +-----------------------------------------------------------------------------+
-| VERIFICATION, BENCHMARK & STATISTICAL EVALUATION (Phase 5b-5c)              |
+| VERIFICATION, BENCHMARK & STATISTICAL EVALUATION (Phases 5b–6.5, `dev-freeze`)  |
 |  tests/fixtures/toy_repo.py (10 base commits, 13 branches, expected.json)   |
 |  eval/make_injections.py + oracle.py -> 48 PRs (24 DEV / 24 TEST, seed 42)  |
-|  eval/run_benchmark.py -> B1/B3/A1/A2 (`results.jsonl`, `--final` TEST lock)|
-|  eval/metrics.py -> Micro/Macro F1, ROC-AUC, 1000x paired bootstrap CIs     |
-|  pytest -q (175 fast offline) | pytest -m docker | pytest -m integration    |
+|  DEV triage -> t.TYPE_CHECKING fix + AR4 p90 gate + 30/30 verifier stress   |
+|  eval/run_test_suite.sh -> B1/A2/A1/B3/B0 sealed 1x TEST (`test_runs.jsonl`) |
+|  eval/metrics.py -> Micro/Macro F1 (0.966 vs B0 0.229), 1000x paired CIs    |
+|  pytest -q (fast offline suite) | pytest -m docker | pytest -m integration   |
 +-----------------------------------------------------------------------------+
 ```
 
