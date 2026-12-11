@@ -1,0 +1,166 @@
+{
+  "run_id": "a1_no_verify_test",
+  "summary": {
+    "n_examples": 24,
+    "n_errors": 0,
+    "per_category": {
+      "AR1_cycle": {
+        "tp": 3.0,
+        "fp": 0.0,
+        "fn": 0.0,
+        "precision": 1.0,
+        "recall": 1.0,
+        "f1": 1.0,
+        "cluster_tp": 3.0,
+        "cluster_recall": 1.0
+      },
+      "AR2_layer_violation": {
+        "tp": 2.0,
+        "fp": 0.0,
+        "fn": 0.0,
+        "precision": 1.0,
+        "recall": 1.0,
+        "f1": 1.0,
+        "cluster_tp": 2.0,
+        "cluster_recall": 1.0
+      },
+      "AR3_coupling": {
+        "tp": 2.0,
+        "fp": 0.0,
+        "fn": 0.0,
+        "precision": 1.0,
+        "recall": 1.0,
+        "f1": 1.0,
+        "cluster_tp": 2.0,
+        "cluster_recall": 1.0
+      },
+      "AR6_bypass": {
+        "tp": 3.0,
+        "fp": 0.0,
+        "fn": 0.0,
+        "precision": 1.0,
+        "recall": 1.0,
+        "f1": 1.0,
+        "cluster_tp": 3.0,
+        "cluster_recall": 1.0
+      },
+      "SEC_sast": {
+        "tp": 2.0,
+        "fp": 0.0,
+        "fn": 0.0,
+        "precision": 1.0,
+        "recall": 1.0,
+        "f1": 1.0,
+        "cluster_tp": 2.0,
+        "cluster_recall": 1.0
+      },
+      "SEC_secret": {
+        "tp": 2.0,
+        "fp": 0.0,
+        "fn": 0.0,
+        "precision": 1.0,
+        "recall": 1.0,
+        "f1": 1.0,
+        "cluster_tp": 2.0,
+        "cluster_recall": 1.0
+      }
+    },
+    "other": {
+      "tp": 0.0,
+      "fp": 1.0,
+      "fn": 0.0,
+      "by_category": {
+        "AR4_blast_radius": 1
+      }
+    },
+    "micro": {
+      "tp": 14.0,
+      "fp": 1.0,
+      "fn": 0.0,
+      "precision": 0.9333,
+      "recall": 1.0,
+      "f1": 0.9655
+    },
+    "macro": {
+      "precision": 1.0,
+      "recall": 1.0,
+      "f1": 1.0
+    },
+    "cluster_aware_recall": 1.0,
+    "paired_correct_rate": 0.9583,
+    "fp_per_negative": 0.1,
+    "fp_per_negative_advisory_ar4": 0.0,
+    "debt_untested_neg_rate": 1.0,
+    "hit_at_3": 1.0,
+    "verdict_accuracy": 1.0,
+    "verdict_confusion_matrix": {
+      "approve_or_comment": {
+        "approve": 9,
+        "comment": 1
+      },
+      "comment": {
+        "comment": 5
+      },
+      "request_changes": {
+        "block": 2,
+        "request_changes": 7
+      }
+    },
+    "impact_score_auc": 0.9929,
+    "grounding": null,
+    "grounding_rate": null,
+    "cost_latency": {
+      "latency_p50_s": 3.3531,
+      "latency_p95_s": 24.557,
+      "tokens_in": 1096.0,
+      "tokens_out": 81.0,
+      "llm_calls": 2.0
+    },
+    "bootstrap_95ci": {
+      "micro_f1": [
+        0.9655,
+        0.8799,
+        1.0
+      ],
+      "fp_per_negative": [
+        0.1,
+        0.0,
+        0.3002
+      ],
+      "fp_per_negative_advisory_ar4": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "verdict_accuracy": [
+        1.0,
+        1.0,
+        1.0
+      ]
+    }
+  },
+  "errors": {
+    "false_negatives": [],
+    "false_positives": [
+      {
+        "example_id": "gold_mwaskom__seaborn_3190",
+        "split": "test",
+        "kind": "gold_pr",
+        "host": "seaborn",
+        "expected_category": null,
+        "expected_file": "seaborn/_core/scales.py",
+        "verdict": "comment",
+        "impact_score": 18,
+        "fp_findings": [
+          {
+            "id": "AR4_blast_radius:dcd42bef43203166",
+            "category": "AR4_blast_radius",
+            "severity": "medium",
+            "path": "seaborn/_core/scales.py"
+          }
+        ]
+      }
+    ],
+    "verdict_errors": []
+  }
+}

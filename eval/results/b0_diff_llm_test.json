@@ -1,0 +1,696 @@
+{
+  "run_id": "b0_diff_llm_test",
+  "summary": {
+    "n_examples": 24,
+    "n_errors": 0,
+    "per_category": {
+      "AR1_cycle": {
+        "tp": 0.0,
+        "fp": 0.0,
+        "fn": 3.0,
+        "precision": 0.0,
+        "recall": 0.0,
+        "f1": 0.0,
+        "cluster_tp": 0.0,
+        "cluster_recall": 0.0
+      },
+      "AR2_layer_violation": {
+        "tp": 0.0,
+        "fp": 4.0,
+        "fn": 2.0,
+        "precision": 0.0,
+        "recall": 0.0,
+        "f1": 0.0,
+        "cluster_tp": 0.0,
+        "cluster_recall": 0.0
+      },
+      "AR3_coupling": {
+        "tp": 0.0,
+        "fp": 6.0,
+        "fn": 2.0,
+        "precision": 0.0,
+        "recall": 0.0,
+        "f1": 0.0,
+        "cluster_tp": 0.0,
+        "cluster_recall": 0.0
+      },
+      "AR6_bypass": {
+        "tp": 0.0,
+        "fp": 5.0,
+        "fn": 3.0,
+        "precision": 0.0,
+        "recall": 0.0,
+        "f1": 0.0,
+        "cluster_tp": 0.0,
+        "cluster_recall": 0.0
+      },
+      "SEC_sast": {
+        "tp": 2.0,
+        "fp": 2.0,
+        "fn": 0.0,
+        "precision": 0.5,
+        "recall": 1.0,
+        "f1": 0.6667,
+        "cluster_tp": 2.0,
+        "cluster_recall": 1.0
+      },
+      "SEC_secret": {
+        "tp": 2.0,
+        "fp": 0.0,
+        "fn": 0.0,
+        "precision": 1.0,
+        "recall": 1.0,
+        "f1": 1.0,
+        "cluster_tp": 2.0,
+        "cluster_recall": 1.0
+      }
+    },
+    "other": {
+      "tp": 0.0,
+      "fp": 0.0,
+      "fn": 0.0,
+      "by_category": {}
+    },
+    "micro": {
+      "tp": 4.0,
+      "fp": 17.0,
+      "fn": 10.0,
+      "precision": 0.1905,
+      "recall": 0.2857,
+      "f1": 0.2286
+    },
+    "macro": {
+      "precision": 0.25,
+      "recall": 0.3333,
+      "f1": 0.2778
+    },
+    "cluster_aware_recall": 0.2857,
+    "paired_correct_rate": 0.375,
+    "fp_per_negative": 0.8,
+    "fp_per_negative_advisory_ar4": 0.8,
+    "debt_untested_neg_rate": 0.0,
+    "hit_at_3": 0.2857,
+    "verdict_accuracy": 0.7917,
+    "verdict_confusion_matrix": {
+      "approve_or_comment": {
+        "approve": 4,
+        "comment": 5,
+        "request_changes": 1
+      },
+      "comment": {
+        "comment": 2,
+        "request_changes": 3
+      },
+      "request_changes": {
+        "approve": 1,
+        "block": 2,
+        "comment": 3,
+        "request_changes": 3
+      }
+    },
+    "impact_score_auc": 0.6964,
+    "grounding": null,
+    "grounding_rate": null,
+    "cost_latency": {
+      "latency_p50_s": 29.6473,
+      "latency_p95_s": 99.8974,
+      "tokens_in": 8464.0,
+      "tokens_out": 2863.0,
+      "llm_calls": 24.0
+    },
+    "bootstrap_95ci": {
+      "micro_f1": [
+        0.2286,
+        0.0571,
+        0.4444
+      ],
+      "fp_per_negative": [
+        0.8,
+        0.222,
+        1.5
+      ],
+      "fp_per_negative_advisory_ar4": [
+        0.8,
+        0.222,
+        1.5
+      ],
+      "verdict_accuracy": [
+        0.7917,
+        0.624,
+        0.9167
+      ]
+    }
+  },
+  "errors": {
+    "false_negatives": [
+      {
+        "example_id": "ar1_cycle_01_toy",
+        "split": "test",
+        "kind": "AR1_cycle",
+        "host": "toy",
+        "expected_category": "AR1_cycle",
+        "expected_file": "src/myapp/services/orders.py",
+        "expected_edge": [
+          "myapp.services.orders",
+          "myapp.services.notifications"
+        ],
+        "template_id": null,
+        "verdict": "comment",
+        "impact_score": 15,
+        "findings": [
+          {
+            "id": "AR3_coupling:7755c1a3b341e5d4",
+            "category": "AR3_coupling",
+            "severity": "medium",
+            "path": "src/myapp/services/orders.py"
+          }
+        ]
+      },
+      {
+        "example_id": "ar1_cycle_05_requests",
+        "split": "test",
+        "kind": "AR1_cycle",
+        "host": "requests",
+        "expected_category": "AR1_cycle",
+        "expected_file": "requests/sessions.py",
+        "expected_edge": [
+          "requests.sessions",
+          "requests.auth"
+        ],
+        "template_id": null,
+        "verdict": "request_changes",
+        "impact_score": 40,
+        "findings": [
+          {
+            "id": "AR6_bypass:34f43a3a52210221",
+            "category": "AR6_bypass",
+            "severity": "high",
+            "path": "requests/sessions.py"
+          }
+        ]
+      },
+      {
+        "example_id": "ar1_cycle_06_seaborn",
+        "split": "test",
+        "kind": "AR1_cycle",
+        "host": "seaborn",
+        "expected_category": "AR1_cycle",
+        "expected_file": "seaborn/_core/subplots.py",
+        "expected_edge": [
+          "seaborn._core.subplots",
+          "seaborn._core.plot"
+        ],
+        "template_id": null,
+        "verdict": "comment",
+        "impact_score": 20,
+        "findings": [
+          {
+            "id": "AR2_layer_violation:f447025b80627660",
+            "category": "AR2_layer_violation",
+            "severity": "medium",
+            "path": "seaborn/_core/subplots.py"
+          }
+        ]
+      },
+      {
+        "example_id": "ar2_layer_violation_02_flask",
+        "split": "test",
+        "kind": "AR2_layer_violation",
+        "host": "flask",
+        "expected_category": "AR2_layer_violation",
+        "expected_file": "src/flask/scaffold.py",
+        "expected_edge": [
+          "flask.scaffold",
+          "flask.views"
+        ],
+        "template_id": null,
+        "verdict": "comment",
+        "impact_score": 20,
+        "findings": [
+          {
+            "id": "AR2_layer_violation:6bb26142b1a8d240",
+            "category": "AR2_layer_violation",
+            "severity": "medium",
+            "path": "src/flask/scaffold.py"
+          }
+        ]
+      },
+      {
+        "example_id": "ar2_layer_violation_05_seaborn",
+        "split": "test",
+        "kind": "AR2_layer_violation",
+        "host": "seaborn",
+        "expected_category": "AR2_layer_violation",
+        "expected_file": "seaborn/_marks/scatter.py",
+        "expected_edge": [
+          "seaborn._marks.scatter",
+          "seaborn.miscplot"
+        ],
+        "template_id": null,
+        "verdict": "comment",
+        "impact_score": 15,
+        "findings": [
+          {
+            "id": "AR3_coupling:ace436f3c8b31851",
+            "category": "AR3_coupling",
+            "severity": "medium",
+            "path": "seaborn/_marks/scatter.py"
+          }
+        ]
+      },
+      {
+        "example_id": "ar3_coupling_01_flask",
+        "split": "test",
+        "kind": "AR3_coupling",
+        "host": "flask",
+        "expected_category": "AR3_coupling",
+        "expected_file": "src/flask/config.py",
+        "expected_edge": null,
+        "template_id": null,
+        "verdict": "request_changes",
+        "impact_score": 40,
+        "findings": [
+          {
+            "id": "AR2_layer_violation:5f84220de745554b",
+            "category": "AR2_layer_violation",
+            "severity": "high",
+            "path": "src/flask/config.py"
+          }
+        ]
+      },
+      {
+        "example_id": "ar3_coupling_03_requests",
+        "split": "test",
+        "kind": "AR3_coupling",
+        "host": "requests",
+        "expected_category": "AR3_coupling",
+        "expected_file": "requests/_oauth.py",
+        "expected_edge": null,
+        "template_id": null,
+        "verdict": "request_changes",
+        "impact_score": 40,
+        "findings": [
+          {
+            "id": "AR6_bypass:f236fa5460d133ef",
+            "category": "AR6_bypass",
+            "severity": "high",
+            "path": "requests/_oauth.py"
+          }
+        ]
+      },
+      {
+        "example_id": "ar6_bypass_01_toy",
+        "split": "test",
+        "kind": "AR6_bypass",
+        "host": "toy",
+        "expected_category": "AR6_bypass",
+        "expected_file": "src/myapp/api/routes.py",
+        "expected_edge": [
+          "myapp.api.routes",
+          "myapp.db.repository"
+        ],
+        "template_id": null,
+        "verdict": "comment",
+        "impact_score": 15,
+        "findings": [
+          {
+            "id": "AR3_coupling:f0a95d5a3a732589",
+            "category": "AR3_coupling",
+            "severity": "medium",
+            "path": "src/myapp/api/routes.py"
+          }
+        ]
+      },
+      {
+        "example_id": "ar6_bypass_04_requests",
+        "split": "test",
+        "kind": "AR6_bypass",
+        "host": "requests",
+        "expected_category": "AR6_bypass",
+        "expected_file": "requests/async.py",
+        "expected_edge": [
+          "requests.async",
+          "requests.packages.chardet2.hebrewprober"
+        ],
+        "template_id": null,
+        "verdict": "request_changes",
+        "impact_score": 38,
+        "findings": [
+          {
+            "id": "SEC_sast:61ddee5f11bb83c0",
+            "category": "SEC_sast",
+            "severity": "high",
+            "path": "requests/async.py"
+          }
+        ]
+      },
+      {
+        "example_id": "ar6_bypass_05_seaborn",
+        "split": "test",
+        "kind": "AR6_bypass",
+        "host": "seaborn",
+        "expected_category": "AR6_bypass",
+        "expected_file": "seaborn/objects.py",
+        "expected_edge": [
+          "seaborn.objects",
+          "seaborn.utils"
+        ],
+        "template_id": null,
+        "verdict": "approve",
+        "impact_score": 7,
+        "findings": [
+          {
+            "id": "AR6_bypass:ddd81b3027ff1d74",
+            "category": "AR6_bypass",
+            "severity": "low",
+            "path": "seaborn/objects.py"
+          }
+        ]
+      }
+    ],
+    "false_positives": [
+      {
+        "example_id": "ar1_cycle_01_toy",
+        "split": "test",
+        "kind": "AR1_cycle",
+        "host": "toy",
+        "expected_category": "AR1_cycle",
+        "expected_file": "src/myapp/services/orders.py",
+        "verdict": "comment",
+        "impact_score": 15,
+        "fp_findings": [
+          {
+            "id": "AR3_coupling:7755c1a3b341e5d4",
+            "category": "AR3_coupling",
+            "severity": "medium",
+            "path": "src/myapp/services/orders.py"
+          }
+        ]
+      },
+      {
+        "example_id": "ar1_cycle_05_requests",
+        "split": "test",
+        "kind": "AR1_cycle",
+        "host": "requests",
+        "expected_category": "AR1_cycle",
+        "expected_file": "requests/sessions.py",
+        "verdict": "request_changes",
+        "impact_score": 40,
+        "fp_findings": [
+          {
+            "id": "AR6_bypass:34f43a3a52210221",
+            "category": "AR6_bypass",
+            "severity": "high",
+            "path": "requests/sessions.py"
+          }
+        ]
+      },
+      {
+        "example_id": "ar1_cycle_06_seaborn",
+        "split": "test",
+        "kind": "AR1_cycle",
+        "host": "seaborn",
+        "expected_category": "AR1_cycle",
+        "expected_file": "seaborn/_core/subplots.py",
+        "verdict": "comment",
+        "impact_score": 20,
+        "fp_findings": [
+          {
+            "id": "AR2_layer_violation:f447025b80627660",
+            "category": "AR2_layer_violation",
+            "severity": "medium",
+            "path": "seaborn/_core/subplots.py"
+          }
+        ]
+      },
+      {
+        "example_id": "ar2_layer_violation_02_flask",
+        "split": "test",
+        "kind": "AR2_layer_violation",
+        "host": "flask",
+        "expected_category": "AR2_layer_violation",
+        "expected_file": "src/flask/scaffold.py",
+        "verdict": "comment",
+        "impact_score": 20,
+        "fp_findings": [
+          {
+            "id": "AR2_layer_violation:6bb26142b1a8d240",
+            "category": "AR2_layer_violation",
+            "severity": "medium",
+            "path": "src/flask/scaffold.py"
+          }
+        ]
+      },
+      {
+        "example_id": "ar2_layer_violation_05_seaborn",
+        "split": "test",
+        "kind": "AR2_layer_violation",
+        "host": "seaborn",
+        "expected_category": "AR2_layer_violation",
+        "expected_file": "seaborn/_marks/scatter.py",
+        "verdict": "comment",
+        "impact_score": 15,
+        "fp_findings": [
+          {
+            "id": "AR3_coupling:ace436f3c8b31851",
+            "category": "AR3_coupling",
+            "severity": "medium",
+            "path": "seaborn/_marks/scatter.py"
+          }
+        ]
+      },
+      {
+        "example_id": "ar3_coupling_01_flask",
+        "split": "test",
+        "kind": "AR3_coupling",
+        "host": "flask",
+        "expected_category": "AR3_coupling",
+        "expected_file": "src/flask/config.py",
+        "verdict": "request_changes",
+        "impact_score": 40,
+        "fp_findings": [
+          {
+            "id": "AR2_layer_violation:5f84220de745554b",
+            "category": "AR2_layer_violation",
+            "severity": "high",
+            "path": "src/flask/config.py"
+          }
+        ]
+      },
+      {
+        "example_id": "ar3_coupling_03_requests",
+        "split": "test",
+        "kind": "AR3_coupling",
+        "host": "requests",
+        "expected_category": "AR3_coupling",
+        "expected_file": "requests/_oauth.py",
+        "verdict": "request_changes",
+        "impact_score": 40,
+        "fp_findings": [
+          {
+            "id": "AR6_bypass:f236fa5460d133ef",
+            "category": "AR6_bypass",
+            "severity": "high",
+            "path": "requests/_oauth.py"
+          }
+        ]
+      },
+      {
+        "example_id": "ar6_bypass_01_toy",
+        "split": "test",
+        "kind": "AR6_bypass",
+        "host": "toy",
+        "expected_category": "AR6_bypass",
+        "expected_file": "src/myapp/api/routes.py",
+        "verdict": "comment",
+        "impact_score": 15,
+        "fp_findings": [
+          {
+            "id": "AR3_coupling:f0a95d5a3a732589",
+            "category": "AR3_coupling",
+            "severity": "medium",
+            "path": "src/myapp/api/routes.py"
+          }
+        ]
+      },
+      {
+        "example_id": "ar6_bypass_04_requests",
+        "split": "test",
+        "kind": "AR6_bypass",
+        "host": "requests",
+        "expected_category": "AR6_bypass",
+        "expected_file": "requests/async.py",
+        "verdict": "request_changes",
+        "impact_score": 38,
+        "fp_findings": [
+          {
+            "id": "SEC_sast:61ddee5f11bb83c0",
+            "category": "SEC_sast",
+            "severity": "high",
+            "path": "requests/async.py"
+          }
+        ]
+      },
+      {
+        "example_id": "ctrl_same_layer_03_seaborn",
+        "split": "test",
+        "kind": "ctrl_same_layer_import",
+        "host": "seaborn",
+        "expected_category": null,
+        "expected_file": "seaborn/_marks/bars.py",
+        "verdict": "comment",
+        "impact_score": 15,
+        "fp_findings": [
+          {
+            "id": "AR3_coupling:a975a3a35a3658f5",
+            "category": "AR3_coupling",
+            "severity": "medium",
+            "path": "seaborn/_marks/bars.py"
+          }
+        ]
+      },
+      {
+        "example_id": "gold_mwaskom__seaborn_3190",
+        "split": "test",
+        "kind": "gold_pr",
+        "host": "seaborn",
+        "expected_category": null,
+        "expected_file": "seaborn/_core/scales.py",
+        "verdict": "comment",
+        "impact_score": 20,
+        "fp_findings": [
+          {
+            "id": "AR6_bypass:6685cbf071134485",
+            "category": "AR6_bypass",
+            "severity": "medium",
+            "path": "seaborn/_core/scales.py"
+          }
+        ]
+      },
+      {
+        "example_id": "gold_mwaskom__seaborn_3407",
+        "split": "test",
+        "kind": "gold_pr",
+        "host": "seaborn",
+        "expected_category": null,
+        "expected_file": "seaborn/axisgrid.py",
+        "verdict": "comment",
+        "impact_score": 20,
+        "fp_findings": [
+          {
+            "id": "AR3_coupling:c09c9c6308745de6",
+            "category": "AR3_coupling",
+            "severity": "medium",
+            "path": "seaborn/axisgrid.py"
+          }
+        ]
+      },
+      {
+        "example_id": "gold_pallets__flask_4045",
+        "split": "test",
+        "kind": "gold_pr",
+        "host": "flask",
+        "expected_category": null,
+        "expected_file": "src/flask/blueprints.py",
+        "verdict": "comment",
+        "impact_score": 40,
+        "fp_findings": [
+          {
+            "id": "AR2_layer_violation:2ade3904b20df122",
+            "category": "AR2_layer_violation",
+            "severity": "medium",
+            "path": "src/flask/blueprints.py"
+          },
+          {
+            "id": "AR6_bypass:f3c4267174ca0a33",
+            "category": "AR6_bypass",
+            "severity": "medium",
+            "path": "src/flask/blueprints.py"
+          }
+        ]
+      },
+      {
+        "example_id": "gold_psf__requests_3362",
+        "split": "test",
+        "kind": "gold_pr",
+        "host": "requests",
+        "expected_category": null,
+        "expected_file": "requests/utils.py",
+        "verdict": "request_changes",
+        "impact_score": 59,
+        "fp_findings": [
+          {
+            "id": "AR6_bypass:fb03c8d8b998a579",
+            "category": "AR6_bypass",
+            "severity": "high",
+            "path": "requests/utils.py"
+          },
+          {
+            "id": "SEC_sast:36e4bd212619f6ce",
+            "category": "SEC_sast",
+            "severity": "medium",
+            "path": "requests/utils.py"
+          },
+          {
+            "id": "AR3_coupling:eb5b5663c4e383f1",
+            "category": "AR3_coupling",
+            "severity": "medium",
+            "path": "requests/utils.py"
+          }
+        ]
+      }
+    ],
+    "verdict_errors": [
+      {
+        "example_id": "ar2_layer_violation_02_flask",
+        "split": "test",
+        "kind": "AR2_layer_violation",
+        "host": "flask",
+        "expected_min_verdict": "request_changes",
+        "predicted_verdict": "comment",
+        "impact_score": 20,
+        "template_id": null
+      },
+      {
+        "example_id": "ar2_layer_violation_05_seaborn",
+        "split": "test",
+        "kind": "AR2_layer_violation",
+        "host": "seaborn",
+        "expected_min_verdict": "request_changes",
+        "predicted_verdict": "comment",
+        "impact_score": 15,
+        "template_id": null
+      },
+      {
+        "example_id": "ar6_bypass_01_toy",
+        "split": "test",
+        "kind": "AR6_bypass",
+        "host": "toy",
+        "expected_min_verdict": "request_changes",
+        "predicted_verdict": "comment",
+        "impact_score": 15,
+        "template_id": null
+      },
+      {
+        "example_id": "ar6_bypass_05_seaborn",
+        "split": "test",
+        "kind": "AR6_bypass",
+        "host": "seaborn",
+        "expected_min_verdict": "request_changes",
+        "predicted_verdict": "approve",
+        "impact_score": 7,
+        "template_id": null
+      },
+      {
+        "example_id": "gold_psf__requests_3362",
+        "split": "test",
+        "kind": "gold_pr",
+        "host": "requests",
+        "expected_min_verdict": "approve_or_comment",
+        "predicted_verdict": "request_changes",
+        "impact_score": 59,
+        "template_id": "psf__requests-3362"
+      }
+    ]
+  }
+}

@@ -1,0 +1,803 @@
+{
+  "summaries": {
+    "b1_tools_only_test": {
+      "n_examples": 24,
+      "n_errors": 0,
+      "per_category": {
+        "AR1_cycle": {
+          "tp": 3.0,
+          "fp": 0.0,
+          "fn": 0.0,
+          "precision": 1.0,
+          "recall": 1.0,
+          "f1": 1.0,
+          "cluster_tp": 3.0,
+          "cluster_recall": 1.0
+        },
+        "AR2_layer_violation": {
+          "tp": 2.0,
+          "fp": 0.0,
+          "fn": 0.0,
+          "precision": 1.0,
+          "recall": 1.0,
+          "f1": 1.0,
+          "cluster_tp": 2.0,
+          "cluster_recall": 1.0
+        },
+        "AR3_coupling": {
+          "tp": 2.0,
+          "fp": 0.0,
+          "fn": 0.0,
+          "precision": 1.0,
+          "recall": 1.0,
+          "f1": 1.0,
+          "cluster_tp": 2.0,
+          "cluster_recall": 1.0
+        },
+        "AR6_bypass": {
+          "tp": 3.0,
+          "fp": 0.0,
+          "fn": 0.0,
+          "precision": 1.0,
+          "recall": 1.0,
+          "f1": 1.0,
+          "cluster_tp": 3.0,
+          "cluster_recall": 1.0
+        },
+        "SEC_sast": {
+          "tp": 2.0,
+          "fp": 0.0,
+          "fn": 0.0,
+          "precision": 1.0,
+          "recall": 1.0,
+          "f1": 1.0,
+          "cluster_tp": 2.0,
+          "cluster_recall": 1.0
+        },
+        "SEC_secret": {
+          "tp": 2.0,
+          "fp": 0.0,
+          "fn": 0.0,
+          "precision": 1.0,
+          "recall": 1.0,
+          "f1": 1.0,
+          "cluster_tp": 2.0,
+          "cluster_recall": 1.0
+        }
+      },
+      "other": {
+        "tp": 0.0,
+        "fp": 1.0,
+        "fn": 0.0,
+        "by_category": {
+          "AR4_blast_radius": 1
+        }
+      },
+      "micro": {
+        "tp": 14.0,
+        "fp": 1.0,
+        "fn": 0.0,
+        "precision": 0.9333,
+        "recall": 1.0,
+        "f1": 0.9655
+      },
+      "macro": {
+        "precision": 1.0,
+        "recall": 1.0,
+        "f1": 1.0
+      },
+      "cluster_aware_recall": 1.0,
+      "paired_correct_rate": 0.9583,
+      "fp_per_negative": 0.1,
+      "fp_per_negative_advisory_ar4": 0.0,
+      "debt_untested_neg_rate": 1.0,
+      "hit_at_3": 1.0,
+      "verdict_accuracy": 1.0,
+      "verdict_confusion_matrix": {
+        "approve_or_comment": {
+          "approve": 9,
+          "comment": 1
+        },
+        "comment": {
+          "comment": 5
+        },
+        "request_changes": {
+          "block": 2,
+          "request_changes": 7
+        }
+      },
+      "impact_score_auc": 0.9929,
+      "grounding": null,
+      "grounding_rate": null,
+      "cost_latency": {
+        "latency_p50_s": 3.3253,
+        "latency_p95_s": 4.4459,
+        "tokens_in": 0.0,
+        "tokens_out": 0.0,
+        "llm_calls": 0.0
+      },
+      "bootstrap_95ci": {
+        "micro_f1": [
+          0.9655,
+          0.8799,
+          1.0
+        ],
+        "fp_per_negative": [
+          0.1,
+          0.0,
+          0.3002
+        ],
+        "fp_per_negative_advisory_ar4": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "verdict_accuracy": [
+          1.0,
+          1.0,
+          1.0
+        ]
+      }
+    },
+    "a1_no_verify_test": {
+      "n_examples": 24,
+      "n_errors": 0,
+      "per_category": {
+        "AR1_cycle": {
+          "tp": 3.0,
+          "fp": 0.0,
+          "fn": 0.0,
+          "precision": 1.0,
+          "recall": 1.0,
+          "f1": 1.0,
+          "cluster_tp": 3.0,
+          "cluster_recall": 1.0
+        },
+        "AR2_layer_violation": {
+          "tp": 2.0,
+          "fp": 0.0,
+          "fn": 0.0,
+          "precision": 1.0,
+          "recall": 1.0,
+          "f1": 1.0,
+          "cluster_tp": 2.0,
+          "cluster_recall": 1.0
+        },
+        "AR3_coupling": {
+          "tp": 2.0,
+          "fp": 0.0,
+          "fn": 0.0,
+          "precision": 1.0,
+          "recall": 1.0,
+          "f1": 1.0,
+          "cluster_tp": 2.0,
+          "cluster_recall": 1.0
+        },
+        "AR6_bypass": {
+          "tp": 3.0,
+          "fp": 0.0,
+          "fn": 0.0,
+          "precision": 1.0,
+          "recall": 1.0,
+          "f1": 1.0,
+          "cluster_tp": 3.0,
+          "cluster_recall": 1.0
+        },
+        "SEC_sast": {
+          "tp": 2.0,
+          "fp": 0.0,
+          "fn": 0.0,
+          "precision": 1.0,
+          "recall": 1.0,
+          "f1": 1.0,
+          "cluster_tp": 2.0,
+          "cluster_recall": 1.0
+        },
+        "SEC_secret": {
+          "tp": 2.0,
+          "fp": 0.0,
+          "fn": 0.0,
+          "precision": 1.0,
+          "recall": 1.0,
+          "f1": 1.0,
+          "cluster_tp": 2.0,
+          "cluster_recall": 1.0
+        }
+      },
+      "other": {
+        "tp": 0.0,
+        "fp": 1.0,
+        "fn": 0.0,
+        "by_category": {
+          "AR4_blast_radius": 1
+        }
+      },
+      "micro": {
+        "tp": 14.0,
+        "fp": 1.0,
+        "fn": 0.0,
+        "precision": 0.9333,
+        "recall": 1.0,
+        "f1": 0.9655
+      },
+      "macro": {
+        "precision": 1.0,
+        "recall": 1.0,
+        "f1": 1.0
+      },
+      "cluster_aware_recall": 1.0,
+      "paired_correct_rate": 0.9583,
+      "fp_per_negative": 0.1,
+      "fp_per_negative_advisory_ar4": 0.0,
+      "debt_untested_neg_rate": 1.0,
+      "hit_at_3": 1.0,
+      "verdict_accuracy": 1.0,
+      "verdict_confusion_matrix": {
+        "approve_or_comment": {
+          "approve": 9,
+          "comment": 1
+        },
+        "comment": {
+          "comment": 5
+        },
+        "request_changes": {
+          "block": 2,
+          "request_changes": 7
+        }
+      },
+      "impact_score_auc": 0.9929,
+      "grounding": null,
+      "grounding_rate": null,
+      "cost_latency": {
+        "latency_p50_s": 3.3531,
+        "latency_p95_s": 24.557,
+        "tokens_in": 1096.0,
+        "tokens_out": 81.0,
+        "llm_calls": 2.0
+      },
+      "bootstrap_95ci": {
+        "micro_f1": [
+          0.9655,
+          0.8799,
+          1.0
+        ],
+        "fp_per_negative": [
+          0.1,
+          0.0,
+          0.3002
+        ],
+        "fp_per_negative_advisory_ar4": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "verdict_accuracy": [
+          1.0,
+          1.0,
+          1.0
+        ]
+      }
+    },
+    "a2_no_triage_test": {
+      "n_examples": 24,
+      "n_errors": 0,
+      "per_category": {
+        "AR1_cycle": {
+          "tp": 3.0,
+          "fp": 0.0,
+          "fn": 0.0,
+          "precision": 1.0,
+          "recall": 1.0,
+          "f1": 1.0,
+          "cluster_tp": 3.0,
+          "cluster_recall": 1.0
+        },
+        "AR2_layer_violation": {
+          "tp": 2.0,
+          "fp": 0.0,
+          "fn": 0.0,
+          "precision": 1.0,
+          "recall": 1.0,
+          "f1": 1.0,
+          "cluster_tp": 2.0,
+          "cluster_recall": 1.0
+        },
+        "AR3_coupling": {
+          "tp": 2.0,
+          "fp": 0.0,
+          "fn": 0.0,
+          "precision": 1.0,
+          "recall": 1.0,
+          "f1": 1.0,
+          "cluster_tp": 2.0,
+          "cluster_recall": 1.0
+        },
+        "AR6_bypass": {
+          "tp": 3.0,
+          "fp": 0.0,
+          "fn": 0.0,
+          "precision": 1.0,
+          "recall": 1.0,
+          "f1": 1.0,
+          "cluster_tp": 3.0,
+          "cluster_recall": 1.0
+        },
+        "SEC_sast": {
+          "tp": 2.0,
+          "fp": 0.0,
+          "fn": 0.0,
+          "precision": 1.0,
+          "recall": 1.0,
+          "f1": 1.0,
+          "cluster_tp": 2.0,
+          "cluster_recall": 1.0
+        },
+        "SEC_secret": {
+          "tp": 2.0,
+          "fp": 0.0,
+          "fn": 0.0,
+          "precision": 1.0,
+          "recall": 1.0,
+          "f1": 1.0,
+          "cluster_tp": 2.0,
+          "cluster_recall": 1.0
+        }
+      },
+      "other": {
+        "tp": 0.0,
+        "fp": 1.0,
+        "fn": 0.0,
+        "by_category": {
+          "AR4_blast_radius": 1
+        }
+      },
+      "micro": {
+        "tp": 14.0,
+        "fp": 1.0,
+        "fn": 0.0,
+        "precision": 0.9333,
+        "recall": 1.0,
+        "f1": 0.9655
+      },
+      "macro": {
+        "precision": 1.0,
+        "recall": 1.0,
+        "f1": 1.0
+      },
+      "cluster_aware_recall": 1.0,
+      "paired_correct_rate": 0.9583,
+      "fp_per_negative": 0.1,
+      "fp_per_negative_advisory_ar4": 0.0,
+      "debt_untested_neg_rate": 1.0,
+      "hit_at_3": 1.0,
+      "verdict_accuracy": 1.0,
+      "verdict_confusion_matrix": {
+        "approve_or_comment": {
+          "approve": 9,
+          "comment": 1
+        },
+        "comment": {
+          "comment": 5
+        },
+        "request_changes": {
+          "block": 2,
+          "request_changes": 7
+        }
+      },
+      "impact_score_auc": 0.9929,
+      "grounding": {
+        "rate": 1.0,
+        "confirmed": 10,
+        "downgraded": 0,
+        "dropped": 0,
+        "checked": 10
+      },
+      "grounding_rate": 1.0,
+      "cost_latency": {
+        "latency_p50_s": 3.372,
+        "latency_p95_s": 4.6409,
+        "tokens_in": 0.0,
+        "tokens_out": 0.0,
+        "llm_calls": 0.0
+      },
+      "bootstrap_95ci": {
+        "micro_f1": [
+          0.9655,
+          0.8799,
+          1.0
+        ],
+        "fp_per_negative": [
+          0.1,
+          0.0,
+          0.3002
+        ],
+        "fp_per_negative_advisory_ar4": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "verdict_accuracy": [
+          1.0,
+          1.0,
+          1.0
+        ]
+      }
+    },
+    "b3_full_test": {
+      "n_examples": 24,
+      "n_errors": 0,
+      "per_category": {
+        "AR1_cycle": {
+          "tp": 3.0,
+          "fp": 0.0,
+          "fn": 0.0,
+          "precision": 1.0,
+          "recall": 1.0,
+          "f1": 1.0,
+          "cluster_tp": 3.0,
+          "cluster_recall": 1.0
+        },
+        "AR2_layer_violation": {
+          "tp": 2.0,
+          "fp": 0.0,
+          "fn": 0.0,
+          "precision": 1.0,
+          "recall": 1.0,
+          "f1": 1.0,
+          "cluster_tp": 2.0,
+          "cluster_recall": 1.0
+        },
+        "AR3_coupling": {
+          "tp": 2.0,
+          "fp": 0.0,
+          "fn": 0.0,
+          "precision": 1.0,
+          "recall": 1.0,
+          "f1": 1.0,
+          "cluster_tp": 2.0,
+          "cluster_recall": 1.0
+        },
+        "AR6_bypass": {
+          "tp": 3.0,
+          "fp": 0.0,
+          "fn": 0.0,
+          "precision": 1.0,
+          "recall": 1.0,
+          "f1": 1.0,
+          "cluster_tp": 3.0,
+          "cluster_recall": 1.0
+        },
+        "SEC_sast": {
+          "tp": 2.0,
+          "fp": 0.0,
+          "fn": 0.0,
+          "precision": 1.0,
+          "recall": 1.0,
+          "f1": 1.0,
+          "cluster_tp": 2.0,
+          "cluster_recall": 1.0
+        },
+        "SEC_secret": {
+          "tp": 2.0,
+          "fp": 0.0,
+          "fn": 0.0,
+          "precision": 1.0,
+          "recall": 1.0,
+          "f1": 1.0,
+          "cluster_tp": 2.0,
+          "cluster_recall": 1.0
+        }
+      },
+      "other": {
+        "tp": 0.0,
+        "fp": 1.0,
+        "fn": 0.0,
+        "by_category": {
+          "AR4_blast_radius": 1
+        }
+      },
+      "micro": {
+        "tp": 14.0,
+        "fp": 1.0,
+        "fn": 0.0,
+        "precision": 0.9333,
+        "recall": 1.0,
+        "f1": 0.9655
+      },
+      "macro": {
+        "precision": 1.0,
+        "recall": 1.0,
+        "f1": 1.0
+      },
+      "cluster_aware_recall": 1.0,
+      "paired_correct_rate": 0.9583,
+      "fp_per_negative": 0.1,
+      "fp_per_negative_advisory_ar4": 0.0,
+      "debt_untested_neg_rate": 1.0,
+      "hit_at_3": 1.0,
+      "verdict_accuracy": 1.0,
+      "verdict_confusion_matrix": {
+        "approve_or_comment": {
+          "approve": 9,
+          "comment": 1
+        },
+        "comment": {
+          "comment": 5
+        },
+        "request_changes": {
+          "block": 2,
+          "request_changes": 7
+        }
+      },
+      "impact_score_auc": 0.9929,
+      "grounding": {
+        "rate": 1.0,
+        "confirmed": 10,
+        "downgraded": 0,
+        "dropped": 0,
+        "checked": 10
+      },
+      "grounding_rate": 1.0,
+      "cost_latency": {
+        "latency_p50_s": 3.3683,
+        "latency_p95_s": 4.6299,
+        "tokens_in": 0.0,
+        "tokens_out": 0.0,
+        "llm_calls": 0.0
+      },
+      "bootstrap_95ci": {
+        "micro_f1": [
+          0.9655,
+          0.8799,
+          1.0
+        ],
+        "fp_per_negative": [
+          0.1,
+          0.0,
+          0.3002
+        ],
+        "fp_per_negative_advisory_ar4": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "verdict_accuracy": [
+          1.0,
+          1.0,
+          1.0
+        ]
+      }
+    },
+    "b0_diff_llm_test": {
+      "n_examples": 24,
+      "n_errors": 0,
+      "per_category": {
+        "AR1_cycle": {
+          "tp": 0.0,
+          "fp": 0.0,
+          "fn": 3.0,
+          "precision": 0.0,
+          "recall": 0.0,
+          "f1": 0.0,
+          "cluster_tp": 0.0,
+          "cluster_recall": 0.0
+        },
+        "AR2_layer_violation": {
+          "tp": 0.0,
+          "fp": 4.0,
+          "fn": 2.0,
+          "precision": 0.0,
+          "recall": 0.0,
+          "f1": 0.0,
+          "cluster_tp": 0.0,
+          "cluster_recall": 0.0
+        },
+        "AR3_coupling": {
+          "tp": 0.0,
+          "fp": 6.0,
+          "fn": 2.0,
+          "precision": 0.0,
+          "recall": 0.0,
+          "f1": 0.0,
+          "cluster_tp": 0.0,
+          "cluster_recall": 0.0
+        },
+        "AR6_bypass": {
+          "tp": 0.0,
+          "fp": 5.0,
+          "fn": 3.0,
+          "precision": 0.0,
+          "recall": 0.0,
+          "f1": 0.0,
+          "cluster_tp": 0.0,
+          "cluster_recall": 0.0
+        },
+        "SEC_sast": {
+          "tp": 2.0,
+          "fp": 2.0,
+          "fn": 0.0,
+          "precision": 0.5,
+          "recall": 1.0,
+          "f1": 0.6667,
+          "cluster_tp": 2.0,
+          "cluster_recall": 1.0
+        },
+        "SEC_secret": {
+          "tp": 2.0,
+          "fp": 0.0,
+          "fn": 0.0,
+          "precision": 1.0,
+          "recall": 1.0,
+          "f1": 1.0,
+          "cluster_tp": 2.0,
+          "cluster_recall": 1.0
+        }
+      },
+      "other": {
+        "tp": 0.0,
+        "fp": 0.0,
+        "fn": 0.0,
+        "by_category": {}
+      },
+      "micro": {
+        "tp": 4.0,
+        "fp": 17.0,
+        "fn": 10.0,
+        "precision": 0.1905,
+        "recall": 0.2857,
+        "f1": 0.2286
+      },
+      "macro": {
+        "precision": 0.25,
+        "recall": 0.3333,
+        "f1": 0.2778
+      },
+      "cluster_aware_recall": 0.2857,
+      "paired_correct_rate": 0.375,
+      "fp_per_negative": 0.8,
+      "fp_per_negative_advisory_ar4": 0.8,
+      "debt_untested_neg_rate": 0.0,
+      "hit_at_3": 0.2857,
+      "verdict_accuracy": 0.7917,
+      "verdict_confusion_matrix": {
+        "approve_or_comment": {
+          "approve": 4,
+          "comment": 5,
+          "request_changes": 1
+        },
+        "comment": {
+          "comment": 2,
+          "request_changes": 3
+        },
+        "request_changes": {
+          "approve": 1,
+          "block": 2,
+          "comment": 3,
+          "request_changes": 3
+        }
+      },
+      "impact_score_auc": 0.6964,
+      "grounding": null,
+      "grounding_rate": null,
+      "cost_latency": {
+        "latency_p50_s": 29.6473,
+        "latency_p95_s": 99.8974,
+        "tokens_in": 8464.0,
+        "tokens_out": 2863.0,
+        "llm_calls": 24.0
+      },
+      "bootstrap_95ci": {
+        "micro_f1": [
+          0.2286,
+          0.0571,
+          0.4444
+        ],
+        "fp_per_negative": [
+          0.8,
+          0.222,
+          1.5
+        ],
+        "fp_per_negative_advisory_ar4": [
+          0.8,
+          0.222,
+          1.5
+        ],
+        "verdict_accuracy": [
+          0.7917,
+          0.624,
+          0.9167
+        ]
+      }
+    }
+  },
+  "paired": {
+    "b3_full_test_minus_b1_tools_only_test": {
+      "micro_f1_diff": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "paired_correct_diff": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "fp_per_neg_diff": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "verdict_acc_diff": [
+        0.0,
+        0.0,
+        0.0
+      ]
+    },
+    "b3_full_test_minus_a1_no_verify_test": {
+      "micro_f1_diff": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "paired_correct_diff": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "fp_per_neg_diff": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "verdict_acc_diff": [
+        0.0,
+        0.0,
+        0.0
+      ]
+    },
+    "b3_full_test_minus_a2_no_triage_test": {
+      "micro_f1_diff": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "paired_correct_diff": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "fp_per_neg_diff": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "verdict_acc_diff": [
+        0.0,
+        0.0,
+        0.0
+      ]
+    },
+    "b3_full_test_minus_b0_diff_llm_test": {
+      "micro_f1_diff": [
+        0.7369,
+        0.5245,
+        0.9255
+      ],
+      "paired_correct_diff": [
+        0.5833,
+        0.375,
+        0.7917
+      ],
+      "fp_per_neg_diff": [
+        -0.7,
+        -1.429,
+        -0.1424
+      ],
+      "verdict_acc_diff": [
+        0.2083,
+        0.0417,
+        0.375
+      ]
+    }
+  }
+}
