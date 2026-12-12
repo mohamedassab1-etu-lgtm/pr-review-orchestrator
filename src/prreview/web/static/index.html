@@ -1,14 +1,37 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-  <meta charset="utf-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="light dark">
   <title>PR Review Orchestrator</title>
+  <link rel="icon" href="/static/favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="/static/styles.css">
+  <script type="module" src="/static/app.js"></script>
 </head>
 <body>
-  <main>
-    <h1>PR Review Orchestrator — Local Demo UI</h1>
-    <p>Backend API active (Phase 7a). Frontend interface arrives in Phase 7b.</p>
+  <a class="skip-link" href="#main">Skip to content</a>
+  <header class="topbar">
+    <div class="topbar-inner">
+      <a class="brand" href="#/review">
+        <span class="brand-name">PR Review Orchestrator</span>
+        <span class="brand-sub">architectural regression review</span>
+      </a>
+      <nav class="mainnav" aria-label="Main">
+        <a href="#/review" data-route="review">Review</a>
+        <a href="#/evaluation" data-route="evaluation">Evaluation</a>
+        <a href="#/explorer" data-route="explorer">Benchmark</a>
+        <a href="#/about" data-route="about">About</a>
+      </nav>
+      <div class="topbar-tools">
+        <div id="status-slot" class="status-slot"></div>
+        <button id="theme-toggle" class="icon-button" type="button" aria-label="Switch to dark theme"></button>
+      </div>
+    </div>
+  </header>
+  <main id="main" class="page" tabindex="-1">
+    <noscript><p class="page-message">This interface needs JavaScript (ES modules).</p></noscript>
   </main>
+  <div id="live-region" class="visually-hidden" aria-live="polite" aria-atomic="false"></div>
 </body>
 </html>
