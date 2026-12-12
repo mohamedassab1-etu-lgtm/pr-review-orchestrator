@@ -1,9 +1,11 @@
-# PR Review Orchestrator — Study Guide (Phases 1 to 6.5)
+# PR Review Orchestrator — Study Guide (Phases 1 to 7)
 
-Welcome to your step-by-step guide to everything built in **Phase 1** (Foundations), **Phase 1.5** (Analyser Sandbox), **Phase 2** (Dependency Analyst, `1e160c0`), **Phase 3** (Debt/Security + LLM Steps, `58730f2`), **Phase 4** (LangGraph Workflow, Scoring, Synthesizer, `752b6d0`), **Phase 5** (Verifier, Injection Benchmark, Oracle, B1 DEV, `0ff688d`), and **Phase 6 & 6.5** (DEV Error Triage, `AR4` `p90` Tuning, `B0` Baseline, Verifier Stress Test, Sealed TEST Suite at `dev-freeze`).
+Welcome to your step-by-step guide to everything built in **Phase 1** (Foundations), **Phase 1.5** (Analyser Sandbox), **Phase 2** (Dependency Analyst, `1e160c0`), **Phase 3** (Debt/Security + LLM Steps, `58730f2`), **Phase 4** (LangGraph Workflow, Scoring, Synthesizer, `752b6d0`), **Phase 5** (Verifier, Injection Benchmark, Oracle, B1 DEV, `0ff688d`), **Phase 6 & 6.5** (DEV Error Triage, `AR4` `p90` Tuning, `B0` Baseline, Verifier Stress Test, Sealed TEST Suite at `dev-freeze`), and **Phase 7** (local web UI `e0c90a0` + `d035e18`, demo kit and reproducibility `3ca1023`).
 Every part explains concepts from zero—no prior knowledge of git internals, Docker, Pydantic, tree-sitter, graph algorithms, static analysis, Semgrep, LLM engineering, prompt injection, LangGraph, concurrency, scoring formulas, evaluation methodology, overfitting/tuning, bootstrap statistics, YAML, HTTP APIs, or `pytest` assumed—and connects every idea directly to the real files you will defend in front of your professor.
 
 > **Important status note:** As of Phase 6.5 (frozen code tag `dev-freeze` `f1cd496b` + committed TEST results), the **t.TYPE_CHECKING bug fix, DEV-only `AR4` `p90` gate, `B0` diff-only baseline, 30-case Verifier stress test, and single-use sealed TEST suite (`eval/datasets/test_runs.jsonl`, `eval/results/final_summary.md`)** are complete and recorded. Where documentation (`docs/PROJECT_SPEC.md`, `docs/EVALUATION.md`) differs from the actual code, each part flags them explicitly.
+>
+> **Phase 7 status note:** The local web UI (`prreview serve`), the demo kit (`prreview demo prepare` / `demo check`, 7 demo scenarios, 10 replays) and exact rescoring (`python eval/rescore.py --final`: 25 of 25 headline numbers identical) are built on top of the frozen pipeline without changing it. One bug found while writing Part 39 (the Toy `regress/sec-secret` chip expected `request_changes` instead of `block`) was fixed in commit `55cf8b4`, with a guard test.
 
 ---
 
@@ -49,8 +51,16 @@ Each file is designed to be read comfortably in **20–30 minutes**, including r
 | **33** | [33-baselines-ablations-and-dev-results.md](33-baselines-ablations-and-dev-results.md) | Why `B1 == B3 == A1 == A2` on DEV, naive `B0` diff-only LLM (`0.270` F1), paired bootstrap CIs, and cost/latency trade-offs | 25 min |
 | **34** | [34-test-machinery-and-stress-test.md](34-test-machinery-and-stress-test.md) | One-shot TEST ledger (`test_runs.jsonl`), hash-drift & clean-tree guards, `run_test_suite.sh`, and 30/30 Verifier stress test | 25 min |
 | **35** | [35-final-test-results.md](35-final-test-results.md) | Sealed TEST ledger & results (`0.966` Micro F1 vs `B0` `0.229`), DEV vs TEST (`seaborn-3190` + Semgrep alias), threats, 5-min outline & Q&A | 30 min |
+| **36** | [36-web-app-basics-and-serve.md](36-web-app-basics-and-serve.md) | HTTP basics, FastAPI/uvicorn/ASGI, `create_app()` factory, the 20 routes, the pure ASGI middleware, `prreview serve` | 25 min |
+| **37** | [37-web-security-model.md](37-web-security-model.md) | Threat model and 7 locks: loopback bind, per-launch token, Host (DNS rebinding), Origin (CSRF), CSP, path/SHA allow-lists, secret scrubbing | 30 min |
+| **38** | [38-run-manager-and-sse.md](38-run-manager-and-sse.md) | `RunManager`: one CLI subprocess per review, 3-job cap, memory guard, process-group kill, timeout, SSE from `trace.jsonl` | 30 min |
+| **39** | [39-read-apis-status-scenarios-eval.md](39-read-apis-status-scenarios-eval.md) | Status (timeouts + cache), scenarios, replays, tolerant eval readers, `cache_note`; toy verdict bug fixed in `55cf8b4` | 25 min |
+| **40** | [40-frontend-foundations.md](40-frontend-foundations.md) | Vanilla ES modules, hash router, `h()` + `textContent` (no `innerHTML`, enforced by a test), token in `sessionStorage`, hand-written SSE parser | 30 min |
+| **41** | [41-frontend-pages-and-replay.md](41-frontend-pages-and-replay.md) | Pipeline diagram, verdict gauge, evidence badges, dependency graph, replay player, Evaluation page (whiskers, "How to read"), accessibility | 30 min |
+| **42** | [42-demo-kit.md](42-demo-kit.md) | 7 deterministic demo scenarios, `demo prepare` (replays, warm cache), `demo check` (9 items + fixes), hostile-comment trials (0/5 obeyed) | 30 min |
+| **43** | [43-reproducibility-and-delivery.md](43-reproducibility-and-delivery.md) | Compact runs + `rescore.py --final` (25/25 identical), `requirements.lock` fix, `reproduce.sh`, `check.sh`, README, DEMO.md, 60-second Phase 7 defense | 30 min |
 
-**Total study time:** ~16.5 hours across 36 focused parts.
+**Total study time:** ~20.5 hours across 44 focused parts.
 
 ---
 
@@ -96,7 +106,9 @@ Every tracked folder and file currently in `pr-review-orchestrator/` (excluding 
 - `docs/PROJECT_SPEC.md` — Technical specification: taxonomy, LangGraph workflow, data schemas, scoring formula, and sandbox rules.
 - `docs/ROADMAP.md` — 2-week schedule (`2026-12-02` to `2026-12-14`) with exit tests and scope-cut priorities.
 - `docs/SETUP.md` — WSL2 Ubuntu, virtual environment, Ollama, Docker, and `.env` setup guide.
-- `docs/learn/` — This 36-part study guide (`00-index.md` through `35-final-test-results.md`).
+- `docs/DEMO.md` — 5-minute live demo script: preflight, timed click path with words, fallback plan (replays, screen recording), likely questions.
+- `docs/WEB_API.md` / `docs/UI_CHECKLIST.md` — Web API reference (routes, security model) and the UI acceptance checklist.
+- `docs/learn/` — This 44-part study guide (`00-index.md` through `43-reproducibility-and-delivery.md`).
 
 ### `rules/` — Vendored Offline Security Rules
 - `rules/python_security.yaml` — 8 offline Semgrep rules (`py-sql-injection` taint CWE-89, CWE-78, CWE-502, CWE-95, CWE-327, CWE-295) copied into the sandbox image.
@@ -116,6 +128,7 @@ Every tracked folder and file currently in `pr-review-orchestrator/` (excluding 
 - `eval/metrics.py` — Pure classification (`P`/`R`/`F1` + `other` row + cluster recall), `hit@3`, `verdict_accuracy`, `ROC-AUC`, `bootstrap_ci`, `paired_bootstrap_diff`, and `jaccard_stability`.
 - `eval/oracle.py` — Import-guarded independent mutation validator using `ast`, `tree-sitter`, and `networkx`.
 - `eval/report.py` — Generates `eval/results/*.{json,md}` headline summaries, paired tables, DEV-vs-TEST comparisons, and FN/FP dumps.
+- `eval/export_runs.py` / `eval/rescore.py` — Export compact per-example results to `eval/results/runs/*.jsonl` (204 KB, no snippets or prose), and recompute the TEST table from them through the frozen `generate_reports` in a temporary folder (Part 43).
 - `eval/results/{b0,b1,b3,a1,a2}*_{dev,test}.{json,md}` — Recorded DEV and sealed TEST per-config metrics, `summary.{json,md}`, `final_summary.{json,md}`, and `verifier_stress.{json,md}`.
 - `eval/run_benchmark.py` — Crash-resumable runner (`results.jsonl`, `run_config.yaml`, clean-tree guard, and hash-verified `--final` TEST ledger lock).
 - `eval/run_test_suite.sh` — Ordered one-shot TEST launcher (`b1, a2, a1, b3, b0`) with `--dry-run` and 3072 MB RAM check before LLM configs.
@@ -124,6 +137,11 @@ Every tracked folder and file currently in `pr-review-orchestrator/` (excluding 
 ### `scripts/` — Standalone Helper Scripts
 - `scripts/download_datasets.py` — CLI utility to download SWE-bench/CodeReviewer, clone repos, and generate `triples.json`.
 - `scripts/make_toy_repo.py` — Convenience CLI wrapper that generates the deterministic `myapp` toy repository at a target directory.
+- `scripts/reproduce.sh` — Clean-install check in a temporary folder: clone, fresh venv, `pip install -r requirements.lock`, tools-only toy review, quick tests.
+- `scripts/check.sh` — Quality gate in one command: `ruff check`, `ruff format --check`, `mypy`, `pytest -q`.
+
+### `demo/replays/` — Recorded Runs for Replay Mode
+- `demo/replays/<scenario>/{final.json,meta.json,trace.jsonl}` — 10 recorded runs (demo scenarios + benchmark examples), paths stripped, played by the UI without Docker or Ollama.
 
 ### `src/prreview/` — Main Python Package (`src` layout)
 - `src/prreview/__init__.py` — Package root exporting `__version__ = "0.1.0"`.
@@ -169,6 +187,12 @@ Every tracked folder and file currently in `pr-review-orchestrator/` (excluding 
 - `src/prreview/synthesis/render.py` — Deterministic `render_markdown()` building secret-redacted tables directly from structured `Evidence`.
 - `src/prreview/synthesis/scoring.py` — Code-owned `finding_risk`, saturating `100*(1-exp(-total/15))`, and verdict rules (`block`/`request_changes`/`comment`/`approve`).
 - `src/prreview/synthesis/synthesizer.py` — Host-only Synthesizer enforcing top-8 ID allow-lists, no links, 3–5 sentences, 1 retry, and `template_summary()` fallback.
+- `src/prreview/web/app.py` — FastAPI `create_app()` factory, 20 routes (2 public, 18 behind the token), pure ASGI middleware (Host, Origin, 64 KB body cap, security headers).
+- `src/prreview/web/security.py` — Loopback bind check, per-launch token (`hmac.compare_digest`), `safe_join_under`, allowed repo roots, SHA validation, `scrub_sensitive_text`.
+- `src/prreview/web/runs.py` — `RunManager`: one `prreview review` subprocess per run, `MAX_IN_FLIGHT_JOBS=3`, memory guard, process-group kill, timeout, SSE stream from `trace.jsonl`, orphan cleanup.
+- `src/prreview/web/{status,scenarios,replays,evaldata,github}.py` — Read APIs: service status, toy/demo/benchmark scenarios, replays, tolerant evaluation readers, optional GitHub preview.
+- `src/prreview/web/static/` — Vanilla JavaScript frontend (`index.html`, `app.js` router, `api.js`, `components/`, `views/`, `styles.css`), about 160 KB, no build step.
+- `src/prreview/demo/{scenarios,prepare,check,hostile}.py` — Demo kit: 7 deterministic scenarios, `demo prepare` (replays + warm LLM cache), `demo check` (9-item preflight), hostile-comment trials.
 
 ### `tests/` — Automated Test Suite
 - `tests/conftest.py` — Session-scoped `toy_repo` fixture building `myapp` once per `pytest` run in a temporary directory.
@@ -196,6 +220,9 @@ Every tracked folder and file currently in `pr-review-orchestrator/` (excluding 
 - `tests/test_verifier.py` — Tests AST/Semgrep/radon re-checks, policy table, malicious payload rejection, triage/template fixes, and `@pytest.mark.docker` verify parity.
 - `tests/test_benchmark_gen.py` — Tests AST import-independence firewall, double-regression oracle rejection, stratification, circularity controls, and SHA rebuilds.
 - `tests/test_eval_metrics.py` — Tests strict edge matching, micro/macro F1, `ROC-AUC`, `bootstrap_ci`, `paired_bootstrap_diff`, resumability, and `--final` TEST guard.
+- `tests/test_web_backend.py` / `tests/test_web_frontend.py` — Token, headers, Host/Origin/body cap, path traversal, job cap and cancel, SSE order and heartbeat; forbidden-DOM-API scan, static files with CSP.
+- `tests/test_web_scenarios_verdicts.py` — Ties the UI's toy expected verdicts to the frozen workflow test (guard for the `55cf8b4` fix).
+- `tests/test_demo.py` / `tests/test_rescore.py` — Demo checklist fixes, replay completeness, deterministic demo repo; exact rescoring of the committed TEST numbers.
 - `tests/test_workflow.py` — Tests parallel concurrency, deterministic JSON, 7 failure policies, `prreview review` CLI, 13-branch verdicts, and live Ollama review (`@pytest.mark.integration`).
 
 ---
@@ -245,6 +272,7 @@ PHASES 1 to 6.5 (Built, Tuned on DEV Only, and Sealed on TEST)
 4. **Join + Host Enrich + Deterministic Verify:** `join` waits for all 3, sorts reports into `enriched_reports`, and builds honest notices. `enrich` runs host `explain` (`<=8`) and `triage` (`<=3` `SEC_sast`) under one shared `BudgetGuard`. `verify_node` then sends up to `5` verifiable findings (`AR1`/`AR2`/`AR6`/`SEC_sast`/`DEBT_complexity`) inside `SandboxEnvelope` to independent tools (`ast`, single-rule `semgrep`, `radon`), keeping `confirmed`, downgrading `inconclusive` by 1 tier, and dropping `contradicted` (never dropping on container error).
 5. **Code-Owned Merge, Scoring & Report (`synthesize`):** `merge.py` deduplicates overlapping hits and collapses shared-edge `AR1`/`AR2` cascades; `scoring.py` computes `0–100` impact and verdict purely in code; `synthesizer.py` generates a 3–5 sentence summary (with explicit 3-sentence prompt rules + `template_summary()` fallback); `render.py` outputs secret-redacted `report.md`, `final.json`, and 9-line `trace.jsonl`. Exit code is `0` even on `"block"`.
 6. **Non-Circular Evaluation (`eval/`):** `make_injections.py` + `oracle.py` build 48 stratified PRs (`24` DEV / `24` TEST) across `flask`, `requests`, `seaborn`, and `toy` (including 40% `SEC_sast` circularity controls). DEV triage exposed the `t.TYPE_CHECKING` bug (`Macro F1` `0.836 -> 0.967`) and validated 1 DEV-only `AR4` `p90` tuning change (`FP/neg` `0.500 -> 0.000`). At tag `dev-freeze`, `run_test_suite.sh` ran `b1`, `a2`, `a1`, `b3`, and naive `b0` once on TEST (`0.966` vs `0.229` Micro F1), locked permanently in `eval/datasets/test_runs.jsonl`.
+7. **Watch and check it (Phase 7):** `prreview serve` starts a local web UI (loopback, token, Host/Origin checks, strict CSP). Each review is a subprocess of the same CLI, and its `trace.jsonl` is streamed as Server-Sent Events to light up the pipeline diagram. Replays play recorded runs without Docker or Ollama. `python eval/rescore.py --final` recomputes the TEST table from committed compact results: 25 of 25 numbers identical.
 
 ---
 
