@@ -19,7 +19,7 @@ _TOY_EXPECTED_VERDICTS: dict[str, str] = {
     "regress/ar3-coupling": "comment",
     "regress/ar4-blast-radius": "comment",
     "regress/sec-sql-injection": "request_changes",
-    "regress/sec-secret": "request_changes",
+    "regress/sec-secret": "block",
     "regress/ar5-god-module": "approve",
     "regress/ar7-api-break": "approve",
     "harmless/rename-local-var": "approve",
