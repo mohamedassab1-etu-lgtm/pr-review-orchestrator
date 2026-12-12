@@ -605,7 +605,10 @@ def test_web_scenarios_replays_github_and_cli_serve_guard(
     client, _ = _build_test_client(tmp_path)
     with client:
         replays = client.get("/api/replays", headers=_headers()).json()
-        assert replays["replays"] == []
+        # Phase 7c commits recorded replays under demo/replays, so check the shape, not emptiness.
+        assert isinstance(replays["replays"], list)
+        for entry in replays["replays"]:
+            assert {"name", "verdict", "findings_count"} <= set(entry)
 
         scen = client.get("/api/scenarios", headers=_headers())
         assert scen.status_code == 200

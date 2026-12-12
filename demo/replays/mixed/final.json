@@ -1,0 +1,184 @@
+{
+  "verdict": "block",
+  "impact_score": 72,
+  "summary": "The PR has been blocked with a verdict of 'block' and an impact score of 72/100, based on 4 findings. The highest-priority finding is a potential hard-coded secret (SEC_secret:1eb3aacb6cccce7e) in http_client.py. Remaining findings include a high-severity SQL injection vulnerability (SEC_sast:bb9688257ab259db), a medium-severity dependency cycle (AR1_cycle:e20a4982ad6d1cf0), and a low-severity untested code change (DEBT_untested:9f798f924c612199).",
+  "findings": [
+    {
+      "id": "SEC_secret:1eb3aacb6cccce7e",
+      "agent": "security",
+      "category": "SEC_secret",
+      "title": "Hard-coded secret detected (aws_access_key)",
+      "severity": "high",
+      "confidence": 0.9,
+      "location": {
+        "path": "src/myapp/clients/http_client.py",
+        "start_line": 5,
+        "end_line": 5
+      },
+      "evidence": [
+        {
+          "tool": "secrets",
+          "kind": "secret_match",
+          "data": {
+            "pattern": "aws_access_key",
+            "redacted": "AKIA****",
+            "length": 20,
+            "sha256_prefix": "1a5d44a2dca1"
+          }
+        }
+      ],
+      "explanation": "Potential hard-coded secret matching pattern 'aws_access_key' detected at line 5 (redacted=AKIA****).",
+      "suggestion": "Move credentials to environment variables or a secret manager.",
+      "introduced_by_pr": true
+    },
+    {
+      "id": "SEC_sast:bb9688257ab259db",
+      "agent": "security",
+      "category": "SEC_sast",
+      "title": "py-sql-injection: Potential SQL injection via dynamically formatted SQL string passed to database execution.",
+      "severity": "high",
+      "confidence": 0.85,
+      "location": {
+        "path": "src/myapp/db/repository.py",
+        "start_line": 10,
+        "end_line": 10
+      },
+      "evidence": [
+        {
+          "tool": "semgrep",
+          "kind": "rule_match",
+          "data": {
+            "rule_id": "py-sql-injection",
+            "cwe": "CWE-89",
+            "severity": "high",
+            "start_line": 10,
+            "end_line": 10,
+            "snippet_sha256": "5d1d01eeeaac12f90f75be5a5b3a6ebdb2a8a90f06d653f5329ebe1c18cf9d6d",
+            "message": "Potential SQL injection via dynamically formatted SQL string passed to database execution."
+          }
+        },
+        {
+          "tool": "llm",
+          "kind": "triage_verdict",
+          "data": {
+            "verdict": "true_positive",
+            "exploit_plausibility": "high",
+            "previous_severity": "high",
+            "model": "qwen2.5-coder:7b"
+          }
+        },
+        {
+          "tool": "verifier",
+          "kind": "recheck",
+          "data": {
+            "status": "confirmed",
+            "tool": "semgrep",
+            "previous_severity": "high",
+            "detail": "Single-rule Semgrep confirmed py-sql-injection at line 10"
+          }
+        }
+      ],
+      "explanation": "Potential SQL injection via dynamically formatted SQL string passed to database execution. (Triaged true positive: Dynamically formatted SQL string with user input.)",
+      "suggestion": null,
+      "introduced_by_pr": true
+    },
+    {
+      "id": "AR1_cycle:e20a4982ad6d1cf0",
+      "agent": "dependency",
+      "category": "AR1_cycle",
+      "title": "New dependency cycle involving myapp.services.orders -> myapp.services.notifications",
+      "severity": "medium",
+      "confidence": 0.95,
+      "location": {
+        "path": "src/myapp/services/orders.py",
+        "start_line": 7,
+        "end_line": 7
+      },
+      "evidence": [
+        {
+          "tool": "networkx",
+          "kind": "cycle",
+          "data": {
+            "added_edges": [
+              [
+                "myapp.services.orders",
+                "myapp.services.notifications"
+              ]
+            ],
+            "cycle_nodes": [
+              "myapp.services.notifications",
+              "myapp.services.orders"
+            ],
+            "cycle_path": [
+              "myapp.services.notifications",
+              "myapp.services.orders",
+              "myapp.services.notifications"
+            ]
+          }
+        },
+        {
+          "tool": "verifier",
+          "kind": "recheck",
+          "data": {
+            "status": "confirmed",
+            "tool": "ast",
+            "previous_severity": "medium",
+            "detail": "AST confirmed new edge target(s): myapp.services.notifications"
+          }
+        }
+      ],
+      "explanation": "A dependency cycle exists between orders and notifications services, creating a loop.",
+      "suggestion": "Refactor services to remove circular dependencies, e.g., by introducing a new service or restructuring existing ones.",
+      "introduced_by_pr": true
+    },
+    {
+      "id": "DEBT_untested:9f798f924c612199",
+      "agent": "debt",
+      "category": "DEBT_untested",
+      "title": "3 source file(s) changed without test file changes",
+      "severity": "low",
+      "confidence": 0.75,
+      "location": {
+        "path": "src/myapp/clients/http_client.py",
+        "start_line": null,
+        "end_line": null
+      },
+      "evidence": [
+        {
+          "tool": "lizard",
+          "kind": "tests_touched",
+          "data": {
+            "changed_source_files": [
+              "src/myapp/clients/http_client.py",
+              "src/myapp/db/repository.py",
+              "src/myapp/services/orders.py"
+            ],
+            "changed_test_files": [],
+            "ratio": 0.0
+          }
+        }
+      ],
+      "explanation": "Modified or added 3 source file(s) without touching any test files in this PR (heuristic signal only; does not measure test coverage).",
+      "suggestion": "Consider adding or updating unit tests for the modified source behavior.",
+      "introduced_by_pr": true
+    }
+  ],
+  "analysts": {
+    "debt": "ok",
+    "dependency": "ok",
+    "security": "ok"
+  },
+  "cost": {
+    "tokens_in": 767.0,
+    "tokens_out": 164.0,
+    "llm_calls": 1.0,
+    "verified_confirmed": 2.0,
+    "verified_downgraded": 0.0,
+    "verified_dropped": 0.0,
+    "seconds": 9.7894,
+    "usd": 0.0
+  },
+  "notices": [
+    "Verifier checked 2 finding(s): 2 confirmed, 0 downgraded, 0 dropped."
+  ]
+}

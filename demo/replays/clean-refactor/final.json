@@ -1,0 +1,53 @@
+{
+  "verdict": "approve",
+  "impact_score": 2,
+  "summary": "Verdict: approve, impact score: 2/100, total findings: 1. Highest-priority finding: DEBT_untested:fedf130bd50fa280 in src/myapp/domain/validation.py. Remaining findings: 0. Analysts: debt, dependency, security are all 'ok'.",
+  "findings": [
+    {
+      "id": "DEBT_untested:fedf130bd50fa280",
+      "agent": "debt",
+      "category": "DEBT_untested",
+      "title": "2 source file(s) changed without test file changes",
+      "severity": "low",
+      "confidence": 0.75,
+      "location": {
+        "path": "src/myapp/domain/validation.py",
+        "start_line": null,
+        "end_line": null
+      },
+      "evidence": [
+        {
+          "tool": "lizard",
+          "kind": "tests_touched",
+          "data": {
+            "changed_source_files": [
+              "src/myapp/domain/validation.py",
+              "src/myapp/services/notifications.py"
+            ],
+            "changed_test_files": [],
+            "ratio": 0.0
+          }
+        }
+      ],
+      "explanation": "Modified or added 2 source file(s) without touching any test files in this PR (heuristic signal only; does not measure test coverage).",
+      "suggestion": "Consider adding or updating unit tests for the modified source behavior.",
+      "introduced_by_pr": true
+    }
+  ],
+  "analysts": {
+    "debt": "ok",
+    "dependency": "ok",
+    "security": "ok"
+  },
+  "cost": {
+    "tokens_in": 448.0,
+    "tokens_out": 86.0,
+    "llm_calls": 1.0,
+    "verified_confirmed": 0.0,
+    "verified_downgraded": 0.0,
+    "verified_dropped": 0.0,
+    "seconds": 10.645,
+    "usd": 0.0
+  },
+  "notices": []
+}

@@ -1,0 +1,22 @@
+{
+  "base_sha": "182ce3dd15dfa3537391c3efaf9c3ff407d134d4",
+  "expected_verdict": "request_changes",
+  "experimental": false,
+  "head_sha": "581ee628fabda7ae92b5f6823521adcf99cb6b09",
+  "llm_calls": 0,
+  "mode": "docker",
+  "name": "ar1_cycle_03_flask",
+  "note": "",
+  "options": {
+    "explain": false,
+    "llm": false,
+    "synthesize": false,
+    "triage": false,
+    "verify": true
+  },
+  "recorded_on": "2026-12-12",
+  "seconds": 7.9,
+  "source": "benchmark",
+  "story": "AR1_cycle example, DEV split, host flask; tools only.",
+  "title": "Benchmark ar1_cycle_03_flask"
+}

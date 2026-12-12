@@ -1,0 +1,25 @@
+{
+  "base_sha": "7dff276fafb448c18caa4862dc07ccef33e91a6a",
+  "branch": "demo/sql-injection",
+  "expected_verdict": "request_changes",
+  "experimental": false,
+  "head_sha": "aaf968705128f654baa78163a0a1bce7a2df8d26",
+  "llm_calls": 2,
+  "mode": "docker",
+  "model": "qwen2.5-coder:7b",
+  "name": "sql-injection",
+  "note": "",
+  "options": {
+    "explain": true,
+    "llm": true,
+    "synthesize": true,
+    "triage": true,
+    "verify": true
+  },
+  "recorded_on": "2026-12-12",
+  "repo": "<workdir>/demo/scenarios/repo",
+  "seconds": 73.1,
+  "source": "demo",
+  "story": "db/repository.py concatenates a user name into a SQL query (CWE-89).",
+  "title": "SQL built from user input"
+}

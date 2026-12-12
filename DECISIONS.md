@@ -2,8 +2,10 @@
 
 **Project:** Agent orchestrator for code review and detection of architectural regressions
 **Module:** AI Agentique, Master 2 AI Systems Engineering, FSBM (Pr. Chemlal)
-**Date:** 2026-11-27 (revised 2026-12-02: 2-week plan, no Docker)
-**Status:** Baseline revised for a 2-week schedule. Update the "Revisit if" lines and the log at the bottom whenever a decision changes.
+**Date:** 2026-11-27 (revised 2026-12-02: 2-week plan; 2026-12-05: Docker restored for the analysers only)
+**Status:** Final (2026-12-12). The summary table below is the original baseline; the decision log at the bottom
+records every later change and wins where they differ (notably D8: Docker sandbox for the analysers only; D3: one
+local model; D9: local web UI; D10: Verifier and live demo in scope). No decision is open.
 
 ---
 

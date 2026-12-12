@@ -1,3 +1,6 @@
+# Exact versions of every dependency (pip freeze --exclude-editable, Python 3.14, 2026-12-12).
+# Install: pip install -r requirements.lock  then  pip install -e ".[dev,data,security,web]"
+# The project itself is NOT listed here (it is installed from the checkout by the second command).
 annotated-doc==0.0.7
 annotated-types==0.8.0
 anyio==4.16.0
@@ -77,7 +80,6 @@ pathspec==1.1.1
 peewee==3.19.0
 pluggy==1.7.0
 protobuf==7.36.2
--e git+ssh://git@github.com/mohamedassab1-etu-lgtm/pr-review-orchestrator.git@b7268d10708948f248ac0951802aa1e1de5808ac#egg=prreview
 pyarrow==26.0.1
 pycparser==3.12
 pydantic==2.14.4

@@ -64,8 +64,10 @@ Open that exact URL.
 
 - "Benchmark" tab: 48 examples; filters by split and type; unavailable examples are greyed out
   with a tooltip.
-- "Replays" tab: "No recorded runs yet" until Phase 7c records replays. After 7c: choose one, choose
-  1x / 4x / Instant above the pipeline, click "Play replay". The banner says "REPLAY of a recorded
+- "Scenarios" tab: a "Demo" group comes first with the seven `demo/*` scenarios once
+  `prreview demo prepare` has run (otherwise only the toy groups).
+- "Replays" tab: ten recorded runs after `prreview demo prepare` ("No recorded runs yet" before). Choose
+  one, choose 1x / 4x / Instant above the pipeline, click "Play replay". The banner says "REPLAY of a recorded
   run". "Download Markdown" is disabled (not recorded).
 - "Custom" tab: type `abc` as base, then click "Use this PR": a red message under the field. A
   relative path is refused the same way.

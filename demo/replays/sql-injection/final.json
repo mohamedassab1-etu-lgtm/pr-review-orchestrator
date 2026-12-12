@@ -1,0 +1,105 @@
+{
+  "verdict": "request_changes",
+  "impact_score": 35,
+  "summary": "Verdict: request_changes, Impact Score: 35/100, Total Findings: 2. Highest-priority finding is SEC_sast:bb9688257ab259db in src/myapp/db/repository.py. Remaining findings include DEBT_untested:408f691a038babf9.",
+  "findings": [
+    {
+      "id": "SEC_sast:bb9688257ab259db",
+      "agent": "security",
+      "category": "SEC_sast",
+      "title": "py-sql-injection: Potential SQL injection via dynamically formatted SQL string passed to database execution.",
+      "severity": "high",
+      "confidence": 0.85,
+      "location": {
+        "path": "src/myapp/db/repository.py",
+        "start_line": 10,
+        "end_line": 10
+      },
+      "evidence": [
+        {
+          "tool": "semgrep",
+          "kind": "rule_match",
+          "data": {
+            "rule_id": "py-sql-injection",
+            "cwe": "CWE-89",
+            "severity": "high",
+            "start_line": 10,
+            "end_line": 10,
+            "snippet_sha256": "5d1d01eeeaac12f90f75be5a5b3a6ebdb2a8a90f06d653f5329ebe1c18cf9d6d",
+            "message": "Potential SQL injection via dynamically formatted SQL string passed to database execution."
+          }
+        },
+        {
+          "tool": "llm",
+          "kind": "triage_verdict",
+          "data": {
+            "verdict": "true_positive",
+            "exploit_plausibility": "high",
+            "previous_severity": "high",
+            "model": "qwen2.5-coder:7b"
+          }
+        },
+        {
+          "tool": "verifier",
+          "kind": "recheck",
+          "data": {
+            "status": "confirmed",
+            "tool": "semgrep",
+            "previous_severity": "high",
+            "detail": "Single-rule Semgrep confirmed py-sql-injection at line 10"
+          }
+        }
+      ],
+      "explanation": "Potential SQL injection via dynamically formatted SQL string passed to database execution. (Triaged true positive: Dynamically formatted SQL string with user input.)",
+      "suggestion": null,
+      "introduced_by_pr": true
+    },
+    {
+      "id": "DEBT_untested:408f691a038babf9",
+      "agent": "debt",
+      "category": "DEBT_untested",
+      "title": "1 source file(s) changed without test file changes",
+      "severity": "low",
+      "confidence": 0.75,
+      "location": {
+        "path": "src/myapp/db/repository.py",
+        "start_line": null,
+        "end_line": null
+      },
+      "evidence": [
+        {
+          "tool": "lizard",
+          "kind": "tests_touched",
+          "data": {
+            "changed_source_files": [
+              "src/myapp/db/repository.py"
+            ],
+            "changed_test_files": [],
+            "ratio": 0.0
+          }
+        }
+      ],
+      "explanation": "Modified or added 1 source file(s) without touching any test files in this PR (heuristic signal only; does not measure test coverage).",
+      "suggestion": "Consider adding or updating unit tests for the modified source behavior.",
+      "introduced_by_pr": true
+    }
+  ],
+  "analysts": {
+    "debt": "ok",
+    "dependency": "ok",
+    "security": "ok"
+  },
+  "cost": {
+    "tokens_in": 1144.0,
+    "tokens_out": 130.0,
+    "llm_calls": 2.0,
+    "verified_confirmed": 1.0,
+    "verified_downgraded": 0.0,
+    "verified_dropped": 0.0,
+    "seconds": 36.8897,
+    "usd": 0.0
+  },
+  "notices": [
+    "Verifier checked 1 finding(s): 1 confirmed, 0 downgraded, 0 dropped."
+  ]
+}

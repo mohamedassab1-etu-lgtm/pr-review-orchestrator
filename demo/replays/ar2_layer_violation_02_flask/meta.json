@@ -1,0 +1,22 @@
+{
+  "base_sha": "182ce3dd15dfa3537391c3efaf9c3ff407d134d4",
+  "expected_verdict": "request_changes",
+  "experimental": false,
+  "head_sha": "f78d5b8a5ea86ebe5697a4379d4d5254f7c6f225",
+  "llm_calls": 0,
+  "mode": "docker",
+  "name": "ar2_layer_violation_02_flask",
+  "note": "",
+  "options": {
+    "explain": false,
+    "llm": false,
+    "synthesize": false,
+    "triage": false,
+    "verify": true
+  },
+  "recorded_on": "2026-12-12",
+  "seconds": 7.7,
+  "source": "benchmark",
+  "story": "AR2_layer_violation example, TEST split, host flask; tools only.",
+  "title": "Benchmark ar2_layer_violation_02_flask"
+}

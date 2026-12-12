@@ -1,0 +1,9 @@
+{"ts":"2026-12-12T01:52:56.324817+00:00","run_id":"e6057d6efb91","node":"ingest","status":"ok","seconds":0.102075,"tokens_in":0,"tokens_out":0,"error":null}
+{"ts":"2026-12-12T01:52:56.325593+00:00","run_id":"e6057d6efb91","node":"plan","status":"ok","seconds":0.000028,"tokens_in":0,"tokens_out":0,"error":null}
+{"ts":"2026-12-12T01:52:57.794907+00:00","run_id":"e6057d6efb91","node":"debt","status":"ok","seconds":1.468496,"tokens_in":0,"tokens_out":0,"error":null}
+{"ts":"2026-12-12T01:52:58.978070+00:00","run_id":"e6057d6efb91","node":"dependency","status":"ok","seconds":2.651354,"tokens_in":0,"tokens_out":0,"error":null}
+{"ts":"2026-12-12T01:53:03.660592+00:00","run_id":"e6057d6efb91","node":"security","status":"ok","seconds":7.333472,"tokens_in":0,"tokens_out":0,"error":null}
+{"ts":"2026-12-12T01:53:03.662125+00:00","run_id":"e6057d6efb91","node":"join","status":"ok","seconds":0.000022,"tokens_in":0,"tokens_out":0,"error":null}
+{"ts":"2026-12-12T01:53:03.662940+00:00","run_id":"e6057d6efb91","node":"enrich","status":"ok","seconds":0.000117,"tokens_in":0,"tokens_out":0,"error":null}
+{"ts":"2026-12-12T01:53:03.663771+00:00","run_id":"e6057d6efb91","node":"verify","status":"ok","seconds":0.000115,"tokens_in":0,"tokens_out":0,"error":null}
+{"ts":"2026-12-12T01:53:03.664939+00:00","run_id":"e6057d6efb91","node":"synthesize","status":"ok","seconds":0.000609,"tokens_in":0,"tokens_out":0,"error":null}

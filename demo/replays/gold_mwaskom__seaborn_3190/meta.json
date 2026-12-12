@@ -1,0 +1,22 @@
+{
+  "base_sha": "4a9e54962a29c12a8b103d75f838e0e795a6974d",
+  "expected_verdict": "approve_or_comment",
+  "experimental": false,
+  "head_sha": "bddc22530b622b323fc0bb52d48680b9e8fb055e",
+  "llm_calls": 0,
+  "mode": "docker",
+  "name": "gold_mwaskom__seaborn_3190",
+  "note": "",
+  "options": {
+    "explain": false,
+    "llm": false,
+    "synthesize": false,
+    "triage": false,
+    "verify": true
+  },
+  "recorded_on": "2026-12-12",
+  "seconds": 7.5,
+  "source": "benchmark",
+  "story": "gold_pr example, TEST split, host seaborn; tools only.",
+  "title": "Benchmark gold_mwaskom__seaborn_3190"
+}

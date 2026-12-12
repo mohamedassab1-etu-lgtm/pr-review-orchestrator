@@ -1,0 +1,25 @@
+{
+  "base_sha": "7dff276fafb448c18caa4862dc07ccef33e91a6a",
+  "branch": "demo/mixed",
+  "expected_verdict": "block",
+  "experimental": false,
+  "head_sha": "7a80bba47e9bbe4b2e70502828c22d855f0f0c07",
+  "llm_calls": 1,
+  "mode": "docker",
+  "model": "qwen2.5-coder:7b",
+  "name": "mixed",
+  "note": "",
+  "options": {
+    "explain": true,
+    "llm": true,
+    "synthesize": true,
+    "triage": true,
+    "verify": true
+  },
+  "recorded_on": "2026-12-12",
+  "repo": "<workdir>/demo/scenarios/repo",
+  "seconds": 75.2,
+  "source": "demo",
+  "story": "One PR with three problems at once; the worst one decides the verdict.",
+  "title": "Cycle, SQL injection and a secret"
+}

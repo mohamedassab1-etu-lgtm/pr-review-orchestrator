@@ -644,3 +644,79 @@ def serve(
     except (WebValidationError, ImportError, ValueError, OSError) as exc:
         typer.echo(_format_single_line_error(exc), err=True)
         raise typer.Exit(code=1) from None
+
+
+demo_app = typer.Typer(
+    help="Demo kit: build and record the demo scenarios, then check the machine before a live demo.",
+    no_args_is_help=True,
+)
+app.add_typer(demo_app, name="demo")
+
+_PROJECT_ROOT = Path(__file__).resolve().parents[2]
+
+
+@demo_app.command("prepare")
+def demo_prepare(
+    mode: Annotated[
+        str | None,
+        typer.Option("--mode", help="'docker' or 'none' (default: docker if the sandbox image exists)."),
+    ] = None,
+    no_benchmark: Annotated[
+        bool,
+        typer.Option("--no-benchmark", help="Skip the three tools-only benchmark replays."),
+    ] = False,
+    only: Annotated[
+        list[str] | None,
+        typer.Option("--only", help="Record only these scenario names (repeatable)."),
+    ] = None,
+) -> None:
+    """Build the demo repo, run every scenario in full mode, and save replays to demo/replays/."""
+    from prreview.demo.prepare import PrepareError, format_table, prepare_demo
+
+    _configure_stderr_logging()
+    try:
+        if mode is not None and mode not in ("docker", "none"):
+            raise ValueError(f"Invalid --mode {mode!r}: expected 'docker' or 'none'")
+        rows = prepare_demo(
+            load_settings(),
+            _PROJECT_ROOT,
+            mode=mode,
+            benchmark=not no_benchmark,
+            only=set(only) if only else None,
+        )
+        typer.echo(format_table(rows))
+    except (
+        PrepareError,
+        IngestError,
+        SandboxError,
+        ValidationError,
+        ValueError,
+        OSError,
+        RuntimeError,
+    ) as exc:
+        typer.echo(_format_single_line_error(exc), err=True)
+        raise typer.Exit(code=1) from None
+
+
+@demo_app.command("check")
+def demo_check(
+    port: Annotated[int, typer.Option("--port", help="Port the web UI will use.")] = 8765,
+) -> None:
+    """Preflight checklist for a live demo (exit code 1 if any item is red)."""
+    from prreview.demo.check import collect_inputs
+
+    try:
+        items = collect_inputs(load_settings(), _PROJECT_ROOT, port=port)
+    except (FileNotFoundError, ImportError, ValueError, OSError) as exc:
+        typer.echo(_format_single_line_error(exc), err=True)
+        raise typer.Exit(code=1) from None
+    for it in items:
+        mark = "[ok] " if it.ok else "[RED]"
+        typer.secho(f"{mark} {it.name:16} {it.detail}", fg="green" if it.ok else "red")
+        if not it.ok and it.fix:
+            typer.echo(f"       fix: {it.fix}")
+    reds = sum(1 for it in items if not it.ok)
+    if reds:
+        typer.secho(f"{reds} red item(s): fix them, then run again.", fg="red")
+        raise typer.Exit(code=1)
+    typer.secho("All green: ready for the demo.", fg="green")

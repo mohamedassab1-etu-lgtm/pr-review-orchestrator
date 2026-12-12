@@ -73,14 +73,14 @@ Deferred (listed as future work in the report): Debt LLM step, SWE-bench LLM ste
 
 ## Phase 7 — Local Demo Web UI, Report & Submission (Dec 11–14)
 - [x] **Phase 7a (backend):** `prreview serve` FastAPI + uvicorn single-user server (`src/prreview/web/`), CLI-subprocess `RunManager` with SSE progress, localhost/token/Host/Origin/CSP security hardening, `/api/status`, `/api/scenarios`, `/api/eval/*`, `/api/replays/*`, unit + E2E tests
-- [ ] **Phase 7b (frontend):** local web dashboard static assets (`index.html`, JS, CSS)
-- [ ] **Phase 7c (demo kit & delivery):** pre-recorded replays (`demo/replays/`), README one-command reproduce
+- [x] **Phase 7b (frontend):** local web dashboard static assets (`index.html`, JS, CSS), committed `d035e18`
+- [x] **Phase 7c (demo kit & delivery):** 7 demo scenarios, `prreview demo prepare/check`, 10 replays (`demo/replays/`), `eval/rescore.py` exact re-scoring, `requirements.lock` fix + `scripts/reproduce.sh`, `scripts/check.sh`, README rewrite, `docs/DEMO.md`
 - [ ] Dec 13 (internal deadline): Report (limitations stated honestly: Python only, synthetic injections, deferred items, host-only ingestion/LLM with sandboxed analysers), slides, live-demo rehearsal (`SANDBOX_MODE=docker`, warm Ollama, pre-filled LLM cache), release tag.
       **Demo-readiness checklist:**
       - [ ] Toy repo verified on clean branch, cycle branch (`regress/ar1-cycle`), and SQL injection branch (`regress/sec-sql-injection`) with `SANDBOX_MODE=docker`
-      - [ ] `prreview sandbox selftest` passes and sandbox image is built
-      - [ ] `OLLAMA_KEEP_ALIVE` set (model kept warm in memory)
-      - [ ] LLM cache pre-filled for demo branches
+      - [x] `prreview sandbox selftest` passes and sandbox image is built (Dec 12, 9/9 checks)
+      - [x] `OLLAMA_KEEP_ALIVE` set (model kept warm in memory)
+      - [x] LLM cache pre-filled for demo branches (`prreview demo prepare`)
       - [ ] Fallback screen recording ready
 - [ ] Dec 14 (hard submission deadline): buffer only.
 **Exit test:** a clean clone reproduces the main table; defense rehearsed.

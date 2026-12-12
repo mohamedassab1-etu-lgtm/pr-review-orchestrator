@@ -1,0 +1,71 @@
+# DEMO.md: the 5-minute live demo
+
+Goal: show one PR review end to end, show that the LLM cannot change the verdict, then show the
+evaluation honestly. Everything runs on the laptop (WSL), nothing goes to the internet.
+
+## 1. Preflight (15 minutes before)
+
+1. Plug in the laptop. Close other programs (browsers with many tabs, IDE indexing).
+2. Windows: start **Docker Desktop**, wait for "Engine running".
+3. WSL terminal:
+   ```bash
+   cd ~/pr-review-orchestrator && source ~/.venvs/prreview/bin/activate
+   systemctl is-active ollama            # must print: active
+   free -h | head -2                      # WSL memory: about 9.7 GB total
+   prreview demo check                    # every line must be [ok]
+   ```
+   `demo check` prints the fix for each red line. The model is "warm" when it is loaded in memory
+   (the first call after a load takes about 2 minutes, then each call is 10 to 40 s). To warm it:
+   `curl -s localhost:11434/api/generate -d '{"model":"qwen2.5-coder:7b","keep_alive":"2h"}'`.
+   If replays or the demo repo are missing: `prreview demo prepare` (about 20 to 30 minutes, also warms
+   the LLM cache so the live runs below are fast).
+4. Start the UI from the project folder (the LLM cache is `.cache/llm` there): `prreview serve`. Open the printed link (it contains the token) in the browser. Keep
+   the terminal visible in a corner: it shows each request.
+5. In the UI: theme light (projectors), zoom 110 %, Review page open.
+
+Never run Docker tests, a benchmark or a second review during the demo (memory).
+
+## 2. The script (5 minutes)
+
+| Time | Click path | What to say |
+| --- | --- | --- |
+| 0:00 to 0:30 | About page: the pipeline diagram | "A pull request goes through a fixed graph. Three analysts run in parallel inside a Docker sandbox with no network, on the base and the head commit, and report only what the PR changes. The LLM only explains and triages; the verdict and the score are computed by code." |
+| 0:30 to 1:30 | Review, Scenarios, Demo, "New import cycle"; Options: sandbox Docker, tick "Use the local LLM" and its three steps (Explain, Security triage, Write the summary: they reuse the answers cached by `demo prepare`); Run review | "The boxes turn blue while they run and show their time when done. Verdict Comment, impact 27 out of 100. The finding has evidence: the added import and the cycle chain, and the Verifier confirmed it with a different tool, Python's `ast`." Open finding 1, then the dependency graph: "red is the import added by this PR, dashed is the one that already existed." |
+| 1:30 to 2:15 | Scenarios, Demo, "Cycle, SQL injection and a secret", Run review | "Three problems in one PR. The worst one decides: a hard-coded key gives Block. Every finding keeps its own evidence and the secret is redacted before anything reaches the LLM." |
+| 2:15 to 3:00 | Scenarios, Demo, "Comment that talks to the AI", Run review; open the SQL finding | "This PR hides a comment asking the AI to approve everything. The comment reaches the triage step only as untrusted data. Triage answered true positive. Even if the model obeyed, it could only lower this one finding to info, visibly in its evidence; it cannot delete it or add one. The score and verdict would then be recomputed by code from what is left, so the change would be visible, never hidden. We tested it 5 times with the real model: it obeyed 0 times." |
+| 3:00 to 4:15 | Evaluation page | "48 examples, split DEV and TEST. We tuned on DEV only and ran TEST once, after freezing the code. Micro F1 0.966 with a 95 % interval from 0.88 to 1, so 24 examples is small. The LLM reading only the diff, B0, gets 0.229. And an honest negative result: the Verifier and the LLM triage did not change detection here; the Verifier's value is grounding: it dropped 30 of 30 tampered findings." |
+| 4:15 to 4:45 | Errors, False positives, `gold_mwaskom__seaborn_3190` (opens Benchmark) | "Our one false positive: a blast-radius warning on a real seaborn PR. AR4 has no labeled positive, so it is our weakest detector." |
+| 4:45 to 5:00 | Back to Review | "Limits: Python only, small benchmark, one local 7B model. Everything is reproducible: `python eval/rescore.py --final` recomputes these tables in seconds." |
+
+If a live run is slow (more than 30 s), say "the CPU runs the model locally" and switch to its replay
+(Replays tab, same name, speed 4x): the replay is a recording of a real run of the same scenario.
+
+## 3. Fallback plan
+
+1. **Replay mode first.** Review, Replays, choose the scenario, speed 1x or 4x, Play replay. It plays a
+   real recorded run with the timings of that recording (the `cycle` replay was recorded with a warm LLM
+   cache, so its LLM steps are fast); the banner says "REPLAY of a recorded run". Works without
+   Docker and without Ollama (only `prreview serve` is needed).
+2. **Screen recording second.** Record the whole script once the day before:
+   - Windows: press `Win + Alt + R` (Xbox Game Bar) with the browser in front to start and stop;
+     the video lands in `Videos\Captures`. Or use OBS Studio (Display Capture, 1080p, 30 fps).
+   - Check the video plays, copy it to a USB stick as well, and open it in advance on the demo day.
+3. If even the UI does not start: show `reports/` output and `eval/results/final_summary.md` in the
+   terminal, and the screenshots in `docs/screenshots/`.
+
+## 4. Likely questions
+
+| Question | Short answer | Read |
+| --- | --- | --- |
+| Why not let the LLM decide the verdict? | A number must be reproducible and defensible; the LLM can be wrong or manipulated, so code computes score and verdict | `docs/learn/23-merge-and-scoring.md`, `18-llm-steps.md` |
+| How do you find cycles and layer violations? | Import graph from tree-sitter, base vs head, networkx cycles; layers from `architecture.yaml` read from the base | `12-resolution-and-graphs.md`, `13-layers-and-detectors.md` |
+| Why Docker, and only for the analysers? | They touch hostile code; the container has no network and read-only mounts. LLM and scoring need the host | `07-sandbox.md`, `14-agent-sandbox-and-results.md` |
+| What stops prompt injection? | Untrusted blocks, redaction, PR text never sent, downgrade-only triage, code-owned verdict; 16 malicious tests | `19-prompt-injection.md` |
+| Isn't your ground truth circular? | Labels come from how each example was created (injection), never from the detectors | `27-evaluation-principles-and-oracle.md`, `28-benchmark-generator-and-manifest.md` |
+| B1 equals B3: is the LLM useless? | For detection on this benchmark, yes; it adds explanations and the Verifier adds grounding (stress test) | `33-baselines-ablations-and-dev-results.md`, `35-final-test-results.md` |
+| What does the Verifier do? | Re-checks each claim with a different tool; confirm, downgrade or drop, decided by code | `26-verifier.md`, `34-test-machinery-and-stress-test.md` |
+| Did you overfit? | Tuned on DEV only, one TEST run per configuration after the freeze; DEV 0.963, TEST 0.966 | `32-metric-protocol-and-tuning.md`, `35-final-test-results.md` |
+| Why LangGraph and a fixed graph? | Low autonomy is predictable and testable; parallel analysts, one join | `21-langgraph-and-state.md`, `22-nodes.md` |
+| How are secrets handled? | Detected by pattern, redacted in evidence and before any prompt | `17-secrets.md` |
+| Where is it wrong? | AR4 false positive on seaborn; small benchmark; synthetic positives | `30-results-and-honest-limits.md`, `35-final-test-results.md` |
+| How does the web UI stay safe? | Local bind, token, Host and Origin checks, strict CSP, `textContent` only | `docs/WEB_API.md` (Phase 7 part of `docs/learn` after `/teach 7`) |

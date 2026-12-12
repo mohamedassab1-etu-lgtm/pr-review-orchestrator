@@ -17,6 +17,8 @@ data/*
 reports/
 .cache/
 trace*.jsonl
+# Recorded demo replays are committed with their trace (Phase 7c): the UI plays the stage timings back.
+!demo/replays/*/trace.jsonl
 
 # NOTE: do NOT ignore .agents/ (Antigravity must index rules and workflows) and keep eval/datasets/ manifests tracked
 .handoff/

@@ -1,0 +1,101 @@
+{
+  "verdict": "request_changes",
+  "impact_score": 43,
+  "summary": "Verdict: request_changes, Impact Score: 43/100, Total Findings: 2. High-priority finding: AR6_bypass:25719dd111a2a008 in src/myapp/api/routes.py. Remaining findings include DEBT_untested:590daf43ead344fb. Analysts: debt, dependency, security are all 'ok'.",
+  "findings": [
+    {
+      "id": "AR6_bypass:25719dd111a2a008",
+      "agent": "dependency",
+      "category": "AR6_bypass",
+      "title": "Cross-boundary layer bypass: myapp.api.routes -> myapp.db.repository",
+      "severity": "high",
+      "confidence": 0.95,
+      "location": {
+        "path": "src/myapp/api/routes.py",
+        "start_line": 3,
+        "end_line": 3
+      },
+      "evidence": [
+        {
+          "tool": "networkx",
+          "kind": "layer_bypass",
+          "data": {
+            "edge": [
+              "myapp.api.routes",
+              "myapp.db.repository"
+            ],
+            "layers": [
+              "interface",
+              "infrastructure"
+            ],
+            "layer_gap": 3,
+            "skipped_layers": [
+              "application",
+              "domain"
+            ]
+          }
+        },
+        {
+          "tool": "verifier",
+          "kind": "recheck",
+          "data": {
+            "status": "confirmed",
+            "tool": "ast",
+            "previous_severity": "high",
+            "detail": "AST confirmed new edge target(s): myapp.db.repository"
+          }
+        }
+      ],
+      "explanation": "API routes directly interact with the database repository, bypassing application and domain layers.",
+      "suggestion": "Introduce application and domain layers to mediate between API routes and database repository.",
+      "introduced_by_pr": true
+    },
+    {
+      "id": "DEBT_untested:590daf43ead344fb",
+      "agent": "debt",
+      "category": "DEBT_untested",
+      "title": "1 source file(s) changed without test file changes",
+      "severity": "low",
+      "confidence": 0.75,
+      "location": {
+        "path": "src/myapp/api/routes.py",
+        "start_line": null,
+        "end_line": null
+      },
+      "evidence": [
+        {
+          "tool": "lizard",
+          "kind": "tests_touched",
+          "data": {
+            "changed_source_files": [
+              "src/myapp/api/routes.py"
+            ],
+            "changed_test_files": [],
+            "ratio": 0.0
+          }
+        }
+      ],
+      "explanation": "Modified or added 1 source file(s) without touching any test files in this PR (heuristic signal only; does not measure test coverage).",
+      "suggestion": "Consider adding or updating unit tests for the modified source behavior.",
+      "introduced_by_pr": true
+    }
+  ],
+  "analysts": {
+    "debt": "ok",
+    "dependency": "ok",
+    "security": "ok"
+  },
+  "cost": {
+    "tokens_in": 921.0,
+    "tokens_out": 190.0,
+    "llm_calls": 2.0,
+    "verified_confirmed": 1.0,
+    "verified_downgraded": 0.0,
+    "verified_dropped": 0.0,
+    "seconds": 37.8602,
+    "usd": 0.0
+  },
+  "notices": [
+    "Verifier checked 1 finding(s): 1 confirmed, 0 downgraded, 0 dropped."
+  ]
+}

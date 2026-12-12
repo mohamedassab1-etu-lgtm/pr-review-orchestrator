@@ -175,11 +175,45 @@ def load_manifest_scenarios(repo_root: Path) -> list[dict[str, Any]]:
     return out
 
 
+def list_demo_scenarios(workdir: Path, repo_root: Path) -> dict[str, Any]:
+    """Read the Phase 7c demo repo if `prreview demo prepare` built it (never builds it here)."""
+    from prreview.demo.scenarios import build_scenarios, demo_root, load_toy_module
+
+    repo = demo_root(workdir) / "repo"
+    heads = _read_heads(repo) if (repo / ".git").exists() else {}
+    if "main" not in heads:
+        return {"available": False, "message": "Run `prreview demo prepare` to build it.", "scenarios": []}
+    try:
+        defs = build_scenarios(load_toy_module(repo_root))
+    except (FileNotFoundError, ImportError, ValueError) as exc:
+        return {"available": False, "message": str(exc), "scenarios": []}
+    scenarios = [
+        {
+            "id": sc.branch,
+            "name": sc.name,
+            "branch": sc.branch,
+            "title": sc.title,
+            "story": sc.story,
+            "note": sc.note,
+            "experimental": sc.experimental,
+            "repo": str(repo.resolve()),
+            "base_sha": heads["main"],
+            "head_sha": heads.get(sc.branch, ""),
+            "arch_config": str((repo / "architecture.yaml").resolve()),
+            "expected_verdict": sc.expected_verdict,
+            "available": sc.branch in heads,
+        }
+        for sc in defs
+    ]
+    return {"available": True, "repo": str(repo.resolve()), "main_sha": heads["main"], "scenarios": scenarios}
+
+
 def list_scenarios(workdir: Path, repo_root: Path) -> dict[str, Any]:
     """Build or read toy demo scenarios plus manifest scenarios for `GET /api/scenarios`."""
     toy = ensure_toy_demo_repo(workdir, repo_root)
     manifest = load_manifest_scenarios(repo_root)
     return {
+        "demo": list_demo_scenarios(workdir, repo_root),
         "toy": toy,
         "manifest": manifest,
     }

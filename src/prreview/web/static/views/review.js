@@ -169,19 +169,23 @@ export function render(root, params) {
   function renderScenarios(data) {
     const panel = clear(tabPanels.scenarios);
     const toy = data.toy || {};
-    if (!toy.available) {
+    const demo = data.demo || {};
+    if (!toy.available && !demo.available) {
       panel.append(h("div", { class: "empty" }, h("strong", { text: "Toy repository unavailable" }), toy.message || "The demo repository could not be built."));
       return;
     }
+    const toyItems = toy.available ? toy.scenarios : [];
     const groups = [
-      { label: "Regressions", items: toy.scenarios.filter((x) => x.id.startsWith("regress/")) },
-      { label: "Harmless changes (should approve)", items: toy.scenarios.filter((x) => x.id.startsWith("harmless/")) },
-    ];
+      // Demo branches carry their own title and story (built by `prreview demo prepare`).
+      { label: "Demo", items: demo.available ? demo.scenarios : [] },
+      { label: "Regressions", items: toyItems.filter((x) => x.id.startsWith("regress/")) },
+      { label: "Harmless changes (should approve)", items: toyItems.filter((x) => x.id.startsWith("harmless/")) },
+    ].filter((g) => g.items.length);
     const list = h("ul", { class: "choice-list" });
     for (const g of groups) {
       list.append(h("li", { class: "list-group-label", text: g.label }));
       for (const sc of g.items) {
-        const text = scenarioText(sc.id);
+        const text = sc.title ? { title: sc.experimental ? `${sc.title} (experimental)` : sc.title, story: sc.story } : scenarioText(sc.id);
         const btn = choiceButton({
           title: text.title,
           story: text.story,
@@ -263,7 +267,7 @@ export function render(root, params) {
           {},
           choiceButton({
             title,
-            story: `${rp.findings_count} finding(s), impact ${rp.impact_score ?? "—"}${rp.has_trace ? "" : " · no trace recorded"}`,
+            story: `${rp.meta?.story ? `${rp.meta.story} ` : ""}${rp.findings_count} finding(s), impact ${rp.impact_score ?? "—"}${rp.has_trace ? "" : " · no trace recorded"}`,
             meta: rp.name,
             aside: rp.verdict ? verdictChip(rp.verdict) : null,
             onPick: () => setSelection({ source: "replay", id: rp.name, label: `replay ${rp.name}` }),

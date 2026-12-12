@@ -68,9 +68,14 @@ Absolute paths are replaced by `<workdir>` / `<repo>`; tokens are never shown.
 ```
 
 There are 13 toy scenarios (4 harmless, 9 regressions; `ar5` and `ar7` have `deferred_in_mvp: true`)
-and 48 manifest entries.
+and 48 manifest entries. Since Phase 7c the payload also has a `demo` key with the same shape as `toy`,
+plus `name`, `title`, `story`, `note` and `experimental` per scenario. It lists the seven `demo/*`
+branches once `prreview demo prepare` has built the demo repo (it is never built by the API), and
+`{"available": false, "message": ...}` before that.
 
-`GET /api/replays` returns `{"available": true, "replays": []}` until Phase 7c records replays. One
+`GET /api/replays` lists the folders of `demo/replays/` (written by `prreview demo prepare`: seven demo
+scenarios in full mode and three tools-only benchmark examples). `meta.json` holds `title`, `story`,
+`source` (`demo` or `benchmark`), `expected_verdict`, `mode`, `options`, `seconds`, `llm_calls`. One
 entry has `name`, `meta`, `verdict`, `impact_score`, `findings_count`, `has_trace`.
 `GET /api/replays/{name}` returns `{"name", "meta", "final", "trace": [<trace line>, ...]}`.
 

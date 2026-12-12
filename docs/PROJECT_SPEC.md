@@ -3,9 +3,28 @@
 Derived from the project guide PDF and `DECISIONS.md`. This is the contract for implementation. Where a library
 API differs from a snippet below, trust the installed version and report the difference.
 
-**Schedule and scope:** the project has 2 weeks (see `docs/ROADMAP.md`) and **no Docker** until everything else is
-finished (decision D8). Parts of this spec marked *(deferred)* stay documented but must NOT be implemented in the
-2-week plan.
+> **Implementation status (2026-12-12, final).** The text below is the original contract, kept unchanged. Where the
+> delivered system differs, this block wins:
+> - **Docker is used, for the analysers only** (D8 revised on Dec 5): the three analysts and the Verifier run in a
+>   throw-away container (`--network none`, read-only, uid 10001); ingestion, LangGraph, the LLM and scoring stay on
+>   the host. The sentence "no Docker until everything else is finished" below is outdated.
+> - **The Verifier is deterministic** (no LLM critic): `ast`, single-rule Semgrep and radon re-checks in the sandbox
+>   (section 12). A1 (`--no-verify`) measured no detection change; a stress test measured its grounding value.
+> - **One local model for every role:** `qwen2.5-coder:7b` on Ollama (CPU), not a small/large pair (D3).
+> - **Thresholds are fixed named constants**, not calibrated per repository; the single DEV tuning change is the AR4
+>   `p90` gate (decision log, Dec 10). `k` and the category weights were left unchanged.
+> - **Taxonomy:** AR1, AR2, AR3, AR4, AR6 and SEC/DEBT are built; AR5, AR7, AR8, OSV, hotspots and duplication are
+>   deferred (not built).
+> - **Benchmark:** 48 examples (not 60 to 80): 28 synthetic injections into flask, requests, seaborn and the toy repo,
+>   12 controls, 8 SWE-bench gold PRs; split 24/24 with seed 42. CodeReviewer, GitHub mining, B2 and A3 to A5 were cut.
+> - **Interfaces beyond the CLI:** a local web UI (`prreview serve`, D9) and a demo kit (`prreview demo
+>   prepare/check`, recorded replays). No GitHub bot and no MCP server (deferred).
+> - **Reproducibility:** `python eval/rescore.py --final` recomputes the TEST tables exactly from
+>   `eval/results/runs/`; `scripts/reproduce.sh` checks a clean install.
+
+**Schedule and scope (original):** the project has 2 weeks (see `docs/ROADMAP.md`) and **no Docker** until everything
+else is finished (decision D8, later revised: see the status block above). Parts of this spec marked *(deferred)* stay
+documented but must NOT be implemented in the 2-week plan.
 
 Legend (course Chapter 1): **red** = untrusted input, **slate** = LLM inference, **green** = deterministic code/tool.
 
