@@ -109,8 +109,15 @@ optional extra), docs. If a frozen file seems to need a change: STOP and ask the
 
 ## 7. Current state (update at every /end-session)
 
-- HEAD is `e0c90a0` (Phase 7a committed and pushed on Dec 11). Tags `dev-freeze`, `test-results-final`.
+- HEAD is `d035e18` (Phase 7b committed and pushed on Dec 12). Tags `dev-freeze`, `test-results-final`.
   The freeze diff (section 4 paths since `dev-freeze`) was empty at handoff.
+- 7b built the frontend in `src/prreview/web/static/` (vanilla ES modules, no build step; pages Review,
+  Evaluation, Benchmark, About), `tests/test_web_frontend.py`, `docs/WEB_API.md`,
+  `docs/UI_CHECKLIST.md`, six screenshots in `docs/screenshots/`, and a D9 row in `DECISIONS.md`
+  (fetch()+SSE parser instead of EventSource). 253 tests (1 skipped: Node is not installed).
+  Checked by hand in Brave. Not yet checked in a browser: 360 px width, print preview, Custom errors.
+- Gotchas: static files have no Cache-Control, so reload with Ctrl+Shift+R after an edit. Commit
+  messages are the summary line only (no Co-Authored-By trailer: the user's rule).
 - 7a built `src/prreview/web/` (app, security, runs, status, evaldata, scenarios, replays, github,
   placeholder `static/index.html`), `prreview serve`, `tests/test_web_backend.py`; 193 tests.
 - Known open items: `requirements.lock` line 80 is an editable `-e git+ssh://...#egg=prreview` line
@@ -121,13 +128,11 @@ optional extra), docs. If a frozen file seems to need a change: STOP and ask the
 
 ## 8. Next (in order)
 
-1. Phase 7b, frontend: `docs/prompts/phase-7b.md` (prompt + addendum). Ends with
-   `docs/UI_CHECKLIST.md` or screenshots in `docs/screenshots/`; the user tests the UI and reports.
-2. Phase 7c, demo kit and delivery: `docs/prompts/phase-7c.md` (demo scenarios, `prreview demo
+1. Phase 7c, demo kit and delivery: `docs/prompts/phase-7c.md` (demo scenarios, `prreview demo
    prepare/check`, replays, rescore reproducibility, `requirements.lock` fix, `scripts/reproduce.sh`,
    `scripts/check.sh`, cleanup report, README rewrite, `docs/DEMO.md`).
-3. Teaching docs for Phase 7 (teacher session, `/teach 7`).
-4. Report and slides from the TEST numbers in section 3 (the user still has to choose the length and
+2. Teaching docs for Phase 7 (teacher session, `/teach 7`).
+3. Report and slides from the TEST numbers in section 3 (the user still has to choose the length and
    English or French). Then 3 rehearsals of `docs/DEMO.md`, then the user tags `v1.0.0`.
 
 Schedule (deadline about Dec 14): Dec 11 7b; Dec 12 7c, UI polish, README, `prreview demo prepare`,
