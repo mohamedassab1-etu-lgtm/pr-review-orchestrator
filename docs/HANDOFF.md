@@ -109,34 +109,32 @@ optional extra), docs. If a frozen file seems to need a change: STOP and ask the
 
 ## 7. Current state (update at every /end-session)
 
-- HEAD is `d035e18` (Phase 7b committed and pushed on Dec 12). Tags `dev-freeze`, `test-results-final`.
-  The freeze diff (section 4 paths since `dev-freeze`) was empty at handoff.
-- 7b built the frontend in `src/prreview/web/static/` (vanilla ES modules, no build step; pages Review,
-  Evaluation, Benchmark, About), `tests/test_web_frontend.py`, `docs/WEB_API.md`,
-  `docs/UI_CHECKLIST.md`, six screenshots in `docs/screenshots/`, and a D9 row in `DECISIONS.md`
-  (fetch()+SSE parser instead of EventSource). 253 tests (1 skipped: Node is not installed).
-  Checked by hand in Brave. Not yet checked in a browser: 360 px width, print preview, Custom errors.
+- HEAD is `3ca1023` (Phase 7c committed and pushed on Dec 12). Phase 7 is complete. Tags `dev-freeze`,
+  `test-results-final`. The freeze diff (section 4 paths since `dev-freeze`) was empty at handoff.
+- 7c built `src/prreview/demo/` (7 demo scenarios on the toy repo, `prreview demo prepare` / `demo check`,
+  hostile-comment trials), `demo/replays/` (10 replays with traces, 168 KB) and `demo/hostile_trials.json`
+  (0 of 5 runs obeyed), `eval/export_runs.py` + `eval/rescore.py` + `eval/results/runs/` (25 of 25
+  headline numbers re-derived exactly), the fixed `requirements.lock`, `scripts/reproduce.sh` and
+  `scripts/check.sh`, the rewritten README, and `docs/DEMO.md`. 266 tests pass, 1 skipped (about 4m20s).
+- Open notes: a triage downgrade shows in the finding's evidence, not in the notices (frozen code). The
+  `cycle` replay was recorded with a warm cache. `demo check` needs 3 GB free (5 GB is impossible with the
+  model warm). Demo code imports `tests/fixtures/toy_repo.py`, so it needs a source checkout.
 - Gotchas: static files have no Cache-Control, so reload with Ctrl+Shift+R after an edit. Commit
-  messages are the summary line only (no Co-Authored-By trailer: the user's rule).
-- 7a built `src/prreview/web/` (app, security, runs, status, evaldata, scenarios, replays, github,
-  placeholder `static/index.html`), `prreview serve`, `tests/test_web_backend.py`; 193 tests.
-- Known open items: `requirements.lock` line 80 is an editable `-e git+ssh://...#egg=prreview` line
-  that breaks a clean clone (fixed in 7c part 4). `pyproject.toml` lists `web` deps as ranges; exact
-  versions are in the lock. Learning docs exist for Phases 1 to 6.5 (parts 00 to 35); Phase 7 not yet.
-- The Antigravity quota ended on Dec 11; both Antigravity summaries in `.handoff/` were reconstructed
-  from the repo and the chat.
+  messages are the summary line only (no Co-Authored-By trailer: the user's rule). `.gitignore` ignores
+  `trace*.jsonl` except `demo/replays/*/trace.jsonl`. Warm the model before a live demo (the fix command
+  is printed by `prreview demo check`).
+- Earlier: 7b frontend (`src/prreview/web/static/`), 7a backend (`src/prreview/web/`, `prreview serve`).
+  Learning docs exist for Phases 1 to 6.5 (parts 00 to 35); Phase 7 not yet.
 
 ## 8. Next (in order)
 
-1. Phase 7c, demo kit and delivery: `docs/prompts/phase-7c.md` (demo scenarios, `prreview demo
-   prepare/check`, replays, rescore reproducibility, `requirements.lock` fix, `scripts/reproduce.sh`,
-   `scripts/check.sh`, cleanup report, README rewrite, `docs/DEMO.md`).
-2. Teaching docs for Phase 7 (teacher session, `/teach 7`).
-3. Report and slides from the TEST numbers in section 3 (the user still has to choose the length and
-   English or French). Then 3 rehearsals of `docs/DEMO.md`, then the user tags `v1.0.0`.
+1. Teaching docs for Phase 7 (teacher session, `/teach 7`), committed separately.
+2. Report and slides from the TEST numbers in section 3 (the user still has to choose the length and
+   English or French).
+3. 3 rehearsals of `docs/DEMO.md`, then the user tags `v1.0.0`.
 
-Schedule (deadline about Dec 14): Dec 11 7b; Dec 12 7c, UI polish, README, `prreview demo prepare`,
-report and slides; Dec 13 rehearsal x3 and tag `v1.0.0`; Dec 14 buffer and submission only.
+Schedule (deadline Dec 14): Dec 12 report and slides; Dec 13 rehearsal x3 and tag `v1.0.0`;
+Dec 14 buffer and submission only.
 
 ## 9. Where the history is
 
