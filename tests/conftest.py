@@ -20,3 +20,15 @@ def _no_remote_llm() -> Iterator[None]:
 def toy_repo(tmp_path_factory: pytest.TempPathFactory) -> ToyRepo:
     """Build the deterministic toy repository once per test session in a temp dir."""
     return build_toy_repo(tmp_path_factory.mktemp("toy_repo"))
+
+
+@pytest.fixture(autouse=True, scope="session")
+def _keep_real_images() -> Iterator[None]:
+    """Commands started by tests must never delete the developer's real Docker images.
+
+    It has its own MonkeyPatch: a test that calls `monkeypatch.undo()` would cancel a shared one.
+    """
+    patch = pytest.MonkeyPatch()
+    patch.setattr("prreview.cli.remove_old_images", lambda _settings: [])
+    yield
+    patch.undo()

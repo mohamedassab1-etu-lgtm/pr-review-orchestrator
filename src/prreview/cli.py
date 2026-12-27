@@ -42,6 +42,7 @@ from prreview.sandbox import (
     run_agent_sandboxed,
     run_selftest_sandboxed,
 )
+from prreview.sandbox_images import remove_old_images
 from prreview.schemas import AgentName, PRContext
 
 logger = logging.getLogger(__name__)
@@ -186,6 +187,8 @@ def _run_agent_cli(
             cleanup_on_error=cleanup,
         )
         report = run_agent_sandboxed(agent_name, pr, config_path=config, settings=settings)
+        if settings.sandbox_mode == "docker":
+            remove_old_images(settings)
 
         # Host-side optional LLM enrichment runs after sandboxed analysis (and before cleanup).
         if (explain and agent_name == "dependency") or (triage and agent_name == "security"):
@@ -460,6 +463,8 @@ def review(
             )
         if route is not None:
             final = add_route_notices(final, route.notices(), effective_out)
+        if (typed_mode or settings.sandbox_mode) == "docker":
+            remove_old_images(settings)
         logger.info(
             "Review complete verdict=%s impact=%d findings=%d out=%s",
             final.verdict,
@@ -553,6 +558,7 @@ def sandbox_build(
     try:
         settings = load_settings()
         sandbox_hash = ensure_image(settings, force=force)
+        remove_old_images(settings)
         typer.echo(json.dumps({"image": settings.sandbox_image, "sandbox_hash": sandbox_hash}, indent=2))
     except (SandboxError, ValueError, OSError) as exc:
         typer.echo(_format_single_line_error(exc), err=True)
@@ -616,12 +622,13 @@ def sandbox_selftest(
 
 @sandbox_app.command("cleanup")
 def sandbox_cleanup() -> None:
-    """Force-remove any leftover containers labeled `org.prreview.sandbox=1`."""
+    """Remove leftover sandbox containers and the sandbox images of older code versions."""
     _configure_stderr_logging()
     try:
         removed = cleanup_sandbox_containers()
-        typer.echo(json.dumps({"removed": removed}, indent=2))
-    except (SandboxError, OSError) as exc:
+        images = remove_old_images(load_settings())
+        typer.echo(json.dumps({"removed": removed, "removed_images": images}, indent=2))
+    except (SandboxError, ValueError, OSError) as exc:
         typer.echo(_format_single_line_error(exc), err=True)
         raise typer.Exit(code=1) from None
 

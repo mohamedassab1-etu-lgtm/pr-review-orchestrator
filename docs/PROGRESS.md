@@ -39,3 +39,4 @@
 | 2026-12-27 | Agents can no longer soften a serious architecture finding; DEV verdict accuracy back to 0.958 with F1 1.000; first set 9/16 proven (4/16 before the corrections); web status race fixed | Commit (website, then agent mode); report section on agent mode if wanted | Details in `docs/HANDOFF.md` |
 | 2026-12-27 | Stricter secret filter for agents (`agentic/redact.py`, 14 test cases); report updated (agent mode, new results, keys, new screenshots) | Commit the filter; decide on the frozen triage filter | `report/` is not in git |
 | 2026-12-27 | Stricter secret filter also used by the triage step of the default rules (frozen file, approved); benchmark prompts identical | Commit | See `DECISIONS.md` |
+| 2026-12-27 | Old sandbox images are deleted automatically (`sandbox_images.py`) | Commit | One image per code version had piled up |
