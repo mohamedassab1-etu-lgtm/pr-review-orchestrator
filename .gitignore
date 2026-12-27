@@ -21,6 +21,4 @@ trace*.jsonl
 !demo/replays/*/trace.jsonl
 
 # NOTE: keep eval/datasets/ manifests tracked
-.handoff/
-.claude/settings.local.json
 *.bak-*

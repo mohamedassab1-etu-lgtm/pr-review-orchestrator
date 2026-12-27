@@ -22,7 +22,7 @@ API differs from a snippet below, trust the installed version and report the dif
 > - **Reproducibility:** `python eval/rescore.py --final` recomputes the TEST tables exactly from
 >   `eval/results/runs/`; `scripts/reproduce.sh` checks a clean install.
 
-**Schedule and scope (original):** the project has 2 weeks (see `docs/ROADMAP.md`) and **no Docker** until everything
+**Schedule and scope (original):** the project has 2 weeks and **no Docker** until everything
 else is finished (decision D8, later revised: see the status block above). Parts of this spec marked *(deferred)* stay
 documented but must NOT be implemented in the 2-week plan.
 
@@ -244,10 +244,9 @@ suggestion}]}`; may not add items or invent modules.
 ## 9. Repository layout (target)
 ```
 pr-review-orchestrator/
-├── AGENTS.md  DECISIONS.md  README.md  FIRST_PROMPT.md  pyproject.toml  architecture.yaml  .env.example  .gitignore  .dockerignore
-├── .agents/rules/*.md   .agents/workflows/*.md
+├── DECISIONS.md  README.md  pyproject.toml  architecture.yaml  .env.example  .gitignore  .dockerignore
 ├── docker/                      # ephemeral analyser sandbox image (Dockerfile.sandbox, requirements.sandbox.txt)
-├── docs/ (PROJECT_SPEC.md ROADMAP.md EVALUATION.md DATASETS.md SETUP.md PROGRESS.md)
+├── docs/ (PROJECT_SPEC.md EVALUATION.md DATASETS.md SETUP.md DEMO.md WEB_API.md UI_CHECKLIST.md)
 ├── rules/                       # vendored Semgrep rules (offline)
 ├── src/prreview/
 │   ├── cli.py  config.py  llm.py  schemas.py  sandbox.py  sandbox_entry.py  graph.py

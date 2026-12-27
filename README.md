@@ -278,7 +278,7 @@ eval/              benchmark generator, oracle, runner, metrics, reports, rescor
 demo/replays/      recorded demo runs played back by the web UI
 rules/             our Semgrep rules       docker/  sandbox image
 tests/             unit tests (+ opt-in Docker and real-LLM tests)
-docs/              spec, decisions, evaluation, setup, demo script, beginner explanations (docs/learn)
+docs/              spec, decisions, evaluation, setup, demo script
 scripts/           toy repo builder, dataset download, check.sh, reproduce.sh
 ```
 
@@ -303,4 +303,3 @@ scripts/           toy repo builder, dataset download, check.sh, reproduce.sh
 | `docs/DATASETS.md`, `docs/SETUP.md` | Data download; environment setup |
 | `docs/DEMO.md` | The 5-minute demo script, preflight and fallback |
 | `docs/WEB_API.md`, `docs/UI_CHECKLIST.md` | Web API reference; manual UI checks |
-| `docs/learn/` | Beginner explanations of every phase |

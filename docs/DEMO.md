@@ -60,15 +60,15 @@ If a live run is slow (more than 30 s), look at the "LLM fallback" notice (Gemin
 
 | Question | Short answer | Read |
 | --- | --- | --- |
-| Who decides the verdict? | The default rules compute one. The supervisor agent may propose another, at most one step away and with a reason; code refuses the rest, because an LLM can be wrong or manipulated | `docs/learn/23-merge-and-scoring.md`, `18-llm-steps.md` |
-| How do you find cycles and layer violations? | Import graph from tree-sitter, base vs head, networkx cycles; layers from `architecture.yaml` read from the base | `12-resolution-and-graphs.md`, `13-layers-and-detectors.md` |
-| Why Docker, and only for the analysers? | They touch hostile code; the container has no network and read-only mounts. LLM and scoring need the host | `07-sandbox.md`, `14-agent-sandbox-and-results.md` |
-| What stops prompt injection? | Untrusted blocks, redaction, PR text never sent, downgrade-only triage, code-owned verdict; 16 malicious tests | `19-prompt-injection.md` |
-| Isn't your ground truth circular? | Labels come from how each example was created (injection), never from the detectors | `27-evaluation-principles-and-oracle.md`, `28-benchmark-generator-and-manifest.md` |
-| B1 equals B3: is the LLM useless? | For detection on this benchmark, yes; it adds explanations and the Verifier adds grounding (stress test) | `33-baselines-ablations-and-dev-results.md`, `35-final-test-results.md` |
-| What does the Verifier do? | Re-checks each claim with a different tool; confirm, downgrade or drop, decided by code | `26-verifier.md`, `34-test-machinery-and-stress-test.md` |
-| Did you overfit? | Tuned on DEV only, one TEST run per configuration after the freeze; DEV 0.963, TEST 0.966 | `32-metric-protocol-and-tuning.md`, `35-final-test-results.md` |
-| How autonomous are the agents? | Semi-autonomous: they choose tools and may report problems, inside a closed tool list, 5 turns each and one send-back. The order of the stages is fixed by LangGraph | `21-langgraph-and-state.md`, `22-nodes.md` |
-| How are secrets handled? | Detected by pattern, redacted in evidence and before any prompt | `17-secrets.md` |
-| Where is it wrong? | AR4 false positive on seaborn; small benchmark; synthetic positives | `30-results-and-honest-limits.md`, `35-final-test-results.md` |
-| How does the web UI stay safe? | Local bind, token, Host and Origin checks, strict CSP, `textContent` only | `docs/WEB_API.md` (Phase 7 part of `docs/learn` after `/teach 7`) |
+| Who decides the verdict? | The default rules compute one. The supervisor agent may propose another, at most one step away and with a reason; code refuses the rest, because an LLM can be wrong or manipulated | `src/prreview/synthesis/scoring.py`, `src/prreview/agentic/policy.py` |
+| How do you find cycles and layer violations? | Import graph from tree-sitter, base vs head, networkx cycles; layers from `architecture.yaml` read from the base | `src/prreview/agents/dependency/` |
+| Why Docker, and only for the analysers? | They touch hostile code; the container has no network and read-only mounts. LLM and scoring need the host | `src/prreview/sandbox.py`, `DECISIONS.md` (D8) |
+| What stops prompt injection? | Untrusted blocks, redaction, PR text never sent, downgrade-only triage, code-owned verdict; 16 malicious tests | `tests/test_prompt_injection.py` |
+| Isn't your ground truth circular? | Labels come from how each example was created (injection), never from the detectors | `eval/make_injections.py`, `eval/oracle.py` |
+| B1 equals B3: is the LLM useless? | For detection on this benchmark, yes; it adds explanations and the Verifier adds grounding (stress test) | `eval/results/final_summary.md` |
+| What does the Verifier do? | Re-checks each claim with a different tool; confirm, downgrade or drop, decided by code | `src/prreview/verifier.py`, `eval/results/verifier_stress.md` |
+| Did you overfit? | Tuned on DEV only, one TEST run per configuration after the freeze; DEV 0.963, TEST 0.966 | `docs/EVALUATION.md`, `eval/results/final_summary.md` |
+| How autonomous are the agents? | Semi-autonomous: they choose tools and may report problems, inside a closed tool list, 5 turns each and one send-back. The order of the stages is fixed by LangGraph | `src/prreview/agentic/graph.py`, `src/prreview/agentic/limits.py` |
+| How are secrets handled? | Detected by pattern, redacted in evidence and before any prompt | `src/prreview/agents/security/secrets.py` |
+| Where is it wrong? | AR4 false positive on seaborn; small benchmark; synthetic positives | `eval/results/final_summary.md` |
+| How does the web UI stay safe? | Local bind, token, Host and Origin checks, strict CSP, `textContent` only | `docs/WEB_API.md` |

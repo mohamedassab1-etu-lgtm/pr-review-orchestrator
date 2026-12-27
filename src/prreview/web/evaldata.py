@@ -529,29 +529,20 @@ def load_eval_manifest(
 
 
 def load_about_payload(repo_root: Path) -> dict[str, Any]:
-    """Read high-level invariants and deferred items from `DECISIONS.md` and `docs/ROADMAP.md`."""
+    """Read the design invariants and the deferred items from `DECISIONS.md`."""
     invariants: list[str] = []
+    deferred: list[str] = []
     decisions_path = repo_root / "DECISIONS.md"
     if decisions_path.is_file():
         in_section = False
         for line in decisions_path.read_text(encoding="utf-8").splitlines():
-            if line.startswith("## Design invariants"):
-                in_section = True
-                continue
-            if in_section and line.startswith("## "):
-                break
-            if in_section and re.match(r"^\d+\.\s+", line):
-                invariants.append(re.sub(r"^\d+\.\s+", "", line).strip())
-
-    deferred: list[str] = []
-    roadmap_path = repo_root / "docs" / "ROADMAP.md"
-    if roadmap_path.is_file():
-        text = roadmap_path.read_text(encoding="utf-8")
-        for line in text.splitlines():
-            if line.startswith("Deferred (listed as future work"):
+            if line.startswith("## "):
+                in_section = line.startswith("## Design invariants")
+            elif line.startswith("Deferred (listed as future work"):
                 raw_items = line.split(":", 1)[1] if ":" in line else line
                 deferred = [part.strip().rstrip(".") for part in raw_items.split(",") if part.strip()]
-                break
+            elif in_section and re.match(r"^\d+\.\s+", line):
+                invariants.append(re.sub(r"^\d+\.\s+", "", line).strip())
 
     return {
         "name": "PR Review Orchestrator",

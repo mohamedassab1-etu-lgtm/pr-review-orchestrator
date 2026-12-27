@@ -5,7 +5,7 @@ and three files are saved under `demo/replays/<name>/`: `final.json`, `trace.jso
 They are small and committed, so the web UI can play a run back even on a slow or offline laptop.
 The same run fills the LLM disk cache, so a live run of the same scenario during the demo is fast.
 
-Design note (memory rule, HANDOFF section 6): Docker next to a loaded 7B model is the combination that
+Design note (memory rule): Docker next to a loaded 7B model is the combination that
 crashed WSL. Here one sandbox container runs at a time and free memory is checked before each run.
 """
 

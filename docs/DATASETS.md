@@ -4,7 +4,7 @@ Rule: raw data and cloned repositories live in `data/` (git-ignored). Small, fro
 evaluation sample live in `eval/datasets/` and ARE committed (reproducibility).
 
 **2-week plan:** do section 1 (SWE-bench) on Day 1–2. Section 2 (CodeReviewer) and section 3 (GitHub API) are
-optional and only done if time remains after the evaluation and the report (see `docs/ROADMAP.md`).
+optional and only done if time remains after the evaluation and the report.
 
 ```
 data/                         (git-ignored)

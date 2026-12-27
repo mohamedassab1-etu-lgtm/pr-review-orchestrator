@@ -1,7 +1,6 @@
 # SETUP.md — step by step (you, the human)
 
 Goal: a project that runs inside WSL2 (Ubuntu), with a local LLM served by Ollama (CPU only), and an ephemeral Docker sandbox strictly for the PR analysers (`SANDBOX_MODE=docker|none`, decision D8).
-The project follows a **2-week plan** (`docs/ROADMAP.md`).
 
 ## 0. Install once
 - **WSL2 with Ubuntu** (check with `wsl -l -v`: Ubuntu must show VERSION 2). Python 3.11+ must exist inside Ubuntu.
@@ -91,10 +90,8 @@ source ~/.venvs/prreview/bin/activate
 cd "/mnt/c/Users/moham/Documents/Master/IA Agentique/PFM/pr-review-orchestrator"
 ollama serve &                                  # only if Ollama is not running (check: curl http://localhost:11434/api/tags)
 ```
-Then: `/start-session` -> pick one task -> `/implement-task <task>` (plan, tests first, implement, verify invariants) ->
-review diff -> commit -> `/end-session`. At the end of each phase check its exit test in `docs/ROADMAP.md`.
-Use `/log-decision` for any change to `DECISIONS.md`. Never ask the agent to "build everything". If you fall behind,
-use the "cut in this order" list at the bottom of the roadmap instead of skipping the evaluation or the report.
+Before each commit run `scripts/check.sh` (lint, format, types, unit tests). Record any change of a design decision in
+`DECISIONS.md`.
 
 ## Troubleshooting
 - `pip: command not found` -> `sudo apt install -y python3-pip python3-venv`.

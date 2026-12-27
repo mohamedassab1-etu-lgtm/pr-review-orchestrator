@@ -134,6 +134,10 @@ local model; D9: local web UI; D10: Verifier and live demo in scope). No decisio
 6. A failing analyst yields a partial report, not a crash.
 7. Typed contracts (pydantic) at every boundary.
 
+## Not built
+
+Deferred (listed as future work in the report): Debt LLM step, SWE-bench LLM steps, AR5, AR7, AR8 detectors, hotspots, duplication, OSV, LLM router, ablations A3–A5, baseline B2, natural-PR mining, CodeReviewer study, MCP, GitHub bot, JS/TS.
+
 ## Decision log
 
 | Date | Decision | Change | Reason |

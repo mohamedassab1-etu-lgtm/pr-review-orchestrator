@@ -1,7 +1,7 @@
 # EVALUATION.md — evaluation protocol
 
 ## Scope for the 2-week plan (overrides the sizes below)
-The full protocol below is the long-term target. With 2 weeks (`docs/ROADMAP.md`), run this reduced version:
+The full protocol below is the long-term target. With 2 weeks, run this reduced version:
 - **Types:** AR1, AR2/AR6, AR3, SEC + negative controls. AR5 and AR7 injections are deferred.
 - **Size:** about 8–10 positives per type, at least as many negatives (~60–80 examples). Split 50/50 DEV/TEST by seed; TEST frozen.
 - **Baselines:** B0, B1, B3 (B2 only if time remains). **Ablations:** A2, plus A1 if the Verifier was built. A3–A5 deferred.
