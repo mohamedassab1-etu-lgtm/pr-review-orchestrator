@@ -6,7 +6,7 @@ plus security and technical-debt findings. Every finding carries machine-checkab
 and the impact score (0 to 100) are computed by code. By default, LLM agents investigate the PR and may
 adjust the result within limits that code enforces. Python repositories only.
 
-Master 2 Data Science, FSBM (Universite Hassan II, Casablanca). Author: Mohamed Assab.
+Master 2 Data Science, FSBM (Universite Hassan II, Casablanca). Authors: Mohamed Assab and Zohra Jaraf.
 
 ![Verdict page: the pipeline as lines, the verdict Block and an impact of 73 out of 100](docs/screenshots/review-verdict.jpg)
 
