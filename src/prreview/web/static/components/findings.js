@@ -17,6 +17,9 @@ const EVIDENCE_TITLES = {
   recheck: "Verifier re-check",
   triage_verdict: "LLM triage",
   cluster: "Merged cluster",
+  agent_decision: "Agent decision",
+  code_check: "Checked by code",
+  proposed_by_agent: "Found by an agent",
 };
 
 const KEY_LABELS = {
@@ -48,6 +51,12 @@ const KEY_LABELS = {
   verdict: "Triage verdict",
   exploit_plausibility: "Exploit plausibility",
   model: "Model",
+  agent: "Agent",
+  before: "Severity by default rules",
+  proposed: "Proposed",
+  after: "Severity kept",
+  accepted: "Accepted",
+  why: "Reason",
   members: "Members",
   module: "Module",
   reasons: "Thresholds crossed",
@@ -128,6 +137,9 @@ function badges(f) {
     const v = triage.data?.verdict;
     out.push(mark("comment", v === "false_positive" ? "warn" : "", `LLM triage: ${v}`));
   }
+  const agent = evidenceOf(f, "agent_decision")?.data;
+  if (agent && agent.after !== agent.before) out.push(mark("comment", "", `agent: ${agent.before} to ${agent.after}`));
+  if (evidenceOf(f, "proposed_by_agent")) out.push(mark("comment", "", "found by an agent"));
   const cluster = evidenceOf(f, "cluster");
   if (cluster && Array.isArray(cluster.data?.members)) {
     out.push(mark("dash", "", `cluster of ${cluster.data.members.length}`));

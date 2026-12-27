@@ -3,18 +3,23 @@
 from __future__ import annotations
 
 import json
+import logging
 import time
+from collections.abc import Sequence
 from typing import Any
 
 import httpx
 
 from prreview.config import Settings
 from prreview.llm import LLMError, LLMResponse
+from prreview.llm_providers.keys import KEY_FILE, REFUSED_PAUSE, KeyBook, Stop, WaitOf, read_refusal
+
+logger = logging.getLogger(__name__)
 
 GEMINI_BASE_URL = "https://generativelanguage.googleapis.com/v1beta"
 CONNECT_TIMEOUT_S = 5.0  # no network must be noticed quickly; only the answer itself may be slow
 # Design note: "overloaded" (HTTP 503) is frequent and usually gone after a second or two, so it gets
-# two short retries. Other errors (quota, key, network) would not heal that fast: no retry.
+# two short retries. Quota and key errors go to the next key instead; network errors are not retried.
 OVERLOAD_RETRY_WAITS_S = (1.0, 3.0)
 
 
@@ -43,18 +48,37 @@ class GeminiLLM:
         temperature: float = 0.0,
         timeout_s: float = 30.0,
         transport: httpx.BaseTransport | None = None,
+        *,
+        extra_keys: Sequence[str] = (),
+        book: KeyBook | None = None,
+        quota_wait_s: float = 0.0,
+        wait_of: WaitOf | None = None,
     ) -> None:
-        self._api_key = api_key
+        self._keys = tuple(k for k in (api_key, *extra_keys) if k)
+        self._book = book or KeyBook()
+        self._wait_of = wait_of  # seconds before a key has a free place in its minute
+        self._quota_wait_s = quota_wait_s  # longest pause accepted when every key is stopped
         self.model = model
         self.temperature = temperature
         self.timeout_s = timeout_s
         self._transport = transport
 
     @classmethod
-    def from_settings(cls, settings: Settings, *, transport: httpx.BaseTransport | None = None) -> GeminiLLM:
+    def from_settings(
+        cls,
+        settings: Settings,
+        *,
+        transport: httpx.BaseTransport | None = None,
+        quota_wait_s: float = 0.0,
+        wait_of: WaitOf | None = None,
+    ) -> GeminiLLM:
         """Construct a `GeminiLLM` from `Settings`."""
         return cls(
-            api_key=settings.gemini_api_key,
+            api_key="",
+            extra_keys=settings.gemini_keys,
+            book=KeyBook(settings.llm_cache_dir / KEY_FILE),
+            quota_wait_s=quota_wait_s,
+            wait_of=wait_of,
             model=settings.gemini_model,
             temperature=settings.llm_temperature,
             timeout_s=float(settings.gemini_timeout_s),
@@ -68,7 +92,7 @@ class GeminiLLM:
 
     def chat(self, system: str, user: str, json_schema: dict[str, Any] | None = None) -> LLMResponse:
         """Send one request; every failure becomes an `LLMError` so the router can fall back."""
-        if not self._api_key:
+        if not self._keys:
             raise LLMError("API key missing (GEMINI_API_KEY)")
         config: dict[str, Any] = {"temperature": self.temperature}
         if json_schema is not None:
@@ -79,17 +103,73 @@ class GeminiLLM:
             "contents": [{"role": "user", "parts": [{"text": user}]}],
             "generationConfig": config,
         }
-        response = self._post(payload)
-        for wait_s in OVERLOAD_RETRY_WAITS_S:
-            if response.status_code != 503:
-                break
-            time.sleep(wait_s)
-            response = self._post(payload)
+        response = self._send(payload)
         if response.status_code != 200:
             raise LLMError(describe_http_error(response))
         return self._parse(response, expect_json=json_schema is not None)
 
-    def _post(self, payload: dict[str, Any]) -> httpx.Response:
+    def _send(self, payload: dict[str, Any]) -> httpx.Response:
+        """Send with the first usable key; when a key is stopped, go on with the next one."""
+        reason = ""
+        waited = False
+        while True:  # ends: each turn stops one key, returns, raises, or uses the only pause
+            key = self._book.pick(self._keys, self.model, self._wait_of)
+            if key is None:
+                pause = self._pause_until_release()
+                if waited or pause > self._quota_wait_s:
+                    raise LLMError(self._all_stopped(reason))
+                logger.warning("Every Gemini key is stopped; waiting %.0f s", pause)
+                waited = True
+                time.sleep(pause + 0.05)
+                continue
+            if not key.isascii():  # it cannot even be sent as a header
+                stop: Stop | None = Stop("refused", self._book.clock() + REFUSED_PAUSE)
+                reason = "API key refused (invalid characters)"
+            else:
+                response = self._post_with_retries(payload, key)
+                stop = read_refusal(response, self._book.clock())
+                reason = describe_http_error(response)
+            if stop is None:
+                return response
+            self._book.stop(key, self.model, stop)
+            logger.warning("Gemini key %d stopped: %s", self._keys.index(key) + 1, stop.describe())
+
+    def _pause_until_release(self) -> float:
+        release = self._book.next_release(self._keys, self.model)
+        return max(0.0, (release - self._book.clock()).total_seconds()) if release else 0.0
+
+    def _all_stopped(self, reason: str) -> str:
+        """Reason shown in the report when no key is left."""
+        release = self._book.next_release(self._keys, self.model)
+        when = f"; next key usable at {release.astimezone():%Y-%m-%d %H:%M}" if release else ""
+        return f"{reason or 'every API key is stopped (rate limit or refused)'}{when}"
+
+    def _post_with_retries(self, payload: dict[str, Any], key: str) -> httpx.Response:
+        response = self._post(payload, key)
+        for wait_s in OVERLOAD_RETRY_WAITS_S:
+            if response.status_code != 503:
+                break
+            time.sleep(wait_s)
+            response = self._post(payload, key)
+        return response
+
+    def check_key(self, key: str) -> Stop | None:
+        """Send one very small request with this key (it costs 1 request) and store what it shows."""
+        payload = {
+            "contents": [{"role": "user", "parts": [{"text": "Answer: ok"}]}],
+            "generationConfig": {"maxOutputTokens": 5},
+        }
+        response = self._post_with_retries(payload, key)
+        stop = read_refusal(response, self._book.clock())
+        if stop is not None:
+            self._book.stop(key, self.model, stop)
+        elif response.status_code != 200:
+            raise LLMError(describe_http_error(response))
+        else:
+            self._book.clear(key, self.model)
+        return stop
+
+    def _post(self, payload: dict[str, Any], key: str) -> httpx.Response:
         timeout = httpx.Timeout(self.timeout_s, connect=min(CONNECT_TIMEOUT_S, self.timeout_s))
         try:
             with httpx.Client(timeout=timeout, transport=self._transport) as client:
@@ -97,7 +177,7 @@ class GeminiLLM:
                 return client.post(
                     f"{GEMINI_BASE_URL}/models/{self.model}:generateContent",
                     json=payload,
-                    headers={"x-goog-api-key": self._api_key},
+                    headers={"x-goog-api-key": key},
                 )
         except httpx.ConnectTimeout as exc:
             raise LLMError("cannot reach the Gemini API (network problem)") from exc

@@ -86,7 +86,7 @@ optional extra), docs. If a frozen file seems to need a change: STOP and ask the
   small parts with a 3-line status after each, run checks, self-review against the prompt, report.
 - Checks after every phase (with the venv active, Ollama stopped):
   `pytest -q`, `ruff check . && ruff format --check . && mypy src/prreview eval`,
-  `grep -rnE "AKIA[0-9A-Z]{16}" --include=*.py --include=*.md --include=*.yaml --include=*.json --include=*.html . | grep -v docs/learn` (must print nothing),
+  `grep -rnE "AKIA[0-9A-Z]{16}|AIza[0-9A-Za-z_-]{30}|AQ\.[0-9A-Za-z_-]{30}" --include=*.py --include=*.md --include=*.yaml --include=*.json --include=*.html . | grep -v docs/learn` (must print nothing),
   `docker ps -a --filter label=org.prreview.sandbox=1` (no leftovers), `git status --short`.
 - Docker tests only on demand: `pytest -m docker` (one file at a time if memory is tight), never while
   the model is loaded. Integration (real LLM) tests: `pytest -m integration`, only when asked.
@@ -114,7 +114,41 @@ optional extra), docs. If a frozen file seems to need a change: STOP and ask the
   the review. Tests force `LLM_PROVIDER=ollama` in `tests/conftest.py`. Any change in `src/` makes the sandbox
   image stale: run `prreview sandbox build`. The report still describes a local-only model.
 
-- HEAD is `3ca1023` (Phase 7c committed and pushed on Dec 12). Phase 7 is complete. Tags `dev-freeze`,
+- Dec 27: agent mode is the default (`src/prreview/agentic/`, decision log). It imports the frozen pipeline and never
+  changes it. `agents.json` is written next to `final.json`. Gemini calls are paced to 14 per minute
+  (`pacing.py`, shared file `.cache/llm/gemini_call_times.json`), so a review started just after another may wait.
+  DEV comparison: `python -m eval.compare_agents_dev` (about 15 minutes); never point it at TEST.
+
+- Dec 27, problems outside the default rules: `python -m eval.compare_extra` (30 PRs written by us, Gemini only,
+  about 15 minutes, resumable), results in `eval/results/agents/extra_before_fix.md`. Default rules found 0 of 22 problems,
+  agents 4 of 22 (2 broken functions, 2 new packages), no false alarm on 8 harmless PRs. Causes seen in the logs:
+  (1) the supervisor never called the Security Analyst, and called the Dependency Analyst 4 times in 30, because it
+  follows existing findings; (2) `show_change` refused 25 of 50 calls: agents give a file line, it wants a diff line, so
+  13 reviews read no code (the DEV run has the same fault: 18 of 47); (3) no role is asked to look for logic bugs. Code
+  could have proven 12 of the 13 problems in the provable groups. These 30 are now known,
+  so `eval/extra_problems_new.py` holds 24 new ones, written before the corrected agents ran.
+  **(1) and (2) are fixed** (code adds the forgotten analysts when source code changed; every analyst receives the changed
+  code; `show_change` uses file lines). (3) is left out on purpose: logic bugs are outside the subject of the project.
+  **Retest, Dec 27.** New examples (`extra_new.md`, run before the limit below): default rules 0 of 16, agents 12 of 16
+  proven by code, the other 4 as remarks; 8 harmless PRs: no false finding, but 2 verdicts went from approve to comment
+  and 1 wrong remark. On DEV the agents lowered 3 correct architecture findings (verdict accuracy 0.875,
+  `agents_dev_before_limit.md`), so a `high` cycle, layer violation or bypass can no longer be softened (`policy.is_protected`).
+  After it, DEV (`agents_dev.md`): micro F1 1.000 (default rules 0.963), verdict accuracy 0.958 (same). The F1 gain is ONE
+  finding, `os.popen`, which was already on the agents' closed list. First set again (`extra.md`): 9 of 16 problems in scope
+  proven (4 before); the 7 others were all noticed, but only as remarks.
+  Then two flaws of OUR code were corrected: a call written with its arguments was not recognised (2 cases, confirmed by
+  checking the logged answers again, no LLM), and agents copied the word "source" into a path (1 case, not run again).
+- Dec 27: `web/runs.py` now replaces `meta.json` in one step; reading a half-written file gave an error 500 now and then.
+
+- Dec 27, several Gemini keys: `prreview keys add` (hidden typing) and `prreview keys check` (1 request per key). Logic in
+  `src/prreview/llm_providers/keys.py`: a key that is full for the minute is skipped, not waited for. State in `.cache/llm/gemini_keys.json`. Limits count per Google project, so keys of
+  the same project share one limit. Claude does not read or write `.env`: the user adds keys.
+
+- Dec 27, WSL crash: the WSL swap file is on `C:` (`%TEMP%`), and `C:` had 2.7 GB free. Loading Qwen used swap, the
+  write failed and the kernel stopped. Keep at least 10 GB free on `C:` before using Qwen. **Not yet checked:** a full
+  agent review with Qwen only (the crash stopped it); the fallback logic itself is covered by tests with a fake LLM.
+
+- HEAD was `3ca1023` (Phase 7c committed and pushed on Dec 12). Phase 7 is complete. Tags `dev-freeze`,
   `test-results-final`. The freeze diff (section 4 paths since `dev-freeze`) was empty at handoff.
 - 7c built `src/prreview/demo/` (7 demo scenarios on the toy repo, `prreview demo prepare` / `demo check`,
   hostile-comment trials), `demo/replays/` (10 replays with traces, 168 KB) and `demo/hostile_trials.json`

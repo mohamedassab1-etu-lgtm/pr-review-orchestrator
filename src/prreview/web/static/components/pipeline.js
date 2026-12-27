@@ -108,6 +108,12 @@ export function createPipeline(onLight = () => {}) {
       active = true;
       promote();
     },
+    /** In agent mode the stage between Join and Verify is the agents' work, not the explainer. */
+    setAgents(on) {
+      const node = nodes.get("enrich");
+      node.def = { ...node.def, label: on ? "Agents" : "Enrich" };
+      node.el.querySelector(".pl-name").textContent = node.def.label;
+    },
     /** Apply one trace line {node, status, seconds, tokens_in, tokens_out, error}. Returns the node label. */
     applyStage(ev) {
       const node = nodes.get(ev.node);
@@ -138,7 +144,7 @@ export function createPipeline(onLight = () => {}) {
     stageCosts() {
       return NODES.map((def) => {
         const node = nodes.get(def.name);
-        return { name: def.name, label: def.label, seconds: node.seconds, tokensIn: node.tokensIn, tokensOut: node.tokensOut, state: node.state };
+        return { name: def.name, label: node.def.label, seconds: node.seconds, tokensIn: node.tokensIn, tokensOut: node.tokensOut, state: node.state };
       });
     },
   };

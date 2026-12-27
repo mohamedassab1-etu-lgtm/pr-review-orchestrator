@@ -63,6 +63,7 @@ class RunOptionsPayload(BaseModel):
     triage: bool = True
     verify: bool = True
     synthesize: bool = True
+    agents: bool = True  # LLM agents decide within limits; False = default rules
     mode: Literal["docker", "none"] | None = None
     config: str | None = None
     cleanup: bool = True
@@ -122,6 +123,7 @@ def _default_cmd_builder(
         cmd.append("--no-triage")
     if not options.explain:
         cmd.append("--no-explain")
+    cmd.append("--agents" if options.agents else "--default-rules")
     cmd.append("--verify" if options.verify else "--no-verify")
     if options.mode is not None:
         cmd.extend(["--mode", options.mode])
@@ -254,7 +256,7 @@ class RunManager:
                 meta["status"] = "failed"
                 meta["finished_at"] = _now_iso()
                 meta["error"] = "Server restarted before run completed (orphan cleanup)."
-                meta_path.write_text(json.dumps(meta, indent=2) + "\n", encoding="utf-8")
+                self._save_meta(meta_path, meta)
 
         with self._lock:
             if not self._worker_started:
@@ -300,9 +302,16 @@ class RunManager:
             raise WebValidationError("Invalid run metadata format", status_code=500)
         return data
 
+    @staticmethod
+    def _save_meta(path: Path, meta: dict[str, Any]) -> None:
+        """Replace the file in one step: the page polls it and must never read a half-written one."""
+        temporary = path.with_name("meta.json.tmp")
+        temporary.write_text(json.dumps(meta, indent=2) + "\n", encoding="utf-8")
+        temporary.replace(path)
+
     def _write_meta(self, run_dir: Path, meta: dict[str, Any]) -> None:
         with self._lock:
-            (run_dir / "meta.json").write_text(json.dumps(meta, indent=2) + "\n", encoding="utf-8")
+            self._save_meta(run_dir / "meta.json", meta)
 
     def _update_meta(self, run_id: str, **updates: Any) -> dict[str, Any]:
         run_dir = self._run_dir_for(run_id)
@@ -310,7 +319,7 @@ class RunManager:
             meta_path = safe_join_under(run_dir, "meta.json")
             meta = json.loads(meta_path.read_text(encoding="utf-8"))
             meta.update(updates)
-            meta_path.write_text(json.dumps(meta, indent=2) + "\n", encoding="utf-8")
+            self._save_meta(meta_path, meta)
             return dict(meta)
 
     def _count_in_flight_locked(self) -> int:
@@ -421,7 +430,7 @@ class RunManager:
                 "impact_score": None,
                 "findings_count": None,
             }
-            (run_dir / "meta.json").write_text(json.dumps(meta, indent=2) + "\n", encoding="utf-8")
+            self._save_meta(run_dir / "meta.json", meta)
             self._cancel_flags[run_id] = threading.Event()
 
         self._queue.put(run_id)
@@ -481,7 +490,17 @@ class RunManager:
         payload["has_report"] = has_report
         payload["trace_events_count"] = trace_count
         payload["final"] = final_data
+        payload["agents"] = self._read_agent_log(run_dir)
         return payload
+
+    def _read_agent_log(self, run_dir: Path) -> dict[str, Any] | None:
+        """Return the scrubbed `agents.json` of a run in agent mode, or None."""
+        try:
+            text = safe_join_under(run_dir, "agents.json").read_text(encoding="utf-8")
+            loaded = json.loads(scrub_sensitive_text(text, self.settings))
+        except (OSError, ValueError):
+            return None
+        return loaded if isinstance(loaded, dict) else None
 
     def get_report_markdown(self, run_id: str) -> str:
         """Return scrubbed `report.md` text for a finished run."""
@@ -731,6 +750,8 @@ class RunManager:
                     sent_lines += 1
                     if not line:
                         continue
+                    if '"agent_step"' in line:  # free text written by the model
+                        line = scrub_sensitive_text(line, self.settings)
                     try:
                         parsed = json.loads(line)
                     except ValueError:

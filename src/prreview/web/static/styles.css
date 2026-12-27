@@ -518,3 +518,16 @@ tr:focus-visible { outline-offset: -3px; }
   .finding-body { padding-left: 0; }
   h2, h3, h4 { break-after: avoid; }
 }
+
+/* ---------- Agents ---------- */
+
+.agent-now { margin: 16px 0 0; max-width: 72ch; color: var(--text-2); display: flex; flex-wrap: wrap; gap: 0 14px; }
+.agent-now .mono { color: var(--muted); overflow-wrap: anywhere; }
+.agents h3 { margin: 40px 0 12px; }
+.agent-rows { list-style: none; margin: 0; padding: 0; }
+.agent-row { display: grid; grid-template-columns: 220px minmax(0, 1fr); gap: 4px 24px; padding: 14px 0; border-top: 1px solid var(--line); align-items: baseline; overflow-wrap: anywhere; }
+.agent-row p, .agent-steps li p { margin: 4px 0 0; max-width: 72ch; }
+.agent-row strong { font-weight: 500; }
+.agent-steps { margin-top: 32px; }
+.agent-steps summary { cursor: pointer; margin-bottom: 20px; }
+@media (max-width: 800px) { .agent-row { grid-template-columns: 1fr; } }

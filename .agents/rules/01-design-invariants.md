@@ -22,6 +22,11 @@ description: The 7 design invariants and the AR1-AR8 taxonomy of the PR Review O
    on validation error `call_json` retries ONCE with the error message and raises if it still fails, so the calling node
    falls back to deterministic output.
 
+## Agent mode (logged 2026-12-27, `src/prreview/agentic/`)
+Rules 1, 2 and 4 above hold as written for the default rules. In agent mode the LLM may also: choose read-only
+tools, move a severity by one level, report a finding that code then proves, and propose a verdict that code keeps
+within one step of the default one. Numbers are still computed by code, and any doubt or failure means the default rules.
+
 ## Taxonomy (closed). A regression type exists only if a non-LLM signal detects it
 AR1 new dependency cycle | AR2 layer violation | AR3 coupling increase / hub | AR4 blast-radius explosion |
 AR5 God module (signals by code, judgment by LLM) | AR6 cross-boundary shortcut | AR7 public API break |

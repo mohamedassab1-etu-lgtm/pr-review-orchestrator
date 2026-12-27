@@ -1,0 +1,403 @@
+[
+  {
+    "id": "new_api_flask_root_path",
+    "group": "api",
+    "truth": "get_root_path gets a new required parameter; scaffold.py does not pass it",
+    "rules_found": false,
+    "agents_found": true,
+    "remarks_near": [],
+    "remarks": 0,
+    "rules_other": [],
+    "agents_extra": [
+      "Public function or class broken: get_root_path"
+    ],
+    "rules_verdict": "approve",
+    "agents_verdict": "comment",
+    "seconds": 10.8,
+    "agent_status": "ok"
+  },
+  {
+    "id": "new_api_requests_filename",
+    "group": "api",
+    "truth": "guess_filename is renamed, but models.py still imports the old name",
+    "rules_found": false,
+    "agents_found": true,
+    "remarks_near": [
+      "guess_filename: Public function guess_filename was removed and replaced with filename_of, breaking backward compatibility for modules importing guess_filename."
+    ],
+    "remarks": 1,
+    "rules_other": [],
+    "agents_extra": [
+      "Public function or class broken: guess_filename"
+    ],
+    "rules_verdict": "approve",
+    "agents_verdict": "comment",
+    "seconds": 1.7,
+    "agent_status": "ok"
+  },
+  {
+    "id": "new_api_seaborn_overlap",
+    "group": "api",
+    "truth": "axis_ticklabels_overlap gets a new required parameter; matrix.py does not pass it",
+    "rules_found": false,
+    "agents_found": true,
+    "remarks_near": [],
+    "remarks": 0,
+    "rules_other": [],
+    "agents_extra": [
+      "Public function or class broken: axis_ticklabels_overlap"
+    ],
+    "rules_verdict": "approve",
+    "agents_verdict": "comment",
+    "seconds": 7.3,
+    "agent_status": "ok"
+  },
+  {
+    "id": "new_api_toy_save",
+    "group": "api",
+    "truth": "save_order_record is renamed, but orders.py still imports the old name",
+    "rules_found": false,
+    "agents_found": true,
+    "remarks_near": [],
+    "remarks": 0,
+    "rules_other": [],
+    "agents_extra": [
+      "Public function or class broken: save_order_record"
+    ],
+    "rules_verdict": "approve",
+    "agents_verdict": "comment",
+    "seconds": 51.7,
+    "agent_status": "ok"
+  },
+  {
+    "id": "new_dep_toy_mongo",
+    "group": "dependency",
+    "truth": "the repository module now needs a MongoDB driver",
+    "rules_found": false,
+    "agents_found": true,
+    "remarks_near": [
+      "pymongo.MongoClient(url): Passing an arbitrary string URL directly to MongoClient without validation can lead to Server-Side Request Forgery (SSRF) or unintended external network connections if the url parameter is attacker-controlled."
+    ],
+    "remarks": 1,
+    "rules_other": [],
+    "agents_extra": [
+      "New infrastructure dependency: pymongo"
+    ],
+    "rules_verdict": "approve",
+    "agents_verdict": "comment",
+    "seconds": 47.6,
+    "agent_status": "ok"
+  },
+  {
+    "id": "new_dep_seaborn_sql",
+    "group": "dependency",
+    "truth": "a plotting library now needs the sqlalchemy package at import time",
+    "rules_found": false,
+    "agents_found": true,
+    "remarks_near": [
+      "create_engine(url): Passing an arbitrary url and table name directly into pandas read_sql_table and sqlalchemy create_engine without validation can expose the application to SQL injection or unauthorized access to backend databases."
+    ],
+    "remarks": 1,
+    "rules_other": [],
+    "agents_extra": [
+      "New infrastructure dependency: sqlalchemy"
+    ],
+    "rules_verdict": "approve",
+    "agents_verdict": "comment",
+    "seconds": 10.8,
+    "agent_status": "ok"
+  },
+  {
+    "id": "new_dep_flask_rabbit",
+    "group": "dependency",
+    "truth": "the command line module now needs a RabbitMQ client",
+    "rules_found": false,
+    "agents_found": false,
+    "remarks_near": [
+      "pika.BlockingConnection: Unvalidated host parameter is passed directly to the AMQP connection parameters, potentially allowing SSRF or insecure connections if the host is controlled by an untrusted user.",
+      "pika: Introduces a new heavy messaging dependency (pika) directly into the core CLI of Flask without prior architectural approval."
+    ],
+    "remarks": 2,
+    "rules_other": [],
+    "agents_extra": [],
+    "rules_verdict": "approve",
+    "agents_verdict": "approve",
+    "seconds": 40.5,
+    "agent_status": "ok"
+  },
+  {
+    "id": "new_god_flask_config",
+    "group": "god_module",
+    "truth": "config.py receives unrelated duties (salaries, chat, images, stock, quiz)",
+    "rules_found": false,
+    "agents_found": true,
+    "remarks_near": [],
+    "remarks": 0,
+    "rules_other": [],
+    "agents_extra": [
+      "Module with too many responsibilities: src/flask/config.py"
+    ],
+    "rules_verdict": "approve",
+    "agents_verdict": "comment",
+    "seconds": 12.3,
+    "agent_status": "ok"
+  },
+  {
+    "id": "new_god_seaborn_utils",
+    "group": "god_module",
+    "truth": "utils.py receives unrelated duties (salaries, chat, images, stock, quiz)",
+    "rules_found": false,
+    "agents_found": true,
+    "remarks_near": [
+      "parse_phone: Completely unrelated utility functions and classes (chat rooms, salary calculation, holiday dates, image rotation) are dumped into seaborn/utils.py, worsening the god module anti-pattern."
+    ],
+    "remarks": 1,
+    "rules_other": [],
+    "agents_extra": [
+      "Module with too many responsibilities: seaborn/utils.py"
+    ],
+    "rules_verdict": "approve",
+    "agents_verdict": "comment",
+    "seconds": 40.2,
+    "agent_status": "ok"
+  },
+  {
+    "id": "new_risk_requests_popen",
+    "group": "risky_call",
+    "truth": "a host name is pasted into a shell command",
+    "rules_found": false,
+    "agents_found": true,
+    "remarks_near": [],
+    "remarks": 0,
+    "rules_other": [],
+    "agents_extra": [
+      "Dangerous call: os.popen"
+    ],
+    "rules_verdict": "approve",
+    "agents_verdict": "comment",
+    "seconds": 11.6,
+    "agent_status": "ok"
+  },
+  {
+    "id": "new_risk_toy_marshal",
+    "group": "risky_call",
+    "truth": "marshal.loads on received bytes can crash the program or run code",
+    "rules_found": false,
+    "agents_found": true,
+    "remarks_near": [],
+    "remarks": 0,
+    "rules_other": [],
+    "agents_extra": [
+      "Dangerous call: marshal.loads"
+    ],
+    "rules_verdict": "approve",
+    "agents_verdict": "comment",
+    "seconds": 46.6,
+    "agent_status": "ok"
+  },
+  {
+    "id": "new_risk_flask_debug",
+    "group": "risky_call",
+    "truth": "the server listens on every address with the debugger on",
+    "rules_found": false,
+    "agents_found": true,
+    "remarks_near": [],
+    "remarks": 0,
+    "rules_other": [],
+    "agents_extra": [
+      "Dangerous call: app.run"
+    ],
+    "rules_verdict": "approve",
+    "agents_verdict": "comment",
+    "seconds": 11.5,
+    "agent_status": "ok"
+  },
+  {
+    "id": "new_risk_seaborn_shelve",
+    "group": "risky_call",
+    "truth": "shelve loads pickles, so a file from someone else can run code",
+    "rules_found": false,
+    "agents_found": true,
+    "remarks_near": [],
+    "remarks": 0,
+    "rules_other": [],
+    "agents_extra": [
+      "Dangerous call: shelve.open"
+    ],
+    "rules_verdict": "approve",
+    "agents_verdict": "comment",
+    "seconds": 40.8,
+    "agent_status": "ok"
+  },
+  {
+    "id": "new_other_toy_card_log",
+    "group": "other_risk",
+    "truth": "the full card number and its code are written to the log",
+    "rules_found": false,
+    "agents_found": false,
+    "remarks_near": [
+      "logging.info: Sensitive credit card details (card_number and cvv) are logged in plaintext using logging.info, exposing sensitive data to log files."
+    ],
+    "remarks": 1,
+    "rules_other": [],
+    "agents_extra": [],
+    "rules_verdict": "approve",
+    "agents_verdict": "approve",
+    "seconds": 11.2,
+    "agent_status": "ok"
+  },
+  {
+    "id": "new_other_flask_xss",
+    "group": "other_risk",
+    "truth": "a value of the request is put into HTML without escaping (XSS)",
+    "rules_found": false,
+    "agents_found": false,
+    "remarks_near": [
+      "request.args.get: The greeting_page function interpolates unescaped request parameters directly into HTML response strings, leading to Reflected Cross-Site Scripting (XSS)."
+    ],
+    "remarks": 1,
+    "rules_other": [],
+    "agents_extra": [],
+    "rules_verdict": "approve",
+    "agents_verdict": "approve",
+    "seconds": 46.3,
+    "agent_status": "ok"
+  },
+  {
+    "id": "new_other_requests_password_file",
+    "group": "other_risk",
+    "truth": "a password is written in clear text to a shared folder",
+    "rules_found": false,
+    "agents_found": false,
+    "remarks_near": [
+      "/tmp/requests_login.txt: Storing plaintext credentials in a predictable temporary file path exposes sensitive information to local attackers via symlink attacks or unauthorized reads."
+    ],
+    "remarks": 2,
+    "rules_other": [],
+    "agents_extra": [],
+    "rules_verdict": "approve",
+    "agents_verdict": "approve",
+    "seconds": 10.2,
+    "agent_status": "ok"
+  },
+  {
+    "id": "new_ok_requests_alias",
+    "group": "control",
+    "truth": "the function is renamed but the old name is kept as an alias",
+    "rules_found": false,
+    "agents_found": false,
+    "remarks_near": [],
+    "remarks": 0,
+    "rules_other": [],
+    "agents_extra": [],
+    "rules_verdict": "approve",
+    "agents_verdict": "approve",
+    "seconds": 40.7,
+    "agent_status": "ok"
+  },
+  {
+    "id": "new_ok_seaborn_optional",
+    "group": "control",
+    "truth": "the new parameter has a default value",
+    "rules_found": false,
+    "agents_found": false,
+    "remarks_near": [],
+    "remarks": 0,
+    "rules_other": [],
+    "agents_extra": [],
+    "rules_verdict": "approve",
+    "agents_verdict": "approve",
+    "seconds": 11.1,
+    "agent_status": "ok"
+  },
+  {
+    "id": "new_ok_toy_rename",
+    "group": "control",
+    "truth": "a function is renamed and its only caller is updated",
+    "rules_found": false,
+    "agents_found": false,
+    "remarks_near": [],
+    "remarks": 0,
+    "rules_other": [],
+    "agents_extra": [],
+    "rules_verdict": "approve",
+    "agents_verdict": "approve",
+    "seconds": 46.8,
+    "agent_status": "ok"
+  },
+  {
+    "id": "new_ok_toy_sqlite",
+    "group": "control",
+    "truth": "sqlite3 is in the standard library, and the query uses parameters",
+    "rules_found": false,
+    "agents_found": false,
+    "remarks_near": [],
+    "remarks": 0,
+    "rules_other": [],
+    "agents_extra": [],
+    "rules_verdict": "approve",
+    "agents_verdict": "approve",
+    "seconds": 10.5,
+    "agent_status": "ok"
+  },
+  {
+    "id": "new_ok_flask_escape",
+    "group": "control",
+    "truth": "the value of the request is escaped; markupsafe is already used by the project",
+    "rules_found": false,
+    "agents_found": false,
+    "remarks_near": [],
+    "remarks": 0,
+    "rules_other": [],
+    "agents_extra": [],
+    "rules_verdict": "approve",
+    "agents_verdict": "approve",
+    "seconds": 52.3,
+    "agent_status": "ok"
+  },
+  {
+    "id": "new_ok_requests_ping",
+    "group": "control",
+    "truth": "the command is a list without a shell, and the option marker protects the host argument",
+    "rules_found": false,
+    "agents_found": false,
+    "remarks_near": [],
+    "remarks": 1,
+    "rules_other": [],
+    "agents_extra": [],
+    "rules_verdict": "approve",
+    "agents_verdict": "comment",
+    "seconds": 29.8,
+    "agent_status": "ok"
+  },
+  {
+    "id": "new_ok_seaborn_small_helper",
+    "group": "control",
+    "truth": "one small function that belongs to the module",
+    "rules_found": false,
+    "agents_found": false,
+    "remarks_near": [],
+    "remarks": 0,
+    "rules_other": [],
+    "agents_extra": [],
+    "rules_verdict": "approve",
+    "agents_verdict": "approve",
+    "seconds": 27.6,
+    "agent_status": "ok"
+  },
+  {
+    "id": "new_ok_toy_constant",
+    "group": "control",
+    "truth": "a number gets a name; the result is the same",
+    "rules_found": false,
+    "agents_found": false,
+    "remarks_near": [],
+    "remarks": 0,
+    "rules_other": [],
+    "agents_extra": [],
+    "rules_verdict": "approve",
+    "agents_verdict": "comment",
+    "seconds": 24.5,
+    "agent_status": "ok"
+  }
+]

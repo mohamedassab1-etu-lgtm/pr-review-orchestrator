@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import json
 import logging
+import re
 import shutil
 import sys
 import uuid
@@ -12,11 +13,16 @@ from pathlib import Path
 from typing import Annotated
 
 import typer
+from dotenv import dotenv_values, set_key
 from pydantic import ValidationError
 
-from prreview.config import SandboxMode, load_settings
+from prreview.agentic.graph import run_agentic_review
+from prreview.agentic.llm import build_agent_route, local_agent_llm
+from prreview.config import SandboxMode, Settings, load_settings
 from prreview.graph import ReviewOptions, run_review
-from prreview.llm import LLM, LLMCache, OllamaLLM
+from prreview.llm import LLM, LLMCache, LLMError, OllamaLLM
+from prreview.llm_providers.gemini import GeminiLLM
+from prreview.llm_providers.keys import KEY_FILE, KeyBook
 from prreview.llm_providers.router import LLMRoute, add_route_notices, build_route
 from prreview.llm_steps.explain import explain_dependency_findings
 from prreview.llm_steps.triage import triage_security_findings
@@ -52,6 +58,8 @@ sandbox_app = typer.Typer(
     no_args_is_help=True,
 )
 app.add_typer(sandbox_app, name="sandbox")
+keys_app = typer.Typer(help="Add and check the Gemini API keys.", no_args_is_help=True)
+app.add_typer(keys_app, name="keys")
 
 
 class _DynamicStderr:
@@ -377,6 +385,13 @@ def review(
         bool,
         typer.Option("--no-explain", help="Disable LLM dependency explainer step."),
     ] = False,
+    agents: Annotated[
+        bool,
+        typer.Option(
+            "--agents/--default-rules",
+            help="Let LLM agents investigate and decide within limits, or use only the default rules.",
+        ),
+    ] = True,
     verify: Annotated[
         bool,
         typer.Option("--verify/--no-verify", help="Run independent sandbox Verifier (A1 uses --no-verify)."),
@@ -419,17 +434,30 @@ def review(
             workdir=workdir,
         )
         # Gemini with local fallback when LLM_PROVIDER=gemini; None keeps the Ollama-only default.
-        route = build_route(settings) if opts.use_llm else None
-        final = run_review(
-            repo,
-            base,
-            head,
-            options=opts,
-            settings=settings,
-            llm_small=route.small if route else None,
-            llm_large=route.large if route else None,
-            cache=route.cache if route else None,
-        )
+        # Agents need an LLM: with --no-llm the default rules do the whole review.
+        if agents and opts.use_llm:
+            route = build_agent_route(settings)
+            final = run_agentic_review(
+                repo,
+                base,
+                head,
+                opts,
+                settings=settings,
+                llm=route.small if route else local_agent_llm(settings),
+                cache=route.cache if route else LLMCache(settings.llm_cache_dir),
+            )
+        else:
+            route = build_route(settings) if opts.use_llm else None
+            final = run_review(
+                repo,
+                base,
+                head,
+                options=opts,
+                settings=settings,
+                llm_small=route.small if route else None,
+                llm_large=route.large if route else None,
+                cache=route.cache if route else None,
+            )
         if route is not None:
             final = add_route_notices(final, route.notices(), effective_out)
         logger.info(
@@ -720,6 +748,64 @@ def demo_prepare(
     ) as exc:
         typer.echo(_format_single_line_error(exc), err=True)
         raise typer.Exit(code=1) from None
+
+
+def _gemini_client() -> tuple[Settings, GeminiLLM]:
+    settings = load_settings()
+    return settings, GeminiLLM.from_settings(settings)
+
+
+@keys_app.command("check")
+def keys_check() -> None:
+    """Test every Gemini key with one tiny request; keys that wait for their daily reset are not called."""
+    settings, client = _gemini_client()
+    book = KeyBook(settings.llm_cache_dir / KEY_FILE)
+    if not settings.gemini_keys:
+        typer.echo("No Gemini key in .env. Add one with: prreview keys add")
+        raise typer.Exit(code=1)
+    working = 0
+    for number, key in enumerate(settings.gemini_keys, start=1):
+        known = book.stop_of(key, settings.gemini_model)
+        try:
+            stop = known if known and known.kind == "daily_limit" else client.check_key(key)
+            text = stop.describe() if stop else "works"
+        except LLMError as exc:
+            stop, text = None, f"not checked: {exc}"
+        ok = text == "works"
+        working += ok
+        typer.secho(f"key {number}: {text}", fg="green" if ok else "yellow")
+    if not working:
+        typer.echo("No key works now: reviews use the local model.")
+        raise typer.Exit(code=1)
+
+
+@keys_app.command("add")
+def keys_add() -> None:
+    """Ask for a Gemini key (hidden typing), check it, and save it in .env."""
+    settings, client = _gemini_client()
+    key = typer.prompt("Paste the Gemini key (nothing is shown)", hide_input=True).strip()
+    if not re.fullmatch(r"[A-Za-z0-9._-]{20,300}", key):
+        typer.echo("This does not look like a Gemini key. Nothing was saved.", err=True)
+        raise typer.Exit(code=1)
+    if key in settings.gemini_keys:
+        typer.echo("This key is already saved.")
+        return
+    try:
+        stop = client.check_key(key)
+    except LLMError as exc:
+        typer.echo(f"The key could not be checked: {exc}. Nothing was saved.", err=True)
+        raise typer.Exit(code=1) from None
+    if stop is not None and stop.kind == "refused":
+        typer.echo("Google refuses this key. Nothing was saved.", err=True)
+        raise typer.Exit(code=1)
+    env_file = Path(".env")
+    saved = dotenv_values(env_file) if env_file.is_file() else {}
+    names = ["GEMINI_API_KEY", *(f"GEMINI_API_KEY_{n}" for n in range(2, 100))]
+    name = next(n for n in names if not (saved.get(n) or "").strip())
+    set_key(env_file, name, key, quote_mode="never")
+    env_file.chmod(0o600)  # only this user may read the keys
+    typer.secho(f"Saved in .env as {name}: {stop.describe() if stop else 'it works'}.", fg="green")
+    typer.echo("Keys of the same Google project share one daily limit.")
 
 
 @demo_app.command("check")

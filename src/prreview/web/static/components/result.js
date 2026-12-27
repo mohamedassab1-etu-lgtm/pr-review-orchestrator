@@ -7,6 +7,7 @@ import { icon } from "./icons.js";
 import { findingsList } from "./findings.js";
 import { dependencyGraph, hasGraphEvidence } from "./depgraph.js";
 import { costStrip } from "./costs.js";
+import { agentsPanel } from "./agents.js";
 import { shortSha } from "./format.js";
 
 const ANALYST_ICON = { ok: "check", partial: "warning", failed: "cross" };
@@ -75,10 +76,11 @@ async function copyText(text, button) {
  * @param {object} args.final FinalReview JSON
  * @param {Array} args.stages pipeline.stageCosts()
  * @param {object} [args.params] run params (base, head, options)
+ * @param {object} [args.agents] agents.json, in agent mode
  * @param {string} [args.fileStem] name for downloads
  * @param {Function} [args.loadMarkdown] async () => markdown text, or null when unavailable
  */
-export function resultPanel({ final, stages, params, fileStem = "review", loadMarkdown = null }) {
+export function resultPanel({ final, stages, params, agents = null, fileStem = "review", loadMarkdown = null }) {
   const findings = final.findings || [];
   const graph = dependencyGraph(findings);
   const opt = params?.options || {};
@@ -89,7 +91,7 @@ export function resultPanel({ final, stages, params, fileStem = "review", loadMa
     analystLine(final.analysts),
     params?.base ? h("span", {}, h("span", { class: "label", text: "Range" }), h("span", { class: "mono", text: `${shortSha(params.base)}..${shortSha(params.head)}` })) : null,
     params?.options
-      ? h("span", {}, h("span", { class: "label", text: "Options" }), `sandbox ${opt.mode || "default"} · LLM ${opt.llm ? "on" : "off"} · verify ${opt.verify ? "on" : "off"}`)
+      ? h("span", {}, h("span", { class: "label", text: "Options" }), `sandbox ${opt.mode || "default"} · ${agents ? "agents decide" : `default rules · LLM ${opt.llm ? "on" : "off"}`} · verify ${opt.verify ? "on" : "off"}`)
       : null,
     llmUsed ? h("span", {}, h("span", { class: "label", text: "Model" }), llmUsed.slice(LLM_USED.length)) : null,
   );
@@ -137,6 +139,7 @@ export function resultPanel({ final, stages, params, fileStem = "review", loadMa
     { class: "result", id: "result", "aria-label": "Review result" },
     pull,
     block(count, "Ranked by risk, as in the Markdown report", findingsList(findings, { hasGraph: hasGraphEvidence, onShowGraph: (id) => graph.show(id) })),
+    agents ? block("Agents", "What the LLM agents looked at, and what code accepted or refused", agentsPanel(agents, findings)) : null,
     block("Dependency graph", "Drawn from the findings' evidence only", graph.el),
     block("Cost", "Time and tokens this review used", costStrip(final.cost, stages)),
     h("section", { class: "part export" }, h("div", { class: "part-head" }, h("h2", { text: "Take it with you" }), h("p", { text: "Nothing is posted to GitHub; copying only fills your clipboard" })), actions),

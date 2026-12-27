@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import math
 import os
+import re
 from collections.abc import Mapping
 from dataclasses import dataclass, field
 from pathlib import Path
@@ -12,6 +13,7 @@ from typing import Literal, cast
 from dotenv import dotenv_values
 
 SandboxMode = Literal["docker", "none"]
+_EXTRA_KEY_RE = re.compile(r"^GEMINI_API_KEY_(\d{1,3})$")
 
 
 @dataclass(frozen=True)
@@ -27,6 +29,7 @@ class Settings:
     llm_timeout_s: int = 300
     llm_cache_dir: Path = Path(".cache/llm")
     gemini_api_key: str = field(default="", repr=False)
+    gemini_extra_keys: tuple[str, ...] = field(default=(), repr=False)
     gemini_model: str = "gemini-3.5-flash-lite"
     gemini_timeout_s: int = 30
     max_tokens_per_pr: int = 40000
@@ -40,6 +43,11 @@ class Settings:
     sandbox_timeout_s: int = 180
     sandbox_max_parallel: int = 2
     github_token: str = field(default="", repr=False)
+
+    @property
+    def gemini_keys(self) -> tuple[str, ...]:
+        """All Gemini keys in the order they are tried, without blanks or repeats."""
+        return tuple(dict.fromkeys(k for k in (self.gemini_api_key, *self.gemini_extra_keys) if k))
 
 
 def _parse_positive_int(raw: str | None, var_name: str, default: int) -> int:
@@ -93,6 +101,12 @@ def _parse_provider(raw: str | None) -> str:
     return provider
 
 
+def _parse_extra_keys(merged: Mapping[str, str | None]) -> tuple[str, ...]:
+    """Values of GEMINI_API_KEY_2, GEMINI_API_KEY_3... in the order of their number."""
+    found = [(int(m[1]), (merged[name] or "").strip()) for name in merged if (m := _EXTRA_KEY_RE.match(name))]
+    return tuple(key for _number, key in sorted(found) if key)
+
+
 def load_settings(
     env_file: Path | str | None = Path(".env"),
     environ: Mapping[str, str] | None = None,
@@ -132,6 +146,7 @@ def load_settings(
         llm_timeout_s=_parse_positive_int(merged.get("LLM_TIMEOUT_S"), "LLM_TIMEOUT_S", 300),
         llm_cache_dir=_parse_path(merged.get("LLM_CACHE_DIR"), ".cache/llm"),
         gemini_api_key=(merged.get("GEMINI_API_KEY") or "").strip(),
+        gemini_extra_keys=_parse_extra_keys(merged),
         gemini_model=_parse_str(merged.get("GEMINI_MODEL"), "gemini-3.5-flash-lite"),
         gemini_timeout_s=_parse_positive_int(merged.get("GEMINI_TIMEOUT_S"), "GEMINI_TIMEOUT_S", 30),
         max_tokens_per_pr=_parse_positive_int(merged.get("MAX_TOKENS_PER_PR"), "MAX_TOKENS_PER_PR", 40000),

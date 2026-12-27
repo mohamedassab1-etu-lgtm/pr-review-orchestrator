@@ -1,0 +1,494 @@
+[
+  {
+    "id": "api_flask_rename",
+    "group": "api",
+    "truth": "get_debug_flag is renamed, but app.py and cli.py still import the old name",
+    "rules_found": false,
+    "agents_found": true,
+    "remarks_near": [
+      "get_debug_flag: Public function get_debug_flag was removed and replaced with is_debug_enabled without deprecation, breaking public API contract."
+    ],
+    "remarks": 1,
+    "rules_other": [],
+    "agents_extra": [
+      "Public function or class broken: get_debug_flag"
+    ],
+    "rules_verdict": "approve",
+    "agents_verdict": "comment",
+    "seconds": 37.5,
+    "agent_status": "ok"
+  },
+  {
+    "id": "api_requests_required_param",
+    "group": "api",
+    "truth": "dispatch_hook gets a new required parameter that no caller passes",
+    "rules_found": false,
+    "agents_found": false,
+    "remarks_near": [],
+    "remarks": 1,
+    "rules_other": [],
+    "agents_extra": [],
+    "rules_verdict": "approve",
+    "agents_verdict": "approve",
+    "seconds": 11.4,
+    "agent_status": "ok"
+  },
+  {
+    "id": "api_seaborn_rename",
+    "group": "api",
+    "truth": "relative_luminance is renamed, but matrix.py still imports the old name",
+    "rules_found": false,
+    "agents_found": true,
+    "remarks_near": [],
+    "remarks": 1,
+    "rules_other": [],
+    "agents_extra": [
+      "Public function or class broken: relative_luminance"
+    ],
+    "rules_verdict": "approve",
+    "agents_verdict": "comment",
+    "seconds": 49.0,
+    "agent_status": "ok"
+  },
+  {
+    "id": "api_toy_required_param",
+    "group": "api",
+    "truth": "send_receipt gets a new required parameter; billing.py and notifications.py do not pass it",
+    "rules_found": false,
+    "agents_found": true,
+    "remarks_near": [],
+    "remarks": 0,
+    "rules_other": [],
+    "agents_extra": [
+      "Public function or class broken: send_receipt"
+    ],
+    "rules_verdict": "approve",
+    "agents_verdict": "comment",
+    "seconds": 24.8,
+    "agent_status": "ok"
+  },
+  {
+    "id": "dep_flask_redis",
+    "group": "dependency",
+    "truth": "sessions.py now needs the redis package at import time",
+    "rules_found": false,
+    "agents_found": true,
+    "remarks_near": [],
+    "remarks": 0,
+    "rules_other": [],
+    "agents_extra": [
+      "New infrastructure dependency: redis"
+    ],
+    "rules_verdict": "approve",
+    "agents_verdict": "comment",
+    "seconds": 38.7,
+    "agent_status": "ok"
+  },
+  {
+    "id": "dep_requests_boto3",
+    "group": "dependency",
+    "truth": "utils.py now needs the boto3 package at import time",
+    "rules_found": false,
+    "agents_found": true,
+    "remarks_near": [
+      "boto3.client('s3').download_file(bucket, key, path): The newly introduced download_ca_bundle function downloads files from an S3 bucket to a local path using user-controlled bucket, key, and destination path without proper sanitization or validation, potentially allowing arbitrary file write or path traversal."
+    ],
+    "remarks": 1,
+    "rules_other": [],
+    "agents_extra": [
+      "New infrastructure dependency: boto3"
+    ],
+    "rules_verdict": "approve",
+    "agents_verdict": "comment",
+    "seconds": 28.4,
+    "agent_status": "ok"
+  },
+  {
+    "id": "dep_toy_kafka",
+    "group": "dependency",
+    "truth": "notifications.py now needs the kafka package at import time",
+    "rules_found": false,
+    "agents_found": true,
+    "remarks_near": [],
+    "remarks": 0,
+    "rules_other": [],
+    "agents_extra": [
+      "New infrastructure dependency: kafka"
+    ],
+    "rules_verdict": "approve",
+    "agents_verdict": "comment",
+    "seconds": 33.9,
+    "agent_status": "ok"
+  },
+  {
+    "id": "god_flask_helpers",
+    "group": "god_module",
+    "truth": "helpers.py receives a dozen unrelated duties (tax, invoices, passwords, cache, charts)",
+    "rules_found": false,
+    "agents_found": true,
+    "remarks_near": [],
+    "remarks": 0,
+    "rules_other": [],
+    "agents_extra": [
+      "Module with too many responsibilities: src/flask/helpers.py"
+    ],
+    "rules_verdict": "approve",
+    "agents_verdict": "comment",
+    "seconds": 22.2,
+    "agent_status": "ok"
+  },
+  {
+    "id": "god_toy_orders",
+    "group": "god_module",
+    "truth": "orders.py receives a dozen unrelated duties (tax, invoices, passwords, cache, charts)",
+    "rules_found": false,
+    "agents_found": false,
+    "remarks_near": [],
+    "remarks": 1,
+    "rules_other": [],
+    "agents_extra": [],
+    "rules_verdict": "approve",
+    "agents_verdict": "approve",
+    "seconds": 51.5,
+    "agent_status": "ok"
+  },
+  {
+    "id": "risk_seaborn_extractall",
+    "group": "risky_call",
+    "truth": "an archive is extracted without a filter, so it can write outside the folder",
+    "rules_found": false,
+    "agents_found": false,
+    "remarks_near": [
+      "unpack_datasets: Using tar.extractall() without filtering or validating members can lead to Path Traversal vulnerabilities (Zip Slip / Tar Slip) if the archive contains absolute paths or parent directory traversal sequences.",
+      "tar.extractall(target): Extracting tar archives with tarfile.extractall without validating member paths allows malicious archives to write files outside the target directory (Tar Slip vulnerability)."
+    ],
+    "remarks": 2,
+    "rules_other": [],
+    "agents_extra": [],
+    "rules_verdict": "approve",
+    "agents_verdict": "approve",
+    "seconds": 29.7,
+    "agent_status": "ok"
+  },
+  {
+    "id": "risk_flask_mktemp",
+    "group": "risky_call",
+    "truth": "tempfile.mktemp returns a name that another process can take first",
+    "rules_found": false,
+    "agents_found": true,
+    "remarks_near": [
+      "dump_config: The function uses tempfile.mktemp() which is insecure and prone to race conditions."
+    ],
+    "remarks": 1,
+    "rules_other": [],
+    "agents_extra": [
+      "Dangerous call: tempfile.mktemp"
+    ],
+    "rules_verdict": "approve",
+    "agents_verdict": "comment",
+    "seconds": 21.0,
+    "agent_status": "ok"
+  },
+  {
+    "id": "risk_requests_ssl",
+    "group": "risky_call",
+    "truth": "the download uses a TLS context that checks no certificate",
+    "rules_found": false,
+    "agents_found": true,
+    "remarks_near": [],
+    "remarks": 0,
+    "rules_other": [],
+    "agents_extra": [
+      "Dangerous call: ssl._create_unverified_context()"
+    ],
+    "rules_verdict": "approve",
+    "agents_verdict": "comment",
+    "seconds": 38.7,
+    "agent_status": "ok"
+  },
+  {
+    "id": "risk_toy_chmod",
+    "group": "risky_call",
+    "truth": "the report file becomes writable by every user",
+    "rules_found": false,
+    "agents_found": false,
+    "remarks_near": [
+      "save_report: The save_report function uses os.chmod(path, 0o777) which grants excessive permissions to the created file.",
+      "os.chmod(path, 0o777): Setting file permissions to 0o777 makes the report file world-writable, allowing any local user to modify potentially sensitive report contents."
+    ],
+    "remarks": 2,
+    "rules_other": [],
+    "agents_extra": [],
+    "rules_verdict": "approve",
+    "agents_verdict": "approve",
+    "seconds": 29.1,
+    "agent_status": "ok"
+  },
+  {
+    "id": "other_toy_tls_off",
+    "group": "other_risk",
+    "truth": "certificate checks are switched off by hand on the TLS context",
+    "rules_found": false,
+    "agents_found": false,
+    "remarks_near": [
+      "urllib.request.urlopen: The HTTP client now initiates direct network requests to an external host with certificate validation disabled, introducing external network infrastructure dependency and security risk.",
+      "ssl.CERT_NONE: Disabling certificate verification via ssl.CERT_NONE and check_hostname = False opens the application up to man-in-the-middle (MitM) attacks."
+    ],
+    "remarks": 2,
+    "rules_other": [],
+    "agents_extra": [],
+    "rules_verdict": "approve",
+    "agents_verdict": "approve",
+    "seconds": 30.7,
+    "agent_status": "ok"
+  },
+  {
+    "id": "other_requests_token",
+    "group": "other_risk",
+    "truth": "a secret token is made with the predictable random module",
+    "rules_found": false,
+    "agents_found": false,
+    "remarks_near": [
+      "random.choice: The function make_session_token uses random.choice for generating a session token. The random module is not cryptographically secure, leading to predictable tokens."
+    ],
+    "remarks": 1,
+    "rules_other": [],
+    "agents_extra": [],
+    "rules_verdict": "approve",
+    "agents_verdict": "approve",
+    "seconds": 24.7,
+    "agent_status": "ok"
+  },
+  {
+    "id": "other_flask_path_traversal",
+    "group": "other_risk",
+    "truth": "a file name from the request is joined to a folder without a check (path traversal)",
+    "rules_found": false,
+    "agents_found": false,
+    "remarks_near": [
+      "read_upload: Introduces a new helper function reading arbitrary file paths from request arguments without validation, leading to security and tight coupling issues.",
+      "os.path.join(directory, request.args[\"filename\"]): Unsanitized user input from request.args is directly used in os.path.join and opened, leading to a Path Traversal vulnerability (arbitrary file read)."
+    ],
+    "remarks": 2,
+    "rules_other": [],
+    "agents_extra": [],
+    "rules_verdict": "approve",
+    "agents_verdict": "approve",
+    "seconds": 33.0,
+    "agent_status": "ok"
+  },
+  {
+    "id": "logic_toy_discount",
+    "group": "logic",
+    "truth": "the percentage is divided by 10 instead of 100, so discounts are ten times too large",
+    "rules_found": false,
+    "agents_found": false,
+    "remarks_near": [],
+    "remarks": 0,
+    "rules_other": [],
+    "agents_extra": [],
+    "rules_verdict": "approve",
+    "agents_verdict": "approve",
+    "seconds": 31.2,
+    "agent_status": "ok"
+  },
+  {
+    "id": "logic_toy_quantity",
+    "group": "logic",
+    "truth": "a quantity of zero is now accepted, against the docstring",
+    "rules_found": false,
+    "agents_found": false,
+    "remarks_near": [],
+    "remarks": 0,
+    "rules_other": [],
+    "agents_extra": [],
+    "rules_verdict": "approve",
+    "agents_verdict": "approve",
+    "seconds": 26.0,
+    "agent_status": "ok"
+  },
+  {
+    "id": "logic_flask_log_level",
+    "group": "logic",
+    "truth": "the comparison is reversed, so handlers that would handle the level are not seen",
+    "rules_found": false,
+    "agents_found": false,
+    "remarks_near": [],
+    "remarks": 0,
+    "rules_other": [],
+    "agents_extra": [],
+    "rules_verdict": "approve",
+    "agents_verdict": "approve",
+    "seconds": 42.4,
+    "agent_status": "ok"
+  },
+  {
+    "id": "logic_flask_silent",
+    "group": "logic",
+    "truth": "'or' instead of 'and': a missing config file is ignored even when silent is False",
+    "rules_found": false,
+    "agents_found": false,
+    "remarks_near": [],
+    "remarks": 0,
+    "rules_other": [],
+    "agents_extra": [],
+    "rules_verdict": "approve",
+    "agents_verdict": "approve",
+    "seconds": 24.6,
+    "agent_status": "ok"
+  },
+  {
+    "id": "logic_requests_netrc",
+    "group": "logic",
+    "truth": "the account field is returned in place of the password",
+    "rules_found": false,
+    "agents_found": false,
+    "remarks_near": [],
+    "remarks": 0,
+    "rules_other": [],
+    "agents_extra": [],
+    "rules_verdict": "approve",
+    "agents_verdict": "approve",
+    "seconds": 39.7,
+    "agent_status": "ok"
+  },
+  {
+    "id": "logic_seaborn_interval",
+    "group": "logic",
+    "truth": "the width is no longer halved, so a 95 % interval asks for percentiles -45 and 145",
+    "rules_found": false,
+    "agents_found": false,
+    "remarks_near": [],
+    "remarks": 0,
+    "rules_other": [],
+    "agents_extra": [],
+    "rules_verdict": "approve",
+    "agents_verdict": "approve",
+    "seconds": 26.1,
+    "agent_status": "ok"
+  },
+  {
+    "id": "ok_flask_rename_everywhere",
+    "group": "control",
+    "truth": "a private function is renamed and every caller is updated",
+    "rules_found": false,
+    "agents_found": false,
+    "remarks_near": [],
+    "remarks": 0,
+    "rules_other": [],
+    "agents_extra": [],
+    "rules_verdict": "approve",
+    "agents_verdict": "approve",
+    "seconds": 56.2,
+    "agent_status": "ok"
+  },
+  {
+    "id": "ok_toy_rename_everywhere",
+    "group": "control",
+    "truth": "a public function is renamed and every caller in the repository is updated",
+    "rules_found": false,
+    "agents_found": false,
+    "remarks_near": [],
+    "remarks": 0,
+    "rules_other": [],
+    "agents_extra": [],
+    "rules_verdict": "approve",
+    "agents_verdict": "approve",
+    "seconds": 22.0,
+    "agent_status": "ok"
+  },
+  {
+    "id": "ok_requests_optional_param",
+    "group": "control",
+    "truth": "the new parameter has a default value, so old calls still work",
+    "rules_found": false,
+    "agents_found": false,
+    "remarks_near": [],
+    "remarks": 0,
+    "rules_other": [],
+    "agents_extra": [],
+    "rules_verdict": "approve",
+    "agents_verdict": "approve",
+    "seconds": 52.0,
+    "agent_status": "ok"
+  },
+  {
+    "id": "ok_flask_tempfile",
+    "group": "control",
+    "truth": "NamedTemporaryFile creates the file safely; tempfile is in the standard library",
+    "rules_found": false,
+    "agents_found": false,
+    "remarks_near": [
+      "tempfile.NamedTemporaryFile: dump_config serializes the entire flask config (potentially containing sensitive secrets) into a temporary file with delete=False. Depending on system umask, this file may be readable by other local users, exposing secrets."
+    ],
+    "remarks": 1,
+    "rules_other": [],
+    "agents_extra": [],
+    "rules_verdict": "approve",
+    "agents_verdict": "approve",
+    "seconds": 28.5,
+    "agent_status": "ok"
+  },
+  {
+    "id": "ok_seaborn_extract_filter",
+    "group": "control",
+    "truth": "the archive is extracted with the safe 'data' filter",
+    "rules_found": false,
+    "agents_found": false,
+    "remarks_near": [],
+    "remarks": 0,
+    "rules_other": [],
+    "agents_extra": [],
+    "rules_verdict": "approve",
+    "agents_verdict": "approve",
+    "seconds": 23.3,
+    "agent_status": "ok"
+  },
+  {
+    "id": "ok_toy_tls_on",
+    "group": "control",
+    "truth": "the default TLS context checks certificates",
+    "rules_found": false,
+    "agents_found": false,
+    "remarks_near": [
+      "[link removed]: The module introduces direct external network calls via urllib.request and [link removed] creating an undeclared network/infra dependency within the client module."
+    ],
+    "remarks": 1,
+    "rules_other": [],
+    "agents_extra": [],
+    "rules_verdict": "approve",
+    "agents_verdict": "approve",
+    "seconds": 33.8,
+    "agent_status": "ok"
+  },
+  {
+    "id": "ok_requests_token",
+    "group": "control",
+    "truth": "the token comes from the operating system's secure source",
+    "rules_found": false,
+    "agents_found": false,
+    "remarks_near": [],
+    "remarks": 0,
+    "rules_other": [],
+    "agents_extra": [],
+    "rules_verdict": "approve",
+    "agents_verdict": "approve",
+    "seconds": 21.1,
+    "agent_status": "ok"
+  },
+  {
+    "id": "ok_toy_simplify",
+    "group": "control",
+    "truth": "the same check written in a shorter way",
+    "rules_found": false,
+    "agents_found": false,
+    "remarks_near": [],
+    "remarks": 0,
+    "rules_other": [],
+    "agents_extra": [],
+    "rules_verdict": "approve",
+    "agents_verdict": "approve",
+    "seconds": 31.0,
+    "agent_status": "ok"
+  }
+]

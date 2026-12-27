@@ -3,8 +3,8 @@
 An agent orchestrator that reviews a pull request and reports the **architectural regressions** it
 introduces: new import cycles, layer violations and layer bypasses, coupling jumps, blast-radius growth,
 plus security and technical-debt findings. Every finding carries machine-checkable evidence. The verdict
-and the impact score (0 to 100) are computed by code, never by the LLM; an LLM only explains and
-triages. Python repositories only.
+and the impact score (0 to 100) are computed by code. By default, LLM agents investigate the PR and may
+adjust the result within limits that code enforces. Python repositories only.
 
 Master 2 AI Systems Engineering, FSBM (Universite Hassan II, Casablanca), module "IA Agentique",
 Pr. Chemlal. Author: Mohamed Assab.
@@ -27,6 +27,26 @@ Pr. Chemlal. Author: Mohamed Assab.
 12. [Documentation map](#documentation-map)
 
 ## How it works
+
+There are two modes, chosen by one switch in the web UI or by `--agents` / `--default-rules`:
+
+- **Agents decide** (default): the tools run first, then a supervisor sends LLM analysts to look deeper.
+- **Default rules:** the fixed pipeline below, where the LLM only explains and triages. It is also the
+  fallback of the agents, and the only mode measured on TEST.
+
+### Agents decide
+
+- **They choose:** each analyst picks its next read-only tool (read code, search, import graph, API
+  comparison...), for at most 5 turns. The supervisor may send one analyst back once.
+- **Code limits:** a severity moves by one level at most, the verdict by one step at most, both with a
+  reason. A secret, a critical finding, or a serious cycle, layer violation or bypass measured
+  by code is never softened.
+- **Code confirms:** a new problem found by an agent becomes a finding only if computed facts prove it;
+  otherwise it is shown as "AI remark, not confirmed" and counts for nothing.
+- **Fallback:** Gemini, then the same agents on the local Qwen, then the default rules. The default rule
+  also wins when the Verifier has a doubt. `agents.json` and the report show every step and refusal.
+
+### Default rules
 
 A fixed LangGraph graph written by us (low autonomy: the LLM never chooses the next step).
 
@@ -85,6 +105,10 @@ writes `final.json`, `report.md` and `trace.jsonl` under `reports/<first 12 char
 - Full mode needs Docker for the sandbox (`prreview sandbox build` once) and an LLM: `GEMINI_API_KEY` in
   `.env`, and Ollama with `qwen2.5-coder:7b` as fallback (`LLM_PROVIDER=ollama` uses only the local
   model and sends no code to Google). Without them use `--mode none` (the report then says NOT SANDBOXED) and `--no-llm`.
+- Several Gemini keys: `prreview keys add` asks for a key (hidden typing), checks it and saves it in `.env`. When a key
+  is full for the minute, reaches its daily limit or is refused, the next one takes over at once. The app waits only when
+  all keys are full, and leaves a key alone until its daily reset.
+  `prreview keys check` shows the state of each key. Keys of one Google project share the same limit.
 - Settings come from environment variables or `.env` (copy `.env.example`); see `docs/SETUP.md`.
 
 ## Web UI and demo kit
@@ -127,7 +151,7 @@ The 5-minute demo script is in [docs/DEMO.md](docs/DEMO.md).
 | --- | --- |
 | `prreview ingest` | Create base/head worktrees and print the validated PR context (JSON) |
 | `prreview deps` / `debt` / `security` | Run one analyst alone (`--explain`, `--triage` for its LLM step) |
-| `prreview review` | Full pipeline; `--mode docker\|none`, `--no-llm`, `--no-triage`, `--no-explain`, `--no-verify`, `--out` |
+| `prreview review` | Full pipeline; `--agents\|--default-rules`, `--mode docker\|none`, `--no-llm`, `--no-triage`, `--no-explain`, `--no-verify`, `--out` |
 | `prreview sandbox build` / `selftest` / `cleanup` | Build the analyser image, run the 9 isolation checks, remove leftovers |
 | `prreview serve` | Local web UI on 127.0.0.1 |
 | `prreview demo prepare` / `check` | Record demo replays; preflight checklist |
@@ -203,8 +227,9 @@ The analysed repository is hostile: its code is parsed, never imported, installe
 - **Host side:** git ingestion with path checks and size caps; argument-list subprocesses with timeouts;
   all LLM calls and the scoring stay on the host.
 - **Prompt injection:** PR titles and descriptions never reach a prompt; code snippets reach the LLM
-  only inside `<untrusted>` blocks, secrets redacted. The LLM never decides the verdict or the score;
-  at worst a manipulated triage lowers one SQL finding to `info`, visibly, in its evidence.
+  only inside `<untrusted>` blocks, secrets redacted. With the default rules the LLM never decides the
+  verdict or the score; at worst a manipulated triage lowers one SQL finding to `info`, visibly.
+  In agent mode a manipulated agent can move a severity one level and the verdict one step, visibly.
   16 malicious cases in `tests/test_prompt_injection.py`.
 - **Web UI:** binds to 127.0.0.1 only; random token on every API call; exact Host and Origin checks;
   strict Content-Security-Policy (no inline script); text from repositories written with `textContent`.
@@ -229,6 +254,8 @@ is ever posted to GitHub.
 - **One model, one machine:** all results were measured with `qwen2.5-coder:7b` on a CPU, not
   with Gemini; a larger model may change the LLM-based numbers
   (B0, triage, prose).
+- **Agent mode was measured on DEV only** (`eval/results/agents/agents_dev.md`); the tables above are for the
+  default rules.
 - **TEST ran with `--mode none`** for speed; the Docker sandbox was validated by separate Docker tests.
 - Python only; AR4 has no labeled positives and is the main source of false positives.
 
@@ -237,6 +264,7 @@ is ever posted to GitHub.
 ```
 src/prreview/
   agents/          dependency, debt and security analysts (deterministic)
+  agentic/         LLM agents: tools, supervisor, limits, code checks
   llm_providers/   Gemini client and automatic fallback to the local model
   llm_steps/       explainer and security triage (LLM, bounded, validated)
   nodes/, graph.py LangGraph nodes and the fixed workflow

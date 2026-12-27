@@ -14,6 +14,7 @@ import httpx
 
 from prreview.config import Settings
 from prreview.llm_providers.gemini import GEMINI_BASE_URL, describe_http_error
+from prreview.llm_providers.keys import KEY_FILE, KeyBook
 
 DEFAULT_STATUS_CACHE_TTL_S = 5.0
 MIN_AVAILABLE_RAM_MB = 3072
@@ -24,7 +25,7 @@ _cache_lock = threading.Lock()
 _cached_key: tuple[str, str, str, str, str, str] | None = None
 _cached_at: float = 0.0
 _cached_payload: dict[str, Any] | None = None
-_gemini_cached: tuple[tuple[str, str], float, dict[str, Any]] | None = None
+_gemini_cached: tuple[tuple[object, ...], float, dict[str, Any]] | None = None
 
 
 def reset_status_cache() -> None:
@@ -189,30 +190,42 @@ def _check_ollama(base_url: str, configured_small: str, configured_large: str) -
 
 
 def _check_gemini(settings: Settings) -> dict[str, Any]:
-    """Check key and network by reading the model description (free: no generation, no quota used).
+    """Check keys and network by reading the model description (free: no generation, no quota used).
+
+    Keys known to be stopped (`KeyBook`) are skipped, because this free request cannot see a used-up quota.
 
     A problem is only amber: the local model answers instead. The result is kept for 60 s because the
     page asks for the status every 15 s.
     """
     global _gemini_cached
-    key = (settings.gemini_api_key, settings.gemini_model)
+    keys, model = settings.gemini_keys, settings.gemini_model
+    book = KeyBook(settings.llm_cache_dir / KEY_FILE)
+    usable = [k for k in keys if book.stop_of(k, model) is None]
+    key = (*usable, len(keys), model)
     now = time.monotonic()
     if _gemini_cached is not None and _gemini_cached[0] == key and now - _gemini_cached[1] < 60.0:
         return dict(_gemini_cached[2])
     reachable = False
-    if not settings.gemini_api_key:
-        detail = "GEMINI_API_KEY is empty"
-    else:
+    detail = "GEMINI_API_KEY is empty"
+    if keys and not usable:
+        release = book.next_release(keys, model)
+        when = f", next one at {release.astimezone():%Y-%m-%d %H:%M}" if release else ""
+        detail = f"all {len(keys)} key(s) stopped{when}"
+    for candidate in usable:
         try:
             with httpx.Client(timeout=_GEMINI_CHECK_TIMEOUT_S) as client:
                 resp = client.get(
                     f"{GEMINI_BASE_URL}/models/{settings.gemini_model}",
-                    headers={"x-goog-api-key": settings.gemini_api_key},
+                    headers={"x-goog-api-key": candidate},
                 )
             reachable = resp.status_code == 200
             detail = "key accepted, model available" if reachable else describe_http_error(resp)
         except (httpx.HTTPError, OSError, UnicodeEncodeError):
             detail = "cannot reach the Gemini API"
+        if reachable:
+            if len(keys) > 1:
+                detail += f" (key {keys.index(candidate) + 1} of {len(keys)})"
+            break
     result = {
         "status": "green" if reachable else "amber",
         "reachable": reachable,

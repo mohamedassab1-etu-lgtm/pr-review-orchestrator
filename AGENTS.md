@@ -26,7 +26,7 @@ graph base vs head: cycles, layer violations, coupling, blast radius), **Technic
 (complexity delta, tests touched), **Security Reviewer** (Semgrep baseline + secrets + LLM triage). Then
 **Synthesizer** (after the required **Verifier**) -> `FinalReview` (JSON + Markdown) with a verdict
 and an impact score 0–100 computed by code. Orchestration: LangGraph, a fixed graph written by us
-(low autonomy): ingest -> plan -> 3 parallel analysts -> join -> verify -> synthesize.
+(low autonomy; since 2026-12-27 LLM agents work inside it by default, see `src/prreview/agentic/` and the decision log): ingest -> plan -> 3 parallel analysts -> join -> verify -> synthesize.
 Deferred (not in the 2-week scope): AR5/AR7/AR8, hotspots, duplication, OSV, API diff.
 
 ## Non-negotiable invariants (details: `.agents/rules/01-design-invariants.md`)

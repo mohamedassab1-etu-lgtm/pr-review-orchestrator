@@ -4,6 +4,7 @@
 import { apiGet, apiPost, apiText, streamRunEvents } from "../api.js";
 import { h, clear, announce } from "../components/dom.js";
 import { icon } from "../components/icons.js";
+import { AGENT_NAMES } from "../components/agents.js";
 import { createPipeline } from "../components/pipeline.js";
 import { resultPanel } from "../components/result.js";
 import { verdictBanner, verdictChip } from "../components/verdict.js";
@@ -30,7 +31,7 @@ function recordedOn(meta) {
 export function render(root, params) {
   const state = {
     selection: null,
-    options: { mode: null, llm: false, explain: false, triage: false, verify: true, synthesize: false },
+    options: { mode: null, agents: true, llm: false, explain: false, triage: false, verify: true, synthesize: false },
     speed: "1",
     running: false,
     kind: null,
@@ -54,6 +55,7 @@ export function render(root, params) {
   const elapsed = h("span", { class: "elapsed", "aria-label": "Elapsed time", text: "0:00" });
   const speedBox = h("div", { class: "replay-controls hidden" });
   const hint = h("p", { class: "pipeline-hint hidden" });
+  const agentNow = h("p", { class: "agent-now hidden" });
   const resultSlot = h("div");
   const errorSlot = h("div");
   const selSummary = h("div", { class: "selection-summary", "aria-live": "polite", text: "Nothing selected yet" });
@@ -84,6 +86,7 @@ export function render(root, params) {
       h("p", { class: "stage-kicker" }, h("strong", { text: kicker }), runState),
       risingLines("h1", "run-title", [title]),
       hint,
+      agentNow,
       errorSlot,
       h("div", { class: "stage-foot" }, h("div", { class: "btn-row" }, cancelBtn), elapsed),
     );
@@ -361,6 +364,18 @@ export function render(root, params) {
     const el = h("label", { class: "check", for: `opt-${key}` }, input, h("span", { class: "check-text" }, h("span", { text: label }), sub ? h("small", { text: sub }) : null));
     return { input, el };
   }
+  const agentButtons = {};
+  const agentSeg = h("div", { class: "segmented", role: "group", "aria-label": "Who decides" });
+  for (const [key, label] of [["agents", "Agents decide"], ["rules", "Default rules"]]) {
+    const b = h("button", { type: "button", text: label, "aria-pressed": "false" });
+    b.addEventListener("click", () => {
+      state.options.agents = key === "agents";
+      syncOptions();
+    });
+    agentButtons[key] = b;
+    agentSeg.append(b);
+  }
+  const agentNote = h("p", { class: "small muted" });
   const optLlm = checkbox("llm", "Use the LLM", "writes the texts; never decides the verdict");
   const optExplain = checkbox("explain", "Explain findings", "plain-language explanation per finding");
   const optTriage = checkbox("triage", "Security triage", "can only downgrade a finding, never add one");
@@ -368,7 +383,7 @@ export function render(root, params) {
   const optVerify = checkbox("verify", "Verifier", "re-checks each finding with a different tool; no LLM");
   const presetBtn = h("button", { class: "btn", type: "button", text: "Tools only" });
   presetBtn.addEventListener("click", () => {
-    Object.assign(state.options, { llm: false, explain: false, triage: false, synthesize: false, verify: true });
+    Object.assign(state.options, { agents: false, llm: false, explain: false, triage: false, synthesize: false, verify: true });
     syncOptions();
     announce("Tools-only preset applied: no LLM, verifier on.");
   });
@@ -387,6 +402,13 @@ export function render(root, params) {
     for (const [key, opt] of Object.entries({ llm: optLlm, explain: optExplain, triage: optTriage, synthesize: optSynth, verify: optVerify })) {
       opt.input.checked = Boolean(state.options[key]);
     }
+    const agents = state.options.agents;
+    agentButtons.agents.setAttribute("aria-pressed", String(agents));
+    agentButtons.rules.setAttribute("aria-pressed", String(!agents));
+    agentNote.textContent = agents
+      ? "LLM agents read the code, look for problems and judge them. Code checks every claim and limits every change. If the LLM is not available, the default rules do the review."
+      : "Fixed rules find and score the problems. The LLM may only write texts.";
+    llmGroup.classList.toggle("hidden", agents);
     for (const opt of [optExplain, optTriage, optSynth]) {
       opt.input.disabled = !state.options.llm;
       opt.el.classList.toggle("disabled", !state.options.llm);
@@ -396,7 +418,7 @@ export function render(root, params) {
 
   function syncWarnings() {
     const o = state.options;
-    optionsSummary.textContent = `${o.mode === "docker" ? "Docker sandbox" : "no sandbox"}, ${o.llm ? "with LLM" : "tools only"}`;
+    optionsSummary.textContent = `${o.mode === "docker" ? "Docker sandbox" : "no sandbox"}, ${o.agents ? "agents decide" : o.llm ? "default rules with LLM" : "default rules"}`;
     const st = state.status;
     const d = st?.docker;
     const dockerBad = state.options.mode === "docker" && d && (d.status !== "green" || !d.image_present);
@@ -408,7 +430,7 @@ export function render(root, params) {
       );
     }
     const m = st?.memory;
-    const heavy = state.options.llm || state.options.mode === "docker";
+    const heavy = state.options.agents || state.options.llm || state.options.mode === "docker";
     const memBad = m && m.status === "red" && typeof m.available_mb === "number";
     memoryWarn.classList.toggle("hidden", !memBad);
     if (memBad) {
@@ -420,12 +442,13 @@ export function render(root, params) {
   }
 
   const replayNote = h("p", { class: "small muted hidden", text: "A replay plays back a recorded run with its recorded timings, so options do not apply" });
+  const llmGroup = h("div", { class: "option-group" }, h("span", { class: "label", text: "What the LLM may do" }), optLlm.el, optExplain.el, optTriage.el, optSynth.el);
   const optionsPanel = h(
     "div",
     { class: "options pop hidden", id: "options-panel", role: "group", "aria-label": "Options" },
     h("div", { class: "option-group" }, h("span", { class: "label", text: "Sandbox" }), modeSeg, modeNote, h("div", { class: "btn-row" }, presetBtn, h("span", { class: "small muted", text: "No LLM, verifier on: about 5 to 15 s per PR." }))),
-    h("div", { class: "option-group" }, h("span", { class: "label", text: "Steps" }), optVerify.el, optLlm.el),
-    h("div", { class: "option-group" }, h("span", { class: "label", text: "What the LLM may do" }), optExplain.el, optTriage.el, optSynth.el),
+    h("div", { class: "option-group" }, h("span", { class: "label", text: "Who decides" }), agentSeg, agentNote, optVerify.el),
+    llmGroup,
   );
   const optionsSummary = h("span", { class: "muted" });
   const optionsBtn = h("button", { class: "btn large", type: "button", "aria-expanded": "false", "aria-controls": "options-panel" }, "Options", optionsSummary);
@@ -484,6 +507,7 @@ export function render(root, params) {
     clear(resultSlot);
     clear(errorSlot);
     hint.classList.add("hidden");
+    agentNow.classList.add("hidden");
     stageRun(title, kind === "replay" ? "Replay of a recorded run" : "Live run");
     pipeline.start();
     window.scrollTo({ top: 0, behavior: scrollMode() });
@@ -495,6 +519,7 @@ export function render(root, params) {
     state.timers = [];
     state.runId = null;
     stopClock();
+    agentNow.classList.add("hidden");
     runState.textContent = text;
     updateRunButtons();
     if (stopped) stageStopped();
@@ -526,6 +551,11 @@ export function render(root, params) {
   }
 
   function onStage(ev) {
+    if (ev.node === "agent_step") {
+      clear(agentNow).append(h("strong", { text: AGENT_NAMES[ev.agent] || "Agent" }), h("span", { class: "mono", text: ev.action || "" }), h("span", { text: ev.thought || ev.result || "" }));
+      agentNow.classList.remove("hidden");
+      return;
+    }
     const res = pipeline.applyStage(ev);
     if (res) announce(`${res.label} ${res.state}${res.seconds !== null ? ` in ${fmtSeconds(res.seconds)}` : ""}`);
   }
@@ -538,18 +568,20 @@ export function render(root, params) {
       base: sel.base,
       head: sel.head,
       options: {
-        llm: opts.llm,
-        explain: opts.llm && opts.explain,
-        triage: opts.llm && opts.triage,
-        synthesize: opts.llm && opts.synthesize,
+        agents: opts.agents,
+        llm: opts.agents || opts.llm,
+        explain: opts.agents || (opts.llm && opts.explain),
+        triage: opts.agents || (opts.llm && opts.triage),
+        synthesize: opts.agents || (opts.llm && opts.synthesize),
         verify: opts.verify,
         mode: opts.mode,
         config: sel.config || null,
       },
     };
     beginRun(sel.title, "live");
+    pipeline.setAgents(opts.agents);
     runState.textContent = "Submitting";
-    const modelCold = opts.llm && state.status?.gemini?.status !== "green" && !(state.status?.ollama?.loaded_models || []).length;
+    const modelCold = body.options.llm && state.status?.gemini?.status !== "green" && !(state.status?.ollama?.loaded_models || []).length;
     hint.textContent = "The first LLM call loads the model into memory; this can take about 2 minutes on this laptop.";
     hint.classList.toggle("hidden", !modelCold);
     let meta;
@@ -607,6 +639,7 @@ export function render(root, params) {
         final: run.final,
         stages: pipeline.stageCosts(),
         params: run.params || body,
+        agents: run.agents || null,
         fileStem: `review-${runId}`,
         loadMarkdown: () => apiText(`/runs/${encodeURIComponent(runId)}/report.md`),
       });
@@ -634,6 +667,7 @@ export function render(root, params) {
       return;
     }
     const speed = SPEEDS.find((sp) => sp.key === state.speed) || SPEEDS[0];
+    pipeline.setAgents(false);
     beginRun(sel.title, "replay");
     runState.textContent = `Playing at ${speed.label}`;
     announce(`Replay started at ${speed.label}.`);

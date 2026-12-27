@@ -33,8 +33,8 @@ Open that exact URL.
 1. Click "Choose a pull request", tab "Scenarios", group "Regressions": click "New import cycle"
    (branch `regress/ar1-cycle`, chip "expects Comment").
    The row turns white. Bottom bar: "Selected: regress/ar1-cycle  7dff276fa..bf9b74ff2".
-2. Bottom bar, "Options": click "Tools only". Expected: "Verifier" on; "Use the LLM" off; Explain,
-   Security triage and Write the summary greyed out.
+2. Bottom bar, "Options": "Agents decide" is selected at first. Click "Tools only". Expected: "Default rules" selected,
+   "Verifier" on; "Use the LLM" off; Explain, Security triage and Write the summary greyed out.
 3. Sandbox: choose "None (host)" (or "Docker sandbox" if the status pill is green and the image is
    present). With Docker selected and the image missing, an amber "Docker is not ready" box explains why.
 4. Click "Run review".
@@ -61,6 +61,15 @@ Open that exact URL.
    (paste it in a text editor to check); "Print / PDF" opens the print dialog on white paper, with no
    header and no list, and every finding expanded. [shot of the print preview]
 7. Filters: choose severity "medium": "1 of 2 shown".
+
+### 2b. The same with the agents
+
+1. "Regressions", "Public API rename", Options: "Agents decide" (the list "What the LLM may do" disappears). Run.
+2. The stage after Join is called "Agents". Under the title, a line shows the agent, its tool and its reason.
+3. Result (about 20 s with Gemini): a new section "Agents" with the verdict of the default rules and of the agents,
+   each severity decision (kept, moved, refused), the problems found by the agents ("Confirmed by code" or "AI remark,
+   not confirmed") and "Show the N steps". A finding found by an agent has the badge "found by an agent".
+   The LLM may answer differently from one run to the next.
 
 ## 3. Review: other sources
 
@@ -104,7 +113,7 @@ Open that exact URL.
 
 ## 6. About [shot]
 
-- The wave with the nine stages; the text says which run in the Docker sandbox and which may call the LLM; the 7 invariants; the container
+- The wave with the nine stages; the text says which run in the Docker sandbox and what the agents may do; the 7 invariants; the container
   flags; what stays on the host; the web protections; the data used; the deferred list; version, commit
   and tags.
 

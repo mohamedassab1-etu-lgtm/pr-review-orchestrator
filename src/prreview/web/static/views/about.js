@@ -29,6 +29,14 @@ const HOST_SIDE = [
   "Code from the analysed repository is parsed, never imported, installed or executed.",
 ];
 
+const AGENT_RULES = [
+  "Read any Python file of the repository, at most 80 lines at a time, with secrets removed first; search it; look at the import graph.",
+  "Choose the next tool themselves, for at most 5 turns each. The supervisor may send one analyst back once.",
+  "Report a new problem. It becomes a finding only if code can prove it; otherwise it is shown as an unconfirmed remark.",
+  "Move a severity by one level and the verdict by one step, with a reason. A confirmed secret, a critical finding or a serious architecture problem is never softened.",
+  "When the Verifier has a doubt, an answer is invalid or no LLM can be reached, the default rules decide.",
+];
+
 const WEB_PROTECTIONS = [
   "Binds to 127.0.0.1 only; a random token is printed at start and required on every API call.",
   "Exact Host header check (against DNS rebinding) and Origin check on every POST (against cross-site requests).",
@@ -44,7 +52,7 @@ const STAGE_NOTE = {
   debt: "complexity, tests",
   security: "Semgrep, secrets",
   join: "merge findings",
-  enrich: "LLM explains",
+  enrich: "look deeper",
   verify: "re-check",
   synthesize: "verdict by code",
 };
@@ -52,11 +60,11 @@ const STAGE_NOTE = {
 /** The fixed graph of graph.py, drawn with the same wave and the same stage places as a live run. */
 function pipelineOpening() {
   const wave = createWave({ count: 120, shape: "pipe" });
-  const stages = h("ol", { class: "pipeline", "aria-label": "Pipeline stages" }, ...NODES.map((n) => placeOnWave(h("li", { class: "pl-node done" }, h("span", { class: "pl-name", text: n.label }), h("span", { class: "pl-meta", text: STAGE_NOTE[n.name] })), n.name)));
+  const stages = h("ol", { class: "pipeline", "aria-label": "Pipeline stages" }, ...NODES.map((n) => placeOnWave(h("li", { class: "pl-node done" }, h("span", { class: "pl-name", text: n.name === "enrich" ? "Agents" : n.label }), h("span", { class: "pl-meta", text: STAGE_NOTE[n.name] })), n.name)));
   const el = opening({
     wave: [wave.el, stages],
     cls: "stage about-opening",
-    left: risingLines("h1", "stage-title", ["Code finds the problem.", h("em", { text: "The LLM only explains it." })]),
+    left: risingLines("h1", "stage-title", ["Agents investigate.", h("em", { text: "Code sets the limits." })]),
     right: h("p", { text: "An agent orchestrator that reviews a pull request and reports the architectural regressions it introduces, with machine-checkable evidence for every finding." }),
   });
   wave.follow(el);
@@ -72,7 +80,8 @@ export function render(root) {
 
   root.append(
     pipelineOpening(),
-    block("Pipeline", null, h("p", { class: "big", text: "A fixed graph written by us (low autonomy). The three analysts run in parallel on the base and the head commit and report only the difference." }), h("p", { text: "The analysts and the re-check run inside the Docker sandbox by default. Only Enrich and Synthesize may call the LLM; it writes text and can only downgrade a security finding. Everything else is deterministic code." })),
+    block("Pipeline", null, h("p", { class: "big", text: "The order of the stages is fixed. The three analysts first run their tools in parallel on the base and the head commit; then a supervisor sends LLM agents to look deeper." }), h("p", { text: "The analysts and the re-check run inside the Docker sandbox by default. Every finding needs evidence that code can check." })),
+    block("What the agents may do", "Semi-autonomous: they choose, code limits", h("ul", { class: "plain" }, ...AGENT_RULES.map((x) => h("li", { text: x })))),
     block("Design invariants", null, invariantsSlot, scopeSlot),
     block("Data actually used", null, h("ul", { class: "plain" },
       h("li", { text: "A toy layered repository with 13 branches, built by a deterministic generator, for the demo and the tests." }),
