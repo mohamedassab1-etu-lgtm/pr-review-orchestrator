@@ -12,6 +12,7 @@ from pydantic import BaseModel, ConfigDict, ValidationError
 from prreview.llm import LLM, LLMCache, LLMError, call_json
 from prreview.llm_steps.explain import AccountingLLMProxy
 from prreview.llm_steps.prompts import SECURITY_TRIAGE_SYSTEM
+from prreview.llm_steps.redact import redact_secrets as redact_code
 from prreview.llm_steps.sanitize import (
     MAX_TRIAGE,
     REASON_MAX_WORDS,
@@ -103,7 +104,7 @@ def _build_triage_user_prompt(finding: Finding, pr: PRContext) -> str:
     start_line = finding.location.start_line or 1
     end_line = finding.location.end_line or start_line
     raw_window = _read_snippet_window(Path(pr.head_dir), finding.location.path, start_line, end_line)
-    redacted_window = redact_secrets(raw_window)
+    redacted_window = redact_code(raw_window)
     wrapped_snippet = wrap_untrusted(redacted_window)
 
     payload: dict[str, Any] = {

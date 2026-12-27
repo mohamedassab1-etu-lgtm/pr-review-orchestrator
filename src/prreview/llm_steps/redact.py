@@ -1,17 +1,17 @@
-"""Remove secrets from text before an agent, a log or a report sees it.
+"""Remove secrets from code before it reaches an LLM, a log or a report of the agents.
 
-Design note: the filter of the default rules (`llm_steps.sanitize.redact_secrets`) is part of the frozen
-code and misses common forms, for example `AWS_SECRET_ACCESS_KEY = "..."` or a password inside a URL. The
-agents read much more code than the default rules, so they need a stricter one. It runs after the frozen
-filter and prefers to hide too much: a hidden harmless value costs nothing, a leaked key does.
-It recognises forms, so a secret that looks like an ordinary word can still pass.
+Design note: the first filter (`sanitize.redact_secrets`) misses common forms, for example
+`AWS_SECRET_ACCESS_KEY = "..."` or a password inside a URL. This stricter one runs after it, for the code
+window of the triage step and for everything the agents read or write. It prefers to hide too much: a
+hidden harmless value costs nothing, a leaked key does. The report keeps the first filter, because this one
+could hide a long file path. It recognises forms, so a secret that looks like an ordinary word can still pass.
 """
 
 from __future__ import annotations
 
 import re
 
-from prreview.llm_steps.sanitize import redact_secrets as _frozen_redact
+from prreview.llm_steps.sanitize import redact_secrets as _first_filter
 
 MARK = "[REDACTED]"
 
@@ -36,7 +36,7 @@ _RANDOM_RUN = re.compile(
 
 def redact_secrets(text: str) -> str:
     """Replace the secrets we can recognise with `[REDACTED]`, keeping the names around them."""
-    cleaned = _frozen_redact(text)
+    cleaned = _first_filter(text)
     cleaned = _KNOWN_TOKEN.sub(MARK, cleaned)
     cleaned = _BEARER.sub(lambda m: f"{m.group(1)} {MARK}", cleaned)
     cleaned = _URL_PASSWORD.sub(lambda m: f"{m.group(1)}{MARK}{m.group(2)}", cleaned)

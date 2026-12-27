@@ -147,8 +147,8 @@ optional extra), docs. If a frozen file seems to need a change: STOP and ask the
 - Dec 27, WSL crash: the WSL swap file is on `C:` (`%TEMP%`), and `C:` had 2.7 GB free. Loading Qwen used swap, the
   write failed and the kernel stopped. Keep at least 10 GB free on `C:` before using Qwen. **Not yet checked:** a full
   agent review with Qwen only (the crash stopped it); the fallback logic itself is covered by tests with a fake LLM.
-- **Secrets and agents (Dec 27)**: agent text goes through `agentic/redact.py` after the frozen filter. The default-rules
-  triage still uses only the frozen filter, which misses common forms (see `DECISIONS.md`); changing it needs the user's ok.
+- **Secret filter (Dec 27)**: `llm_steps/redact.py` cleans the triage code window and all agent text. `triage.py` is the ONE
+  frozen file changed after `dev-freeze` (two lines, approved; `git diff dev-freeze -- src/prreview/llm_steps` shows only this).
 
 - HEAD was `3ca1023` (Phase 7c committed and pushed on Dec 12). Phase 7 is complete. Tags `dev-freeze`,
   `test-results-final`. The freeze diff (section 4 paths since `dev-freeze`) was empty at handoff.

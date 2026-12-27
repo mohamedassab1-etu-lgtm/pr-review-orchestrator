@@ -23,7 +23,7 @@ from prreview.agentic.limits import (
     MAX_LISTED,
     MAX_SEARCH_HITS,
 )
-from prreview.agentic.redact import redact_secrets
+from prreview.llm_steps.redact import redact_secrets
 from prreview.llm_steps.sanitize import wrap_untrusted
 from prreview.nodes.ingest import MAX_FILE_BYTES, IngestError, safe_resolve_in_worktree
 from prreview.schemas import AgentName, ChangedFile, PRContext

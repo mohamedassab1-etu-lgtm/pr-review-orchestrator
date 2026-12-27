@@ -20,8 +20,8 @@ from prreview.agentic.limits import (
 )
 from prreview.agentic.llm import AgentLLM
 from prreview.agentic.prompts import analyst_system
-from prreview.agentic.redact import redact_secrets
 from prreview.agentic.tools import Toolbox
+from prreview.llm_steps.redact import redact_secrets
 from prreview.llm_steps.sanitize import sanitize_output_prose, wrap_untrusted
 from prreview.schemas import AgentName, Finding, PRContext
 

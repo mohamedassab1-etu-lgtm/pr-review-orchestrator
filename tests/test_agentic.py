@@ -20,11 +20,11 @@ from prreview.agentic.graph import run_agentic_review
 from prreview.agentic.limits import MAX_CODE_LINES, MAX_LLM_CALLS, MAX_TURNS
 from prreview.agentic.llm import AgentLLM, ShortPromptLLM, shorten_middle
 from prreview.agentic.pacing import PacingTransport
-from prreview.agentic.redact import redact_secrets
 from prreview.agentic.tools import Toolbox
 from prreview.config import Settings
 from prreview.graph import ReviewOptions, run_review
 from prreview.llm import FakeLLM, LLMError, LLMResponse
+from prreview.llm_steps.redact import redact_secrets
 from prreview.nodes.ingest import ingest_local
 from prreview.observability.budget import BudgetGuard
 from prreview.sandbox import run_agent_sandboxed, run_verify_sandboxed
