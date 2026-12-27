@@ -19,12 +19,8 @@ from prreview.agentic.contracts import (
 )
 from prreview.agentic.facts import RepoFacts
 from prreview.agentic.limits import REASON_WORDS
-from prreview.llm_steps.sanitize import (
-    EXPLANATION_MAX_WORDS,
-    SUGGESTION_MAX_WORDS,
-    redact_secrets,
-    sanitize_output_prose,
-)
+from prreview.agentic.redact import redact_secrets
+from prreview.llm_steps.sanitize import EXPLANATION_MAX_WORDS, SUGGESTION_MAX_WORDS, sanitize_output_prose
 from prreview.schemas import AgentName, Category, Evidence, Finding, Location, Severity, make_finding_id
 
 SEVERITIES: tuple[Severity, ...] = ("info", "low", "medium", "high", "critical")

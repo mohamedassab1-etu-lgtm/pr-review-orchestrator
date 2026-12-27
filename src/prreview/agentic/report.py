@@ -5,7 +5,7 @@ from __future__ import annotations
 from pathlib import Path
 
 from prreview.agentic.contracts import AgentLog
-from prreview.llm_steps.sanitize import redact_secrets
+from prreview.agentic.redact import redact_secrets
 
 AGENTS_FILE = "agents.json"
 _METADATA_TITLE = "## Run Metadata"

@@ -22,7 +22,8 @@ from prreview.agentic.prompts import (
     SUPERVISOR_REVIEW_SYSTEM,
     SUPERVISOR_VERDICT_SYSTEM,
 )
-from prreview.llm_steps.sanitize import redact_secrets, sanitize_output_prose, wrap_untrusted
+from prreview.agentic.redact import redact_secrets
+from prreview.llm_steps.sanitize import sanitize_output_prose, wrap_untrusted
 from prreview.schemas import AgentName, AgentReport, Finding, PRContext
 
 DEFAULT_QUESTIONS: dict[AgentName, str] = {

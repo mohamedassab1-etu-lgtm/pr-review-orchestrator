@@ -20,6 +20,7 @@ from prreview.agentic.graph import run_agentic_review
 from prreview.agentic.limits import MAX_CODE_LINES, MAX_LLM_CALLS, MAX_TURNS
 from prreview.agentic.llm import AgentLLM, ShortPromptLLM, shorten_middle
 from prreview.agentic.pacing import PacingTransport
+from prreview.agentic.redact import redact_secrets
 from prreview.agentic.tools import Toolbox
 from prreview.config import Settings
 from prreview.graph import ReviewOptions, run_review
@@ -575,3 +576,39 @@ def test_run_status_is_never_read_half_written(tmp_path: Path) -> None:
     finally:
         stop.set()
         writer.join()
+
+
+_RANDOM = "q7Zr2Xb9Lm4Kp8Wd3Vt6Ny1Hc5Js0GfQe7Ra2TbU"  # invented: 40 characters, the size of an AWS secret key
+
+
+@pytest.mark.parametrize(
+    "line",
+    [
+        f'AWS_SECRET_ACCESS_KEY = "{_RANDOM}"',
+        f"aws_secret_access_key: str = '{_RANDOM}'",
+        f'config = {{"api_key": "{_RANDOM}"}}',
+        f'GH = "ghp_{_RANDOM}"',
+        f'DSN = "postgres://bob:{_RANDOM[:14]}@db/orders"',
+        f'headers = {{"Authorization": "Bearer {_RANDOM}"}}',
+        f'password = "{_RANDOM[:8]}"',
+        json.dumps({"explanation": f'the PR adds DB_PASSWORD = "{_RANDOM[:10]}" here'}),
+        _RANDOM + _RANDOM[:24],  # one line in the middle of a private key
+    ],
+)
+def test_common_secrets_never_reach_an_agent(line: str) -> None:
+    cleaned = redact_secrets(line)
+    assert "[REDACTED]" in cleaned and _RANDOM[:8] not in cleaned
+
+
+@pytest.mark.parametrize(
+    "line",
+    [
+        'token = os.environ["API_TOKEN"]',
+        "def check_password(password: str) -> bool:",
+        "from myapp.services.notifications import send_order_confirmation_message",
+        'get("https://example.org/api/orders", timeout=5)',
+        "7dff276fafb448c18caa4862dc07ccef33e91a6a",  # a commit id is not a secret
+    ],
+)
+def test_ordinary_code_stays_readable(line: str) -> None:
+    assert redact_secrets(line) == line
