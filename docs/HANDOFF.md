@@ -7,14 +7,11 @@ Keep it current: `/end-session` updates the "Current state" and "Next" sections.
 
 ## 1. Who and what
 
-- Student: Mohamed Assab, Master 2 AI Systems Engineering, FSBM (Universite Hassan II, Casablanca).
-  Module "IA Agentique", Pr. CHEMLAL Yman. Project 18 of the catalogue: "Agent orchestrateur de revue
-  de code et detection de regressions architecturales".
+- Student: Mohamed Assab, Master 2 Data Science, FSBM (Universite Hassan II, Casablanca).
 - He is a beginner in most of the tools used here. He must explain and defend every line at the
   defense, with a live demo. Explain what you do in plain words and keep him in control of every
   irreversible step (commit, push, tag, anything that deletes).
-- Professor's answers (Dec 3): report length, code and slides are his choice; framework is free;
-  a live demo is expected. Deliverables: code (GitHub), report, slides, live demo.
+- Deliverables: code (GitHub), report, slides, live demo.
 - Repo: `~/pr-review-orchestrator` (inside WSL Ubuntu, which lives on an external SSD).
   GitHub: `git@github.com:mohamedassab1-etu-lgtm/pr-review-orchestrator.git` (SSH key already set).
 - Spec and design: `docs/PROJECT_SPEC.md` (from the project guide PDF), `DECISIONS.md` (D1 to D10

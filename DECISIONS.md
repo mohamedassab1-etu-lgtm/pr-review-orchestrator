@@ -1,7 +1,7 @@
 # DECISIONS.md
 
 **Project:** Agent orchestrator for code review and detection of architectural regressions
-**Module:** AI Agentique, Master 2 AI Systems Engineering, FSBM (Pr. Chemlal)
+**Programme:** Master 2 Data Science, FSBM
 **Date:** 2026-11-27 (revised 2026-12-02: 2-week plan; 2026-12-05: Docker restored for the analysers only)
 **Status:** Final (2026-12-12). The summary table below is the original baseline; the decision log at the bottom
 records every later change and wins where they differ (notably D8: Docker sandbox for the analysers only; D3: one
@@ -14,7 +14,7 @@ local model; D9: local web UI; D10: Verifier and live demo in scope). No decisio
 | # | Decision | Choice |
 |---|----------|--------|
 | 1 | Target language | Python only (MVP); JavaScript/TypeScript = stretch |
-| 2 | Agent framework | LangGraph (confirmed by professor: no framework imposed). Since 2026-12-27: semi-autonomous agents by default, fixed pipeline as fallback (see the log) |
+| 2 | Agent framework | LangGraph. Since 2026-12-27: semi-autonomous agents by default, fixed pipeline as fallback (see the log) |
 | 3 | LLM provider(s) | Since 2026-12-27: Gemini API (`gemini-3.5-flash-lite`) first, local Ollama (`qwen2.5-coder:7b`, CPU) as automatic fallback. All evaluation results were produced with the local model only (see D3) |
 | 4 | Tool exposure | Plain Python functions first; MCP servers as an upgrade |
 | 5 | Definition of "architectural regression" | Closed taxonomy AR1 to AR8 (see D5); AR1, AR2, AR3, AR4, AR6 implemented in the 2-week scope |
@@ -37,17 +37,17 @@ local model; D9: local web UI; D10: Verifier and live demo in scope). No decisio
 ## D2. Agent framework
 
 - **Choice (confirmed):** LangGraph.
-- **Alternatives:** CrewAI, AutoGen (both listed in the catalogue).
-- **Rationale:** The course imposes no framework (Ch.1–2 name none; Ch.3 `aisuite` is only a provider abstraction; Ch.4 covers the MCP SDK; Ch.5 cites AutoGen/ChatDev only as examples); the catalogue header lists LangGraph/CrewAI/AutoGen and project 18 names no framework. LangGraph's explicit state graph, reducers for parallel branches, and conditional edges match the course's supervisor topology and bounded loops, and are easy to explain at the defense.
+- **Alternatives:** CrewAI, AutoGen.
+- **Rationale:** LangGraph's explicit state graph, reducers for parallel branches, and conditional edges match a supervisor topology and bounded loops, and are easy to explain at the defense.
 - **Consequences:** Pin the version; copy patterns only from the documentation of that version.
-- **Revisit if:** Locked for the MVP (professor confirmed no specific framework is imposed).
+- **Revisit if:** Locked for the MVP.
 
 ## D3. LLM provider(s)
 
 - **Choice:** Model routing interface (`LLM_MODEL_SMALL` and `LLM_MODEL_LARGE` kept in `config.py` / `.env.example` so roles stay swappable), using one local model for both roles in the MVP. All calls go through one wrapper (`llm.py`) with token accounting and JSON validation.
 - **Provider (revised 2026-12-27):** `LLM_PROVIDER=gemini` sends every review call to `gemini-3.5-flash-lite` (API key in `.env` only). Any failure (rate limit, network, wrong key, server error, timeout, bad format) switches the rest of that review to the local model; the next review tries Gemini again. The report names the model that answered (`LLM used:` / `LLM fallback:` notices); the user does not choose it. If Ollama is off when it is needed, the review starts `ollama serve` itself (as the current user, no `sudo`) and stops it at the end. Code: `src/prreview/llm_providers/`.
 - **Consequence of the revision:** redacted code windows (20-40 lines) and finding facts leave the machine when Gemini is used; `LLM_PROVIDER=ollama` keeps everything local. `eval/` never uses Gemini: the DEV/TEST results remain Qwen results.
-- **Provider until 2026-12-27 (still used by `eval/`, and the fallback):** Runtime LLM is local Ollama (`qwen2.5-coder:7b`, CPU), the same model for small and large roles; no API key (`LLM_BASE_URL=http://localhost:11434`, `LLM_NUM_CTX=4096`). The professor accepts a local Ollama model.
+- **Provider until 2026-12-27 (still used by `eval/`, and the fallback):** Runtime LLM is local Ollama (`qwen2.5-coder:7b`, CPU), the same model for small and large roles; no API key (`LLM_BASE_URL=http://localhost:11434`, `LLM_NUM_CTX=4096`).
 - **Rationale:** Zero API cost or rate limits during evaluation runs on a CPU-only laptop; keeping both model settings preserves model routing if a larger remote model is added later.
 - **Consequences:** Temperature 0 for extraction and triage; model versions pinned in the run config; LLM outputs cached by hash of `(prompt, model, params)`.
 - **Revisit if:** Budget or hardware permits a separate larger synthesis model.
@@ -55,7 +55,7 @@ local model; D9: local web UI; D10: Verifier and live demo in scope). No decisio
 ## D4. How tools are exposed
 
 - **Choice:** Plain Python functions first. Wrap them in MCP servers (`graph-analysis`, `semgrep-scan`, `github-pr`) only once the pipeline works.
-- **Rationale:** MCP standardises plumbing but does not change what the pipeline does (Ch.4). Starting with it adds risk and no new capability.
+- **Rationale:** MCP standardises plumbing but does not change what the pipeline does. Starting with it adds risk and no new capability.
 - **Consequences:** Tool functions have typed signatures and good docstrings from day 1 so wrapping them later is mechanical. Few coarse tools, not many micro-tools (Ch.3 and Ch.5).
 - **Revisit if:** Time remains after the evaluation and the report are done.
 
@@ -100,7 +100,7 @@ local model; D9: local web UI; D10: Verifier and live demo in scope). No decisio
   - Subprocesses use argument lists (never `shell=True`), timeouts, and a minimal environment (no API keys passed to git or containers).
   - Worktrees are mounted read-only (`readonly` bind mount under `PRREVIEW_WORKDIR`); paths are validated inside `PRREVIEW_WORKDIR`; stdout/stderr caps (5 MB / 256 KB) and Pydantic validation protect the host against hostile container output.
   - Semgrep runs inside the container with `--metrics=off`, `--disable-version-check`, vendored local rules, and double-scan + fingerprint-diff (no `.git` inside the container).
-- **Rationale:** Analysed code and PR text are untrusted (Ch.3: four attack vectors, `rm *.py` incident, indirect prompt injection). Keeping Docker scoped strictly to the analyser step gives strong kernel-level isolation (no network, read-only root, non-root uid `10001`, resource limits) while keeping git worktrees, Ollama, and unit tests fast on the host.
+- **Rationale:** Analysed code and PR text are untrusted (four attack vectors, `rm *.py` incident, indirect prompt injection). Keeping Docker scoped strictly to the analyser step gives strong kernel-level isolation (no network, read-only root, non-root uid `10001`, resource limits) while keeping git worktrees, Ollama, and unit tests fast on the host.
 - **Consequences:** Docker must be available in Ubuntu for `SANDBOX_MODE=docker`; `SANDBOX_MODE=none` preserves host-process execution as an explicit dev fallback.
 - **Revisit if:** Docker becomes unavailable on the demo machine (explicitly set `SANDBOX_MODE=none`).
 
@@ -115,7 +115,7 @@ local model; D9: local web UI; D10: Verifier and live demo in scope). No decisio
 
 ## D10. Scope of "done"
 
-- **MVP (must, hard deadline 2026-12-14):** CLI on local repos with two SHAs; ephemeral Docker analyser sandbox (`SANDBOX_MODE=docker`); Dependency Analyst (AR1, AR2, AR3, AR4, AR6), Technical-Debt Detector (complexity delta, tests-touched; deterministic only per cut #1), Security Reviewer (Semgrep baseline, secrets) in parallel; rule-based router; **Verifier** (reflection with external evidence, max 1 loop); Synthesizer with formula-based score and verdict; evidence mandatory on every finding; budgets and timeouts; injection benchmark (AR1, AR2/AR6, AR3, SEC + controls, about 60 to 80 examples, dev/test split) with baselines B0, B1, B3 and ablations **A2 and A1**; bootstrap CIs; traces; cost and latency report; README that reproduces the main table; report and **live demo** in front of the professor.
+- **MVP (must, hard deadline 2026-12-14):** CLI on local repos with two SHAs; ephemeral Docker analyser sandbox (`SANDBOX_MODE=docker`); Dependency Analyst (AR1, AR2, AR3, AR4, AR6), Technical-Debt Detector (complexity delta, tests-touched; deterministic only per cut #1), Security Reviewer (Semgrep baseline, secrets) in parallel; rule-based router; **Verifier** (reflection with external evidence, max 1 loop); Synthesizer with formula-based score and verdict; evidence mandatory on every finding; budgets and timeouts; injection benchmark (AR1, AR2/AR6, AR3, SEC + controls, about 60 to 80 examples, dev/test split) with baselines B0, B1, B3 and ablations **A2 and A1**; bootstrap CIs; traces; cost and latency report; README that reproduces the main table; report and **live demo**.
 - **Target (should, if time remains):** Minimal deterministic SWE-bench check on 10 triples (no LLM; cut #2 if schedule is tight).
 - **Stretch (could, after deliverables):** Debt LLM step, SWE-bench LLM steps, AR5/AR7/AR8, hotspots, duplication, OSV, ablations A3 to A5, baseline B2, natural PRs, CodeReviewer taxonomy, MCP servers, GitHub bot with HITL, JS/TS, incremental cache, dashboard.
 - **Non-goals:** automatic code fixing; running the PR's tests; proving correctness; supporting every language; replacing human reviewers.
@@ -134,23 +134,15 @@ local model; D9: local web UI; D10: Verifier and live demo in scope). No decisio
 6. A failing analyst yields a partial report, not a crash.
 7. Typed contracts (pydantic) at every boundary.
 
-## Open questions to confirm with the professor
-
-- [x] Submission format (report length, code, slides) and deadline — **Answered:** format and length free; hard deadline **2026-12-14**
-- [x] Is a specific framework mandatory (LangGraph / CrewAI / AutoGen)? — **Answered:** no framework imposed; LangGraph kept
-- [x] Is a live demo expected? — **Answered:** yes, live demo in front of the professor required
-- [x] Any restriction on LLM provider or use of external APIs? — **Answered:** local Ollama accepted
-
 ## Decision log
 
 | Date | Decision | Change | Reason |
 |------|----------|--------|--------|
 | 2026-11-27 | D1 to D10 | Initial baseline | Project kickoff |
-| 2026-12-02 | Tooling | Development environment: Antigravity IDE with AGENTS.md, `.agents/rules` and `.agents/workflows`; datasets downloaded by `scripts/download_datasets.py` | Agent-assisted implementation with explicit rules |
 | 2026-12-02 | D8 | Docker sandbox removed from the MVP; replaced by process-level safeguards. Docker only after the whole project is finished | Student request: avoid Docker setup risk, finish the project first |
 | 2026-12-02 | D10, D5, D7, D1, D3, D4 | 8-week plan replaced by a 2-week plan; scope reduced (AR5/AR7/AR8, hotspots, duplication, OSV, A3 to A5, B2, natural PRs, CodeReviewer, MCP, GitHub bot deferred) | Only 2 weeks available |
 | 2026-12-03 | D3 | D3 final: runtime LLM is local Ollama (`qwen2.5-coder:7b`, CPU), the same model for small and large roles; no API key | Offline reproducibility, zero API cost/rate limits on CPU laptop |
-| 2026-12-03 | D2, D3, D10 | D2 confirmed (LangGraph); D3 reaffirmed (local Ollama accepted); D10 updated (Verifier + A1 moved to MVP, live demo required, hard deadline 2026-12-14) | Professor answers to open questions |
+| 2026-12-03 | D2, D3, D10 | D2 confirmed (LangGraph); D3 reaffirmed (local Ollama accepted); D10 updated (Verifier + A1 moved to MVP, live demo required, hard deadline 2026-12-14) | Scope settled at the start of the project |
 | 2026-12-05 | D8, D10 | D8 revised: Docker restored strictly as an ephemeral analyser sandbox (`--network none`, read-only, non-root uid `10001`); host keeps ingestion, LangGraph, Ollama/LLM, Verifier, Synthesizer; `SANDBOX_MODE=docker\|none` | Stronger isolation for untrusted PR analysis without slowing down ingestion or LLM calls |
 | 2026-12-08 | D8, Invariants 1, 2, 4 | LLM steps run on the HOST only (container has no network); severities and verdicts stay code-owned; dependency explainer writes text only (`explanation`/`suggestion`, no PR title/desc); security triage may only DOWNGRADE (`false_positive -> info`), never upgrade, and never sees `SEC_secret` findings or PR title/description | Enforce security boundaries against indirect prompt injection and secret leakage while keeping severity decisions deterministic |
 | 2026-12-09 | D2, D5, D10, Invariant 4 | (1) Pipeline is a fixed LangGraph (`ingest -> plan -> dependency \| debt \| security in parallel -> join -> enrich -> verify -> synthesize`) with all LLM steps + synthesizer on HOST; (2) Verdict `request_changes` also triggers on `severity == "high"` in `AR6_bypass` or `SEC_sast` (never on `AR4_blast_radius` high due to SWE-bench noise), weights/thresholds as named constants tuned on DEV only; (3) `FinalReview.notices: list[str] = Field(default_factory=list)` added | Align verdict rule with injected regression types and propagate partial/budget/sandbox notices explicitly |

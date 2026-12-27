@@ -15,7 +15,7 @@ Cut from the cut-list on Dec 5 to accommodate Phase 1.5 and finish Phase 2 by De
 Deferred (listed as future work in the report): Debt LLM step, SWE-bench LLM steps, AR5, AR7, AR8 detectors, hotspots, duplication, OSV, LLM router, ablations A3–A5, baseline B2, natural-PR mining, CodeReviewer study, MCP, GitHub bot, JS/TS.
 
 ## Phase 1 — Foundations (Dec 2–3 — Done)
-- [x] DECISIONS.md reviewed; open questions sent to the professor (format, deadline, framework, demo, provider limits)
+- [x] DECISIONS.md reviewed; open questions settled (format, deadline, framework, demo, provider limits)
 - [x] LLM provider chosen (D3): small + large model, or a local model
 - [x] Repo skeleton: `pyproject.toml`, src layout, ruff, pytest, `.env.example`, `requirements.lock`
 - [x] `schemas.py` (spec section 4), `config.py`, `llm.py` with `call_json` + `FakeLLM`, `observability/trace.py`, budget guard

@@ -1,7 +1,6 @@
 # AGENTS.md — PR Review Orchestrator (always-on project context)
 
-You are helping a Master 2 student (Mohamed Assab, FSBM Casablanca) build a project for the module
-**AI Agentique** (Pr. Chemlal): an agent orchestrator that reviews a pull request and detects
+You are helping a Master 2 student (Mohamed Assab, FSBM Casablanca) build a project: an agent orchestrator that reviews a pull request and detects
 **architectural regressions**. The student must be able to explain and defend every line, so prefer
 simple, explicit, well-commented code over clever code. Reply in English. Comments and docstrings in English.
 

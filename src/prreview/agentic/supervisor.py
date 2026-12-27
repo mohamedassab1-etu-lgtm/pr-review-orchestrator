@@ -1,4 +1,4 @@
-"""The supervisor agent: plans the work, reviews it once, proposes the verdict (course ch. 5, star)."""
+"""The supervisor agent: plans the work, reviews it once, proposes the verdict."""
 
 from __future__ import annotations
 

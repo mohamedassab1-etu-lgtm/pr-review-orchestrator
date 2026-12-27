@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-MAX_TURNS = 5  # LLM answers per investigation, the final answer included (course ch. 3: max_turns)
+MAX_TURNS = 5  # LLM answers per investigation, the final answer included
 MAX_SEND_BACKS = 1  # the supervisor may ask for one more investigation, once
 MAX_LLM_CALLS = 28  # hard stop for a whole review
 AGENT_MAX_TOKENS = 200_000  # agents reread their notes at every turn, so they need more than the default

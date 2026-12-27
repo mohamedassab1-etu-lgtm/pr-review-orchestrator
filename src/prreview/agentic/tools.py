@@ -1,4 +1,4 @@
-"""The closed list of read-only tools an analyst may ask for (course ch. 3: tool use).
+"""The closed list of read-only tools an analyst may ask for.
 
 The LLM writes a tool name and arguments; this code checks them, runs the tool and returns text.
 No tool writes, executes or opens the network, so a hostile repository can at worst waste turns.

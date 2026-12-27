@@ -16,7 +16,7 @@ description: Python coding standards, project layout and style for the PR Review
   (node, status, seconds, tokens) via `observability/trace.py`.
 - Config: thresholds, budgets, model names live in `config.py` / YAML, never hard-coded in logic.
 - Tool functions exposed to LLM agents: typed signature + Google-style docstring (Args/Returns, with an example of
-  the expected format). The docstring is a technical prompt (course Ch.3). Keep tools few and coarse.
+  the expected format). The docstring is a technical prompt. Keep tools few and coarse.
 - Comments explain WHY, not what. The student must be able to defend each design choice: add a short
   "Design note" comment where a non-obvious choice is made, and link it to a decision (D#) or invariant.
 - Keep functions under ~40 lines and modules focused. Prefer clarity over cleverness.

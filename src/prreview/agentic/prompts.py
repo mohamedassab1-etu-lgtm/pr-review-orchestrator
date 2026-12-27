@@ -1,4 +1,4 @@
-"""System prompts of agent mode (one role per agent, course ch. 5: watertight contexts)."""
+"""System prompts of agent mode (one role per agent, separate contexts)."""
 
 from __future__ import annotations
 

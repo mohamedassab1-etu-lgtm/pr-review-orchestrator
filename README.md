@@ -6,8 +6,7 @@ plus security and technical-debt findings. Every finding carries machine-checkab
 and the impact score (0 to 100) are computed by code. By default, LLM agents investigate the PR and may
 adjust the result within limits that code enforces. Python repositories only.
 
-Master 2 AI Systems Engineering, FSBM (Universite Hassan II, Casablanca), module "IA Agentique",
-Pr. Chemlal. Author: Mohamed Assab.
+Master 2 Data Science, FSBM (Universite Hassan II, Casablanca). Author: Mohamed Assab.
 
 ![Review page: live pipeline and verdict](docs/screenshots/review-light.jpg)
 

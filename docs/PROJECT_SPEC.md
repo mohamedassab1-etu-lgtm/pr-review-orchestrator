@@ -26,7 +26,7 @@ API differs from a snippet below, trust the installed version and report the dif
 else is finished (decision D8, later revised: see the status block above). Parts of this spec marked *(deferred)* stay
 documented but must NOT be implemented in the 2-week plan.
 
-Legend (course Chapter 1): **red** = untrusted input, **slate** = LLM inference, **green** = deterministic code/tool.
+Legend: **red** = untrusted input, **slate** = LLM inference, **green** = deterministic code/tool.
 
 ---
 
@@ -35,7 +35,7 @@ Evaluate the impact of a pull request on the global architecture of a Python rep
 evidence-backed review with a verdict and an impact score.
 - **MVP (2 weeks):** CLI on local repos (`repo + base SHA + head SHA`), 3 analysts in parallel (Dependency: AR1, AR2,
   AR3, AR4, AR6; Debt: complexity delta + tests-touched; Security: Semgrep baseline + secrets), rule-based router,
-  Verifier with external evidence (Ch.2, ablation A1), synthesizer, formula-based score/verdict, mandatory evidence,
+  Verifier with external evidence (ablation A1), synthesizer, formula-based score/verdict, mandatory evidence,
   budgets, process-level safeguards (section 13), injection benchmark (AR1, AR2/AR6, AR3, SEC + controls, ~60–80
   examples) with baselines B0, B1, B3 and ablations A2 and A1.
 - **Target (if on schedule):** small SWE-bench false-positive/scale check (10–20 triples).
@@ -73,7 +73,7 @@ PR input (repo, base SHA, head SHA)            [red]
   -> Delivery (JSON + Markdown; GitHub comment behind HITL is stretch) [green]
 Cross-cutting: budget guard, JSONL trace, partial-result policy, LLM cache.
 ```
-Topology: supervisor-style star with parallel workers, then a linear tail (Ch.5). Not a mesh (cost, loops).
+Topology: supervisor-style star with parallel workers, then a linear tail. Not a mesh (cost, loops).
 Autonomy: low–semi. The graph is written by us; inside an analyst the LLM may call a few tools within `max_turns`.
 
 ## 4. Data contracts (`src/prreview/schemas.py`)
@@ -341,7 +341,7 @@ Skeletons & constraints:
 once; log tokens/latency; raise after retry so the node falls back to deterministic output.
 Model routing: small for explainers/triage/verifier, large for synthesizer; temperature 0.
 
-## 12. Verifier (Chapter 2 external evidence re-check) — required
+## 12. Verifier (external evidence re-check) — required
 Input: top 5 findings by risk among verifiable categories (`AR1_cycle`, `AR2_layer_violation`, `AR6_bypass`, `SEC_sast`,
 `DEBT_complexity`) sent to the ephemeral sandbox in a single call. Independent deterministic re-checks: Python stdlib
 `ast` + independent resolver for AR edges (present in head, absent in base); isolated single-rule/single-file Semgrep
