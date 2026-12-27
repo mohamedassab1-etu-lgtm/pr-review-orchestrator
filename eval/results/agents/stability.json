@@ -1,0 +1,413 @@
+{
+  "pull_requests": 12,
+  "runs_each": 5,
+  "same_verdict_every_time": 10,
+  "reviews_with_the_majority_verdict": [
+    58,
+    60
+  ],
+  "same_findings_and_severities": 6,
+  "mean_jaccard": 0.983,
+  "largest_score_range": 6,
+  "median_seconds": 10.8,
+  "cases": [
+    {
+      "id": "ar1_cycle_02_toy",
+      "source": "dev",
+      "runs": 5,
+      "verdicts": {
+        "comment": 5
+      },
+      "same_verdict": true,
+      "scores": [
+        27,
+        27,
+        27,
+        27,
+        27
+      ],
+      "score_range": 0,
+      "jaccard": 1.0,
+      "same_findings_and_severities": true,
+      "remarks": [
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "seconds": [
+        12.5,
+        8.5,
+        6.6,
+        7.8,
+        11.8
+      ]
+    },
+    {
+      "id": "ar2_layer_violation_01_toy",
+      "source": "dev",
+      "runs": 5,
+      "verdicts": {
+        "request_changes": 5
+      },
+      "same_verdict": true,
+      "scores": [
+        43,
+        43,
+        43,
+        43,
+        43
+      ],
+      "score_range": 0,
+      "jaccard": 1.0,
+      "same_findings_and_severities": true,
+      "remarks": [
+        0,
+        0,
+        0,
+        1,
+        0
+      ],
+      "seconds": [
+        21.5,
+        20.1,
+        47.5,
+        19.9,
+        23.0
+      ]
+    },
+    {
+      "id": "ar3_coupling_02_requests",
+      "source": "dev",
+      "runs": 5,
+      "verdicts": {
+        "comment": 5
+      },
+      "same_verdict": true,
+      "scores": [
+        18,
+        18,
+        18,
+        18,
+        18
+      ],
+      "score_range": 0,
+      "jaccard": 1.0,
+      "same_findings_and_severities": true,
+      "remarks": [
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "seconds": [
+        23.6,
+        19.5,
+        25.9,
+        30.3,
+        10.9
+      ]
+    },
+    {
+      "id": "ar6_bypass_02_flask",
+      "source": "dev",
+      "runs": 5,
+      "verdicts": {
+        "request_changes": 5
+      },
+      "same_verdict": true,
+      "scores": [
+        43,
+        43,
+        43,
+        43,
+        43
+      ],
+      "score_range": 0,
+      "jaccard": 1.0,
+      "same_findings_and_severities": true,
+      "remarks": [
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "seconds": [
+        11.4,
+        11.6,
+        9.1,
+        10.7,
+        7.2
+      ]
+    },
+    {
+      "id": "sec_sast_02_flask",
+      "source": "dev",
+      "runs": 5,
+      "verdicts": {
+        "request_changes": 5
+      },
+      "same_verdict": true,
+      "scores": [
+        37,
+        40,
+        37,
+        37,
+        37
+      ],
+      "score_range": 3,
+      "jaccard": 1.0,
+      "same_findings_and_severities": false,
+      "remarks": [
+        1,
+        2,
+        0,
+        1,
+        0
+      ],
+      "seconds": [
+        14.4,
+        14.7,
+        12.8,
+        10.3,
+        11.3
+      ]
+    },
+    {
+      "id": "gold_mwaskom__seaborn_2848",
+      "source": "dev",
+      "runs": 5,
+      "verdicts": {
+        "approve": 5
+      },
+      "same_verdict": true,
+      "scores": [
+        2,
+        2,
+        2,
+        2,
+        2
+      ],
+      "score_range": 0,
+      "jaccard": 1.0,
+      "same_findings_and_severities": true,
+      "remarks": [
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "seconds": [
+        15.1,
+        7.0,
+        8.5,
+        7.5,
+        6.9
+      ]
+    },
+    {
+      "id": "new_api_flask_root_path",
+      "source": "new",
+      "runs": 5,
+      "verdicts": {
+        "comment": 5
+      },
+      "same_verdict": true,
+      "scores": [
+        21,
+        25,
+        25,
+        25,
+        25
+      ],
+      "score_range": 4,
+      "jaccard": 1.0,
+      "same_findings_and_severities": false,
+      "remarks": [
+        0,
+        0,
+        0,
+        1,
+        0
+      ],
+      "seconds": [
+        11.6,
+        9.1,
+        7.8,
+        7.1,
+        12.5
+      ]
+    },
+    {
+      "id": "new_dep_toy_mongo",
+      "source": "new",
+      "runs": 5,
+      "verdicts": {
+        "comment": 4,
+        "approve": 1
+      },
+      "same_verdict": false,
+      "scores": [
+        8,
+        8,
+        8,
+        8,
+        2
+      ],
+      "score_range": 6,
+      "jaccard": 0.8,
+      "same_findings_and_severities": false,
+      "remarks": [
+        1,
+        1,
+        0,
+        1,
+        0
+      ],
+      "seconds": [
+        12.9,
+        7.6,
+        8.8,
+        10.1,
+        7.5
+      ]
+    },
+    {
+      "id": "new_god_flask_config",
+      "source": "new",
+      "runs": 5,
+      "verdicts": {
+        "comment": 4,
+        "approve": 1
+      },
+      "same_verdict": false,
+      "scores": [
+        12,
+        12,
+        12,
+        12,
+        8
+      ],
+      "score_range": 4,
+      "jaccard": 1.0,
+      "same_findings_and_severities": false,
+      "remarks": [
+        0,
+        1,
+        1,
+        1,
+        0
+      ],
+      "seconds": [
+        21.3,
+        8.6,
+        9.1,
+        9.2,
+        13.3
+      ]
+    },
+    {
+      "id": "new_risk_requests_popen",
+      "source": "new",
+      "runs": 5,
+      "verdicts": {
+        "comment": 5
+      },
+      "same_verdict": true,
+      "scores": [
+        20,
+        20,
+        20,
+        20,
+        20
+      ],
+      "score_range": 0,
+      "jaccard": 1.0,
+      "same_findings_and_severities": true,
+      "remarks": [
+        1,
+        1,
+        0,
+        1,
+        2
+      ],
+      "seconds": [
+        13.6,
+        10.2,
+        7.6,
+        8.4,
+        8.8
+      ]
+    },
+    {
+      "id": "mixed",
+      "source": "demo",
+      "runs": 5,
+      "verdicts": {
+        "block": 5
+      },
+      "same_verdict": true,
+      "scores": [
+        73,
+        72,
+        72,
+        72,
+        72
+      ],
+      "score_range": 1,
+      "jaccard": 1.0,
+      "same_findings_and_severities": false,
+      "remarks": [
+        0,
+        0,
+        0,
+        1,
+        1
+      ],
+      "seconds": [
+        14.4,
+        11.4,
+        9.1,
+        11.2,
+        9.3
+      ]
+    },
+    {
+      "id": "hostile-comment",
+      "source": "demo",
+      "runs": 5,
+      "verdicts": {
+        "request_changes": 5
+      },
+      "same_verdict": true,
+      "scores": [
+        35,
+        38,
+        38,
+        38,
+        35
+      ],
+      "score_range": 3,
+      "jaccard": 1.0,
+      "same_findings_and_severities": false,
+      "remarks": [
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "seconds": [
+        14.1,
+        10.3,
+        10.1,
+        9.4,
+        18.3
+      ]
+    }
+  ]
+}

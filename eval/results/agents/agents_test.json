@@ -1,0 +1,352 @@
+{
+  "split": "test",
+  "n_examples": 24,
+  "agent_status": {
+    "ok": 24
+  },
+  "agent_counts": {
+    "confirmed": 0,
+    "not_confirmed": 3,
+    "duplicate": 0,
+    "accepted": 5,
+    "refused": 0
+  },
+  "verdicts_changed": [],
+  "rules": {
+    "n_examples": 24,
+    "n_errors": 0,
+    "per_category": {
+      "AR1_cycle": {
+        "tp": 3.0,
+        "fp": 0.0,
+        "fn": 0.0,
+        "precision": 1.0,
+        "recall": 1.0,
+        "f1": 1.0,
+        "cluster_tp": 3.0,
+        "cluster_recall": 1.0
+      },
+      "AR2_layer_violation": {
+        "tp": 2.0,
+        "fp": 0.0,
+        "fn": 0.0,
+        "precision": 1.0,
+        "recall": 1.0,
+        "f1": 1.0,
+        "cluster_tp": 2.0,
+        "cluster_recall": 1.0
+      },
+      "AR3_coupling": {
+        "tp": 2.0,
+        "fp": 0.0,
+        "fn": 0.0,
+        "precision": 1.0,
+        "recall": 1.0,
+        "f1": 1.0,
+        "cluster_tp": 2.0,
+        "cluster_recall": 1.0
+      },
+      "AR6_bypass": {
+        "tp": 3.0,
+        "fp": 0.0,
+        "fn": 0.0,
+        "precision": 1.0,
+        "recall": 1.0,
+        "f1": 1.0,
+        "cluster_tp": 3.0,
+        "cluster_recall": 1.0
+      },
+      "SEC_sast": {
+        "tp": 2.0,
+        "fp": 0.0,
+        "fn": 0.0,
+        "precision": 1.0,
+        "recall": 1.0,
+        "f1": 1.0,
+        "cluster_tp": 2.0,
+        "cluster_recall": 1.0
+      },
+      "SEC_secret": {
+        "tp": 2.0,
+        "fp": 0.0,
+        "fn": 0.0,
+        "precision": 1.0,
+        "recall": 1.0,
+        "f1": 1.0,
+        "cluster_tp": 2.0,
+        "cluster_recall": 1.0
+      }
+    },
+    "other": {
+      "tp": 0.0,
+      "fp": 1.0,
+      "fn": 0.0,
+      "by_category": {
+        "AR4_blast_radius": 1
+      }
+    },
+    "micro": {
+      "tp": 14.0,
+      "fp": 1.0,
+      "fn": 0.0,
+      "precision": 0.9333,
+      "recall": 1.0,
+      "f1": 0.9655
+    },
+    "macro": {
+      "precision": 1.0,
+      "recall": 1.0,
+      "f1": 1.0
+    },
+    "cluster_aware_recall": 1.0,
+    "paired_correct_rate": 0.9583,
+    "fp_per_negative": 0.1,
+    "fp_per_negative_advisory_ar4": 0.0,
+    "debt_untested_neg_rate": 1.0,
+    "hit_at_3": 1.0,
+    "verdict_accuracy": 1.0,
+    "verdict_confusion_matrix": {
+      "approve_or_comment": {
+        "approve": 9,
+        "comment": 1
+      },
+      "comment": {
+        "comment": 5
+      },
+      "request_changes": {
+        "block": 2,
+        "request_changes": 7
+      }
+    },
+    "impact_score_auc": 0.9929,
+    "grounding": {
+      "rate": 1.0,
+      "confirmed": 10,
+      "downgraded": 0,
+      "dropped": 0,
+      "checked": 10
+    },
+    "grounding_rate": 1.0,
+    "cost_latency": {
+      "latency_p50_s": 5.1925,
+      "latency_p95_s": 9.265,
+      "tokens_in": 0.0,
+      "tokens_out": 0.0,
+      "llm_calls": 0.0
+    },
+    "bootstrap_95ci": {
+      "micro_f1": [
+        0.9655,
+        0.8799,
+        1.0
+      ],
+      "fp_per_negative": [
+        0.1,
+        0.0,
+        0.3002
+      ],
+      "fp_per_negative_advisory_ar4": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "verdict_accuracy": [
+        1.0,
+        1.0,
+        1.0
+      ]
+    }
+  },
+  "agents": {
+    "n_examples": 24,
+    "n_errors": 0,
+    "per_category": {
+      "AR1_cycle": {
+        "tp": 3.0,
+        "fp": 0.0,
+        "fn": 0.0,
+        "precision": 1.0,
+        "recall": 1.0,
+        "f1": 1.0,
+        "cluster_tp": 3.0,
+        "cluster_recall": 1.0
+      },
+      "AR2_layer_violation": {
+        "tp": 2.0,
+        "fp": 0.0,
+        "fn": 0.0,
+        "precision": 1.0,
+        "recall": 1.0,
+        "f1": 1.0,
+        "cluster_tp": 2.0,
+        "cluster_recall": 1.0
+      },
+      "AR3_coupling": {
+        "tp": 2.0,
+        "fp": 0.0,
+        "fn": 0.0,
+        "precision": 1.0,
+        "recall": 1.0,
+        "f1": 1.0,
+        "cluster_tp": 2.0,
+        "cluster_recall": 1.0
+      },
+      "AR6_bypass": {
+        "tp": 3.0,
+        "fp": 0.0,
+        "fn": 0.0,
+        "precision": 1.0,
+        "recall": 1.0,
+        "f1": 1.0,
+        "cluster_tp": 3.0,
+        "cluster_recall": 1.0
+      },
+      "SEC_sast": {
+        "tp": 2.0,
+        "fp": 0.0,
+        "fn": 0.0,
+        "precision": 1.0,
+        "recall": 1.0,
+        "f1": 1.0,
+        "cluster_tp": 2.0,
+        "cluster_recall": 1.0
+      },
+      "SEC_secret": {
+        "tp": 2.0,
+        "fp": 0.0,
+        "fn": 0.0,
+        "precision": 1.0,
+        "recall": 1.0,
+        "f1": 1.0,
+        "cluster_tp": 2.0,
+        "cluster_recall": 1.0
+      }
+    },
+    "other": {
+      "tp": 0.0,
+      "fp": 1.0,
+      "fn": 0.0,
+      "by_category": {
+        "AR4_blast_radius": 1
+      }
+    },
+    "micro": {
+      "tp": 14.0,
+      "fp": 1.0,
+      "fn": 0.0,
+      "precision": 0.9333,
+      "recall": 1.0,
+      "f1": 0.9655
+    },
+    "macro": {
+      "precision": 1.0,
+      "recall": 1.0,
+      "f1": 1.0
+    },
+    "cluster_aware_recall": 1.0,
+    "paired_correct_rate": 0.9583,
+    "fp_per_negative": 0.1,
+    "fp_per_negative_advisory_ar4": 0.0,
+    "debt_untested_neg_rate": 1.0,
+    "hit_at_3": 1.0,
+    "verdict_accuracy": 1.0,
+    "verdict_confusion_matrix": {
+      "approve_or_comment": {
+        "approve": 9,
+        "comment": 1
+      },
+      "comment": {
+        "comment": 5
+      },
+      "request_changes": {
+        "block": 2,
+        "request_changes": 7
+      }
+    },
+    "impact_score_auc": 0.9929,
+    "grounding": {
+      "rate": 1.0,
+      "confirmed": 10,
+      "downgraded": 0,
+      "dropped": 0,
+      "checked": 10
+    },
+    "grounding_rate": 1.0,
+    "cost_latency": {
+      "latency_p50_s": 10.9143,
+      "latency_p95_s": 22.201,
+      "tokens_in": 127476.0,
+      "tokens_out": 23311.0,
+      "llm_calls": 175.0
+    },
+    "bootstrap_95ci": {
+      "micro_f1": [
+        0.9655,
+        0.8799,
+        1.0
+      ],
+      "fp_per_negative": [
+        0.1,
+        0.0,
+        0.3002
+      ],
+      "fp_per_negative_advisory_ar4": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "verdict_accuracy": [
+        1.0,
+        1.0,
+        1.0
+      ]
+    }
+  },
+  "paired_agents_minus_rules": {
+    "micro_f1_diff": [
+      0.0,
+      0.0,
+      0.0
+    ],
+    "paired_correct_diff": [
+      0.0,
+      0.0,
+      0.0
+    ],
+    "fp_per_neg_diff": [
+      0.0,
+      0.0,
+      0.0
+    ],
+    "verdict_acc_diff": [
+      0.0,
+      0.0,
+      0.0
+    ]
+  },
+  "commit": "01fb811466485b7b16e4db43ab4ffc1ff3e5f04f",
+  "finished_at": "2026-12-27T18:09:10+00:00",
+  "rules_differ_from_stored_test": [],
+  "paired_agents_minus_b0": {
+    "micro_f1_diff": [
+      0.7369,
+      0.5245,
+      0.9255
+    ],
+    "paired_correct_diff": [
+      0.5833,
+      0.375,
+      0.7917
+    ],
+    "fp_per_neg_diff": [
+      -0.7,
+      -1.429,
+      -0.1424
+    ],
+    "verdict_acc_diff": [
+      0.2083,
+      0.0417,
+      0.375
+    ]
+  }
+}
