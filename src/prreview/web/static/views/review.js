@@ -83,11 +83,9 @@ export function render(root, params) {
     if (!sel) {
       selSummary.textContent = "Nothing selected yet.";
     } else {
-      selSummary.append(
-        h("span", { text: "Selected: " }),
-        h("strong", { text: sel.label }),
-        sel.base ? h("span", { class: "mono", text: `  ${shortSha(sel.base)}..${shortSha(sel.head)}` }) : null,
-      );
+      // Native append() would print a null child as the text "null", so add the SHA range only when present.
+      selSummary.append(h("span", { text: "Selected: " }), h("strong", { text: sel.label }));
+      if (sel.base) selSummary.append(h("span", { class: "mono", text: `  ${shortSha(sel.base)}..${shortSha(sel.head)}` }));
     }
     const isReplay = sel?.source === "replay";
     runBtn.textContent = isReplay ? "Play replay" : "Run review";
@@ -345,7 +343,7 @@ export function render(root, params) {
     const el = h("label", { class: "check", for: `opt-${key}` }, input, h("span", { class: "check-text" }, h("span", { text: label }), sub ? h("small", { text: sub }) : null));
     return { input, el };
   }
-  const optLlm = checkbox("llm", "Use the local LLM", "Ollama, qwen2.5-coder:7b, on the CPU");
+  const optLlm = checkbox("llm", "Use the LLM", "writes the texts; never decides the verdict");
   const optExplain = checkbox("explain", "Explain findings", "plain-language explanation per finding");
   const optTriage = checkbox("triage", "Security triage", "can only downgrade a finding, never add one");
   const optSynth = checkbox("synthesize", "Write the summary", "rephrases the verified findings");
@@ -511,7 +509,7 @@ export function render(root, params) {
     };
     beginRun(`Pipeline · ${sel.label}`, "live");
     runState.textContent = "Submitting…";
-    const modelCold = opts.llm && !(state.status?.ollama?.loaded_models || []).length;
+    const modelCold = opts.llm && state.status?.gemini?.status !== "green" && !(state.status?.ollama?.loaded_models || []).length;
     hint.textContent = "The first LLM call loads the model into memory; this can take about 2 minutes on this laptop.";
     hint.classList.toggle("hidden", !modelCold);
     let meta;

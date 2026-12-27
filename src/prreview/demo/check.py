@@ -41,10 +41,24 @@ def _loaded_names(ollama: dict[str, Any]) -> list[str]:
 def _service_items(status: dict[str, Any], model: str) -> list[CheckItem]:
     docker = status.get("docker") or {}
     ollama = status.get("ollama") or {}
+    gemini = status.get("gemini")  # present only when LLM_PROVIDER=gemini
     mem = status.get("memory") or {}
     avail = mem.get("available_mb")
     warm = model in _loaded_names(ollama)
+    gemini_items = (
+        [
+            CheckItem(
+                "Gemini API",
+                bool(gemini.get("reachable")),
+                f"{gemini.get('model')}: {gemini.get('detail')}",
+                "Check the internet connection and GEMINI_API_KEY in .env (the local model takes over).",
+            )
+        ]
+        if gemini
+        else []
+    )
     return [
+        *gemini_items,
         CheckItem(
             "Docker daemon",
             bool(docker.get("reachable")),
@@ -65,8 +79,8 @@ def _service_items(status: dict[str, Any], model: str) -> list[CheckItem]:
         ),
         CheckItem(
             "Model warm",
-            warm,
-            f"{model} {'loaded' if warm else 'not loaded'}",
+            warm or bool(gemini and gemini.get("reachable")),
+            f"{model} {'loaded' if warm else 'not loaded'}{' (fallback only)' if gemini else ''}",
             f'curl -s localhost:11434/api/generate -d \'{{"model":"{model}","keep_alive":"2h"}}\'',
         ),
         CheckItem(

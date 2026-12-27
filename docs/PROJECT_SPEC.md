@@ -10,7 +10,7 @@ API differs from a snippet below, trust the installed version and report the dif
 >   the host. The sentence "no Docker until everything else is finished" below is outdated.
 > - **The Verifier is deterministic** (no LLM critic): `ast`, single-rule Semgrep and radon re-checks in the sandbox
 >   (section 12). A1 (`--no-verify`) measured no detection change; a stress test measured its grounding value.
-> - **One local model for every role:** `qwen2.5-coder:7b` on Ollama (CPU), not a small/large pair (D3).
+> - **One local model for every role:** `qwen2.5-coder:7b` on Ollama (CPU), not a small/large pair (D3; since 2026-12-27 it is the fallback of Gemini and the evaluation model).
 > - **Thresholds are fixed named constants**, not calibrated per repository; the single DEV tuning change is the AR4
 >   `p90` gate (decision log, Dec 10). `k` and the category weights were left unchanged.
 > - **Taxonomy:** AR1, AR2, AR3, AR4, AR6 and SEC/DEBT are built; AR5, AR7, AR8, OSV, hotspots and duplication are

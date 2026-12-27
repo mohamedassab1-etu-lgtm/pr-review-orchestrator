@@ -16,7 +16,8 @@ from pydantic import ValidationError
 
 from prreview.config import SandboxMode, load_settings
 from prreview.graph import ReviewOptions, run_review
-from prreview.llm import LLMCache, OllamaLLM
+from prreview.llm import LLM, LLMCache, OllamaLLM
+from prreview.llm_providers.router import LLMRoute, add_route_notices, build_route
 from prreview.llm_steps.explain import explain_dependency_findings
 from prreview.llm_steps.triage import triage_security_findings
 from prreview.nodes.ingest import (
@@ -157,6 +158,7 @@ def _run_agent_cli(
 ) -> None:
     _configure_stderr_logging()
     pr: PRContext | None = None
+    route: LLMRoute | None = None
     try:
         settings = load_settings()
         if mode is not None:
@@ -179,13 +181,16 @@ def _run_agent_cli(
 
         # Host-side optional LLM enrichment runs after sandboxed analysis (and before cleanup).
         if (explain and agent_name == "dependency") or (triage and agent_name == "security"):
-            llm = OllamaLLM.from_settings(settings, use_large=False)
+            route = build_route(settings)
+            llm: LLM = route.small if route else OllamaLLM.from_settings(settings, use_large=False)
             budget = BudgetGuard(settings.max_tokens_per_pr, float(settings.run_timeout_s))
-            cache = LLMCache(settings.llm_cache_dir)
+            cache = route.cache if route else LLMCache(settings.llm_cache_dir)
             if explain and agent_name == "dependency":
                 report = explain_dependency_findings(report, llm, budget=budget, cache=cache)
             elif triage and agent_name == "security":
                 report = triage_security_findings(report, pr, llm, budget=budget, cache=cache)
+            for line in route.notices() if route else []:
+                logger.info("%s", line)
 
         logger.info(
             "%s analysis status=%s findings=%d",
@@ -198,6 +203,8 @@ def _run_agent_cli(
         typer.echo(_format_single_line_error(exc), err=True)
         raise typer.Exit(code=1) from None
     finally:
+        if route is not None:
+            route.close()
         if cleanup and pr is not None:
             try:
                 cleanup_worktrees(repo, [Path(pr.base_dir), Path(pr.head_dir)])
@@ -385,6 +392,7 @@ def review(
 ) -> None:
     """Run the full PR review LangGraph workflow and write final.json, report.md, and trace.jsonl."""
     _configure_stderr_logging()
+    route: LLMRoute | None = None
     try:
         settings = load_settings()
         typed_mode: SandboxMode | None = None
@@ -410,7 +418,20 @@ def review(
             cleanup=cleanup,
             workdir=workdir,
         )
-        final = run_review(repo, base, head, options=opts, settings=settings)
+        # Gemini with local fallback when LLM_PROVIDER=gemini; None keeps the Ollama-only default.
+        route = build_route(settings) if opts.use_llm else None
+        final = run_review(
+            repo,
+            base,
+            head,
+            options=opts,
+            settings=settings,
+            llm_small=route.small if route else None,
+            llm_large=route.large if route else None,
+            cache=route.cache if route else None,
+        )
+        if route is not None:
+            final = add_route_notices(final, route.notices(), effective_out)
         logger.info(
             "Review complete verdict=%s impact=%d findings=%d out=%s",
             final.verdict,
@@ -426,6 +447,9 @@ def review(
     except (IngestError, SandboxError, ValidationError, ValueError, OSError, RuntimeError) as exc:
         typer.echo(_format_single_line_error(exc), err=True)
         raise typer.Exit(code=1) from None
+    finally:
+        if route is not None:
+            route.close()
 
 
 @app.command()

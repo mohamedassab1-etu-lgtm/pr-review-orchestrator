@@ -22,7 +22,7 @@ const CONTAINER_FLAGS = [
 const HOST_SIDE = [
   "Git ingestion (worktrees for base and head), with path checks and size caps.",
   "The LangGraph orchestration, merge, scoring and verdict.",
-  "All LLM calls (local Ollama) and the Markdown report.",
+  "All LLM calls (Gemini API, or local Ollama as fallback) and the Markdown report.",
   "Code from the analysed repository is parsed, never imported, installed or executed.",
 ];
 
@@ -81,7 +81,7 @@ function pipelineDiagram() {
     "div",
     { class: "about-diagram" },
     svg,
-    h("p", { class: "small muted", text: "Dashed boxes may call the local LLM; it only writes text and can only downgrade a security finding. Everything else is deterministic code." }),
+    h("p", { class: "small muted", text: "Dashed boxes may call the LLM; it only writes text and can only downgrade a security finding. Everything else is deterministic code." }),
   );
 }
 
@@ -159,7 +159,7 @@ export function render(root) {
       h("dt", { text: "Default sandbox" }),
       h("dd", { class: "mono", text: st.sandbox_mode }),
       h("dt", { text: "Models" }),
-      h("dd", { class: "mono", text: st.ollama?.configured_small || "?" }),
+      h("dd", { class: "mono", text: st.gemini ? `${st.gemini.model} (fallback: ${st.ollama?.configured_small || "?"})` : st.ollama?.configured_small || "?" }),
     );
   });
 }

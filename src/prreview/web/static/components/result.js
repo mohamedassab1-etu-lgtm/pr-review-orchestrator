@@ -23,6 +23,9 @@ function analystLine(analysts) {
   );
 }
 
+/** Plain information, not a warning: shown next to the run options, not in the notice box. */
+const LLM_USED = "LLM used: ";
+
 /** Order notices so the ones that change how to read the report come first. */
 function sortNotices(notices) {
   const weight = (n) => (/^NOT SANDBOXED/i.test(n) ? 0 : /fail|budget|error|partial/i.test(n) ? 1 : 2);
@@ -30,7 +33,8 @@ function sortNotices(notices) {
 }
 
 function noticesBox(notices) {
-  if (!notices?.length) return null;
+  notices = (notices || []).filter((n) => !n.startsWith(LLM_USED));
+  if (!notices.length) return null;
   return h(
     "div",
     { class: "result-block" },
@@ -76,6 +80,7 @@ export function resultPanel({ final, stages, params, fileStem = "review", loadMa
   const findings = final.findings || [];
   const graph = dependencyGraph(findings);
   const opt = params?.options || {};
+  const llmUsed = (final.notices || []).find((n) => n.startsWith(LLM_USED));
   const meta = h(
     "div",
     { class: "result-meta" },
@@ -85,6 +90,7 @@ export function resultPanel({ final, stages, params, fileStem = "review", loadMa
     params?.options
       ? h("span", {}, h("span", { class: "label", text: "Options" }), `sandbox ${opt.mode || "default"} · LLM ${opt.llm ? "on" : "off"} · verify ${opt.verify ? "on" : "off"}`)
       : null,
+    llmUsed ? h("span", {}, h("span", { class: "label", text: "Model" }), llmUsed.slice(LLM_USED.length)) : null,
   );
 
   const mdButton = h("button", { class: "btn", type: "button", text: "Download Markdown" });

@@ -26,6 +26,9 @@ class Settings:
     llm_num_ctx: int = 4096
     llm_timeout_s: int = 300
     llm_cache_dir: Path = Path(".cache/llm")
+    gemini_api_key: str = field(default="", repr=False)
+    gemini_model: str = "gemini-3.5-flash-lite"
+    gemini_timeout_s: int = 30
     max_tokens_per_pr: int = 40000
     max_files_per_agent: int = 200
     tool_timeout_s: int = 120
@@ -83,6 +86,13 @@ def _parse_sandbox_mode(raw: str | None) -> SandboxMode:
     return cast(SandboxMode, mode)
 
 
+def _parse_provider(raw: str | None) -> str:
+    provider = _parse_str(raw, "ollama").lower()
+    if provider not in ("ollama", "gemini"):
+        raise ValueError(f"LLM_PROVIDER must be 'ollama' or 'gemini', got {raw!r}")
+    return provider
+
+
 def load_settings(
     env_file: Path | str | None = Path(".env"),
     environ: Mapping[str, str] | None = None,
@@ -113,7 +123,7 @@ def load_settings(
         merged[key] = val
 
     return Settings(
-        llm_provider=_parse_str(merged.get("LLM_PROVIDER"), "ollama"),
+        llm_provider=_parse_provider(merged.get("LLM_PROVIDER")),
         llm_base_url=_parse_str(merged.get("LLM_BASE_URL"), "http://localhost:11434"),
         llm_model_small=_parse_str(merged.get("LLM_MODEL_SMALL"), "qwen2.5-coder:7b"),
         llm_model_large=_parse_str(merged.get("LLM_MODEL_LARGE"), "qwen2.5-coder:7b"),
@@ -121,6 +131,9 @@ def load_settings(
         llm_num_ctx=_parse_positive_int(merged.get("LLM_NUM_CTX"), "LLM_NUM_CTX", 4096),
         llm_timeout_s=_parse_positive_int(merged.get("LLM_TIMEOUT_S"), "LLM_TIMEOUT_S", 300),
         llm_cache_dir=_parse_path(merged.get("LLM_CACHE_DIR"), ".cache/llm"),
+        gemini_api_key=(merged.get("GEMINI_API_KEY") or "").strip(),
+        gemini_model=_parse_str(merged.get("GEMINI_MODEL"), "gemini-3.5-flash-lite"),
+        gemini_timeout_s=_parse_positive_int(merged.get("GEMINI_TIMEOUT_S"), "GEMINI_TIMEOUT_S", 30),
         max_tokens_per_pr=_parse_positive_int(merged.get("MAX_TOKENS_PER_PR"), "MAX_TOKENS_PER_PR", 40000),
         max_files_per_agent=_parse_positive_int(
             merged.get("MAX_FILES_PER_AGENT"), "MAX_FILES_PER_AGENT", 200

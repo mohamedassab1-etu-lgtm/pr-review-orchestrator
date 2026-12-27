@@ -251,6 +251,8 @@ def collect_runtime_secrets(settings: Settings) -> list[str]:
     secrets_list: list[str] = []
     if settings.github_token:
         secrets_list.append(settings.github_token)
+    if settings.gemini_api_key:
+        secrets_list.append(settings.gemini_api_key)
     for key, val in os.environ.items():
         if val and len(val) >= 6 and _SECRET_ENV_RE.search(key):
             secrets_list.append(val)

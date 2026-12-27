@@ -13,21 +13,25 @@ from typing import Any
 import httpx
 
 from prreview.config import Settings
+from prreview.llm_providers.gemini import GEMINI_BASE_URL, describe_http_error
 
 DEFAULT_STATUS_CACHE_TTL_S = 5.0
 MIN_AVAILABLE_RAM_MB = 3072
 _SUBCHECK_TIMEOUT_S = 2.0
+_GEMINI_CHECK_TIMEOUT_S = 5.0  # over the internet, so slower than the local checks
 
 _cache_lock = threading.Lock()
-_cached_key: tuple[str, str, str, str, str] | None = None
+_cached_key: tuple[str, str, str, str, str, str] | None = None
 _cached_at: float = 0.0
 _cached_payload: dict[str, Any] | None = None
+_gemini_cached: tuple[tuple[str, str], float, dict[str, Any]] | None = None
 
 
 def reset_status_cache() -> None:
     """Clear the cached status payload (mainly for tests)."""
-    global _cached_key, _cached_at, _cached_payload
+    global _cached_key, _cached_at, _cached_payload, _gemini_cached
     with _cache_lock:
+        _gemini_cached = None
         _cached_key = None
         _cached_at = 0.0
         _cached_payload = None
@@ -184,6 +188,41 @@ def _check_ollama(base_url: str, configured_small: str, configured_large: str) -
     }
 
 
+def _check_gemini(settings: Settings) -> dict[str, Any]:
+    """Check key and network by reading the model description (free: no generation, no quota used).
+
+    A problem is only amber: the local model answers instead. The result is kept for 60 s because the
+    page asks for the status every 15 s.
+    """
+    global _gemini_cached
+    key = (settings.gemini_api_key, settings.gemini_model)
+    now = time.monotonic()
+    if _gemini_cached is not None and _gemini_cached[0] == key and now - _gemini_cached[1] < 60.0:
+        return dict(_gemini_cached[2])
+    reachable = False
+    if not settings.gemini_api_key:
+        detail = "GEMINI_API_KEY is empty"
+    else:
+        try:
+            with httpx.Client(timeout=_GEMINI_CHECK_TIMEOUT_S) as client:
+                resp = client.get(
+                    f"{GEMINI_BASE_URL}/models/{settings.gemini_model}",
+                    headers={"x-goog-api-key": settings.gemini_api_key},
+                )
+            reachable = resp.status_code == 200
+            detail = "key accepted, model available" if reachable else describe_http_error(resp)
+        except (httpx.HTTPError, OSError, UnicodeEncodeError):
+            detail = "cannot reach the Gemini API"
+    result = {
+        "status": "green" if reachable else "amber",
+        "reachable": reachable,
+        "model": settings.gemini_model,
+        "detail": detail if reachable else f"{detail}; reviews use the local model",
+    }
+    _gemini_cached = (key, now, result)
+    return dict(result)
+
+
 def _check_git(repo_root: Path) -> dict[str, Any]:
     env = _minimal_subprocess_env()
     commit: str | None = None
@@ -242,6 +281,7 @@ def get_system_status(
         settings.sandbox_image,
         settings.llm_base_url,
         settings.llm_model_small,
+        settings.llm_provider,
     )
     now = time.monotonic()
     with _cache_lock:
@@ -276,6 +316,9 @@ def get_system_status(
         "github_token_configured": bool(settings.github_token),
         "checked_at": time.time(),
     }
+
+    if settings.llm_provider == "gemini":
+        payload["gemini"] = _check_gemini(settings)
 
     with _cache_lock:
         _cached_key = key

@@ -109,6 +109,11 @@ optional extra), docs. If a frozen file seems to need a change: STOP and ask the
 
 ## 7. Current state (update at every /end-session)
 
+- Dec 27: Gemini first, local Qwen as automatic fallback (`src/prreview/llm_providers/`, D3). `eval/` still uses
+  Qwen only. If Ollama is off, `local_server.py` starts it for
+  the review. Tests force `LLM_PROVIDER=ollama` in `tests/conftest.py`. Any change in `src/` makes the sandbox
+  image stale: run `prreview sandbox build`. The report still describes a local-only model.
+
 - HEAD is `3ca1023` (Phase 7c committed and pushed on Dec 12). Phase 7 is complete. Tags `dev-freeze`,
   `test-results-final`. The freeze diff (section 4 paths since `dev-freeze`) was empty at handoff.
 - 7c built `src/prreview/demo/` (7 demo scenarios on the toy repo, `prreview demo prepare` / `demo check`,

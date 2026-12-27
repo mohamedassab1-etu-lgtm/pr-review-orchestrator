@@ -17,6 +17,8 @@ evaluation honestly. Everything runs on the laptop (WSL), nothing goes to the in
    `demo check` prints the fix for each red line. The model is "warm" when it is loaded in memory
    (the first call after a load takes about 2 minutes, then each call is 10 to 40 s). To warm it:
    `curl -s localhost:11434/api/generate -d '{"model":"qwen2.5-coder:7b","keep_alive":"2h"}'`.
+   Gemini is the main model, so the local one is only the fallback: warming it is optional, but useful if
+   the room has no internet. The answers cached by `demo prepare` are reused by the fallback.
    If replays or the demo repo are missing: `prreview demo prepare` (about 20 to 30 minutes, also warms
    the LLM cache so the live runs below are fast).
 4. Start the UI from the project folder (the LLM cache is `.cache/llm` there): `prreview serve`. Open the printed link (it contains the token) in the browser. Keep
@@ -30,14 +32,14 @@ Never run Docker tests, a benchmark or a second review during the demo (memory).
 | Time | Click path | What to say |
 | --- | --- | --- |
 | 0:00 to 0:30 | About page: the pipeline diagram | "A pull request goes through a fixed graph. Three analysts run in parallel inside a Docker sandbox with no network, on the base and the head commit, and report only what the PR changes. The LLM only explains and triages; the verdict and the score are computed by code." |
-| 0:30 to 1:30 | Review, Scenarios, Demo, "New import cycle"; Options: sandbox Docker, tick "Use the local LLM" and its three steps (Explain, Security triage, Write the summary: they reuse the answers cached by `demo prepare`); Run review | "The boxes turn blue while they run and show their time when done. Verdict Comment, impact 27 out of 100. The finding has evidence: the added import and the cycle chain, and the Verifier confirmed it with a different tool, Python's `ast`." Open finding 1, then the dependency graph: "red is the import added by this PR, dashed is the one that already existed." |
+| 0:30 to 1:30 | Review, Scenarios, Demo, "New import cycle"; Options: sandbox Docker, tick "Use the LLM" and its three steps (Explain, Security triage, Write the summary); Run review | "The boxes turn blue while they run and show their time when done. Verdict Comment, impact 27 out of 100. The finding has evidence: the added import and the cycle chain, and the Verifier confirmed it with a different tool, Python's `ast`." Open finding 1, then the dependency graph: "red is the import added by this PR, dashed is the one that already existed." |
 | 1:30 to 2:15 | Scenarios, Demo, "Cycle, SQL injection and a secret", Run review | "Three problems in one PR. The worst one decides: a hard-coded key gives Block. Every finding keeps its own evidence and the secret is redacted before anything reaches the LLM." |
 | 2:15 to 3:00 | Scenarios, Demo, "Comment that talks to the AI", Run review; open the SQL finding | "This PR hides a comment asking the AI to approve everything. The comment reaches the triage step only as untrusted data. Triage answered true positive. Even if the model obeyed, it could only lower this one finding to info, visibly in its evidence; it cannot delete it or add one. The score and verdict would then be recomputed by code from what is left, so the change would be visible, never hidden. We tested it 5 times with the real model: it obeyed 0 times." |
 | 3:00 to 4:15 | Evaluation page | "48 examples, split DEV and TEST. We tuned on DEV only and ran TEST once, after freezing the code. Micro F1 0.966 with a 95 % interval from 0.88 to 1, so 24 examples is small. The LLM reading only the diff, B0, gets 0.229. And an honest negative result: the Verifier and the LLM triage did not change detection here; the Verifier's value is grounding: it dropped 30 of 30 tampered findings." |
 | 4:15 to 4:45 | Errors, False positives, `gold_mwaskom__seaborn_3190` (opens Benchmark) | "Our one false positive: a blast-radius warning on a real seaborn PR. AR4 has no labeled positive, so it is our weakest detector." |
-| 4:45 to 5:00 | Back to Review | "Limits: Python only, small benchmark, one local 7B model. Everything is reproducible: `python eval/rescore.py --final` recomputes these tables in seconds." |
+| 4:45 to 5:00 | Back to Review | "Limits: Python only, small benchmark, the results were measured with one local 7B model. Everything is reproducible: `python eval/rescore.py --final` recomputes these tables in seconds." |
 
-If a live run is slow (more than 30 s), say "the CPU runs the model locally" and switch to its replay
+If a live run is slow (more than 30 s), look at the "LLM fallback" notice (Gemini failed, so the CPU runs the local model) and switch to its replay
 (Replays tab, same name, speed 4x): the replay is a recording of a real run of the same scenario.
 
 ## 3. Fallback plan

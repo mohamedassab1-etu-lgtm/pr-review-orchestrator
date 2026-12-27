@@ -3,7 +3,7 @@
 An agent orchestrator that reviews a pull request and reports the **architectural regressions** it
 introduces: new import cycles, layer violations and layer bypasses, coupling jumps, blast-radius growth,
 plus security and technical-debt findings. Every finding carries machine-checkable evidence. The verdict
-and the impact score (0 to 100) are computed by code, never by the LLM; a local LLM only explains and
+and the impact score (0 to 100) are computed by code, never by the LLM; an LLM only explains and
 triages. Python repositories only.
 
 Master 2 AI Systems Engineering, FSBM (Universite Hassan II, Casablanca), module "IA Agentique",
@@ -53,8 +53,10 @@ flowchart LR
 - **Delta only:** every analyser runs on the base and the head commit; only what the PR introduces counts.
 - **Deterministic first:** cycles, layer rules (`architecture.yaml`, read from the base commit), coupling,
   blast radius, complexity and Semgrep matches are computed by code.
-- **LLM second:** a local `qwen2.5-coder:7b` (Ollama, CPU) writes explanations and the summary, and
-  triages security findings. Triage can only lower a severity, never raise one or add a finding.
+- **LLM second:** Gemini (`gemini-3.5-flash-lite`) writes explanations and the summary, and triages
+  security findings. If it fails (quota, network, key, server), a local `qwen2.5-coder:7b` (Ollama, CPU)
+  takes over for the rest of the review, and the report says so. If Ollama is off, the review starts it
+  and stops it at the end (loading the model then takes a few minutes). Triage can only lower a severity, never raise one or add a finding.
 - **Verifier:** each finding is re-checked with a different tool (stdlib `ast`, a single Semgrep rule,
   radon). A claim that does not hold is downgraded or dropped.
 - **Partial results beat crashes:** a failing analyst yields a partial report with a notice.
@@ -80,8 +82,9 @@ writes `final.json`, `report.md` and `trace.jsonl` under `reports/<first 12 char
 - Ingest only (prints the validated PR context as JSON):
   `prreview ingest --repo /tmp/toy-repo/repo --base <sha> --head <sha>` (add `--cleanup` to remove
   the worktrees afterwards).
-- Full mode needs Docker for the sandbox (`prreview sandbox build` once) and Ollama with
-  `qwen2.5-coder:7b`. Without them use `--mode none` (the report then says NOT SANDBOXED) and `--no-llm`.
+- Full mode needs Docker for the sandbox (`prreview sandbox build` once) and an LLM: `GEMINI_API_KEY` in
+  `.env`, and Ollama with `qwen2.5-coder:7b` as fallback (`LLM_PROVIDER=ollama` uses only the local
+  model and sends no code to Google). Without them use `--mode none` (the report then says NOT SANDBOXED) and `--no-llm`.
 - Settings come from environment variables or `.env` (copy `.env.example`); see `docs/SETUP.md`.
 
 ## Web UI and demo kit
@@ -223,7 +226,8 @@ is ever posted to GitHub.
   ones. Real gold PRs are only 8, and only as negatives (no labeled regression).
 - **Construct validity:** the injection generator and the detectors were written by the same person;
   ground truth comes from the generator (not the detectors), but shared assumptions are possible.
-- **One model, one machine:** `qwen2.5-coder:7b` on a CPU; a larger model may change the LLM-based numbers
+- **One model, one machine:** all results were measured with `qwen2.5-coder:7b` on a CPU, not
+  with Gemini; a larger model may change the LLM-based numbers
   (B0, triage, prose).
 - **TEST ran with `--mode none`** for speed; the Docker sandbox was validated by separate Docker tests.
 - Python only; AR4 has no labeled positives and is the main source of false positives.
@@ -233,6 +237,7 @@ is ever posted to GitHub.
 ```
 src/prreview/
   agents/          dependency, debt and security analysts (deterministic)
+  llm_providers/   Gemini client and automatic fallback to the local model
   llm_steps/       explainer and security triage (LLM, bounded, validated)
   nodes/, graph.py LangGraph nodes and the fixed workflow
   synthesis/       merge, scoring, verdict, Markdown report

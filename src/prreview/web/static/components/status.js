@@ -41,7 +41,9 @@ const RANK = { green: 0, amber: 1, red: 2 };
 export function overall(status) {
   if (!status) return "red";
   const mem = status.memory?.status === "unknown" ? "amber" : status.memory?.status;
-  const parts = [status.docker?.status, status.ollama?.status, mem];
+  // With Gemini as the main model, a stopped Ollama only removes the fallback: amber, not red.
+  const ollama = status.gemini?.status === "green" && status.ollama?.status === "red" ? "amber" : status.ollama?.status;
+  const parts = [status.docker?.status, status.gemini?.status || "green", ollama, mem];
   return parts.reduce((worst, cur) => ((RANK[cur] ?? 2) > (RANK[worst] ?? 0) ? cur : worst), "green");
 }
 
@@ -70,7 +72,8 @@ function popoverRows(st) {
       "Sandbox image",
       `${d.image || "prreview-sandbox"}: ${d.image_present ? "present" : "missing (build it with prreview sandbox build)"}`,
     ),
-    row(o.status, "Ollama", `${o.detail || ""}. Model: ${o.configured_small || "?"}; loaded: ${loaded}`),
+    st.gemini ? row(st.gemini.status, "Gemini", `${st.gemini.detail}. Model: ${st.gemini.model}`) : null,
+    row(o.status, st.gemini ? "Ollama (fallback)" : "Ollama", `${o.detail || ""}. Model: ${o.configured_small || "?"}; loaded: ${loaded}`),
     row(
       m.status === "unknown" ? "amber" : m.status,
       "Memory",
@@ -78,7 +81,7 @@ function popoverRows(st) {
         ? `${(m.available_mb / 1024).toFixed(1)} GB free of ${(m.total_mb / 1024).toFixed(1)} GB (LLM or Docker runs need ${(m.min_required_mb / 1024).toFixed(1)} GB)`
         : "Free memory could not be read (/proc/meminfo).",
     ),
-  ];
+  ].filter(Boolean);
 }
 
 export function mountStatusPill(slot) {
