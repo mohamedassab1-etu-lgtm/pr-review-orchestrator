@@ -8,7 +8,7 @@ adjust the result within limits that code enforces. Python repositories only.
 
 Master 2 Data Science, FSBM (Universite Hassan II, Casablanca). Author: Mohamed Assab.
 
-![Review page: live pipeline and verdict](docs/screenshots/review-light.jpg)
+![Verdict page: the pipeline as lines, the verdict Block and an impact of 73 out of 100](docs/screenshots/review-verdict.jpg)
 
 ## Contents
 
@@ -123,10 +123,14 @@ watch the pipeline run; read the verdict, findings with evidence, dependency gra
 (the TEST results with intervals), **Benchmark** (the 48 labeled examples and each configuration's
 outcome), **About** (pipeline, invariants, security model). No external network request, no build step.
 
+The site opens in the dark theme; the button at the top right switches to the light one. The review
+pictures show the `mixed` demo scenario.
+
 | | |
 | --- | --- |
-| ![Result](docs/screenshots/review-result-light.jpg) | ![Evaluation](docs/screenshots/evaluation-dark.jpg) |
-| ![Benchmark](docs/screenshots/benchmark-dark.jpg) | ![About](docs/screenshots/about-light.jpg) |
+| ![Start of the Review page](docs/screenshots/review-start.jpg)<br/>Review: start page | ![Findings ranked by risk](docs/screenshots/review-findings.jpg)<br/>Review: findings ranked by risk |
+| ![What the agents decided, light theme](docs/screenshots/review-agents-light.jpg)<br/>Review: what the agents decided (light theme) | ![Evaluation page](docs/screenshots/evaluation.jpg)<br/>Evaluation: results on TEST |
+| ![Benchmark page](docs/screenshots/benchmark.jpg)<br/>Benchmark: the 48 labeled examples | ![About page](docs/screenshots/about.jpg)<br/>About: how the pipeline works |
 
 Demo scenarios (`demo/*` branches of a repo built under `PRREVIEW_WORKDIR/demo/scenarios`):
 

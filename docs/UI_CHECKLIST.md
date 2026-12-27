@@ -2,8 +2,8 @@
 
 Manual checks for the web UI. Do them in Chrome, Edge or Brave on Windows; the server runs in WSL.
 Take a screenshot at each step marked [shot] and save it in `docs/screenshots/` (about 1100 to 1400 px wide).
-Six reference screenshots from the 2026-12-12 check are already there (review, result, evaluation,
-benchmark, about; light and dark).
+Seven reference screenshots of the current design (2026-12-27) are already there (four of the review,
+then evaluation, benchmark and about; one in the light theme).
 
 After editing a static file, reload with Ctrl+Shift+R: the browser may keep the old file in its cache.
 
