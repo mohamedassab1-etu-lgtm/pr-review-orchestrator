@@ -11,6 +11,7 @@ const PATHS = {
   block: ["M8 1.8a6.2 6.2 0 1 0 0 12.4A6.2 6.2 0 0 0 8 1.8z", "M3.6 3.6l8.8 8.8"],
   warning: ["M8 2.5l6 10.5H2z", "M8 6.5v3", "M8 11.2v.3"],
   dash: ["M4 8h8"],
+  chevron: ["M6 4l4 4-4 4"],
   clock: ["M8 2a6 6 0 1 0 0 12A6 6 0 0 0 8 2z", "M8 5v3.3l2.2 1.4"],
   skip: ["M4 4l5 4-5 4z", "M11.5 4v8"],
   sun: [
@@ -25,7 +26,7 @@ export function icon(name, label) {
     viewBox: "0 0 16 16",
     fill: "none",
     stroke: "currentColor",
-    "stroke-width": "1.6",
+    "stroke-width": "1.5",
     "stroke-linecap": "round",
     "stroke-linejoin": "round",
     focusable: "false",
@@ -36,5 +37,5 @@ export function icon(name, label) {
   } else {
     props["aria-hidden"] = "true";
   }
-  return s("svg", props, ...(PATHS[name] || PATHS.dash).map((d) => s("path", { d })));
+  return s("svg", props, ...(PATHS[name] || PATHS.dash).map((d) => s("path", { d, pathLength: "1" })));
 }

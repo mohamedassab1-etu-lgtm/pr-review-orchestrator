@@ -2,7 +2,9 @@
 
 import { apiGetCached } from "../api.js";
 import { h, clear } from "../components/dom.js";
-import { bar } from "../components/costs.js";
+import { scrollMode } from "../components/motion.js";
+import { opening, risingLines } from "../components/page.js";
+import { createWave } from "../components/wave.js";
 import { verdictChip } from "../components/verdict.js";
 import { CONFIGS, categoryLabel, categoryCode, shortSha } from "../components/format.js";
 
@@ -18,11 +20,46 @@ function countBy(items, keyFn) {
   return [...m.entries()].sort((a, b) => b[1] - a[1] || String(a[0]).localeCompare(String(b[0])));
 }
 
-function facetBars(title, entries, labelOf) {
-  const max = Math.max(1, ...entries.map((e) => e[1]));
-  const grid = h("div", { class: "hbars" });
-  for (const [k, n] of entries) grid.append(h("span", { class: "h-label", text: labelOf(k) }), bar(n / max), h("span", { class: "h-val", text: String(n) }));
-  return h("div", {}, h("h3", { text: title }), grid);
+/**
+ * The whole benchmark in one picture: one line per example, regressions strong, clean examples faint.
+ * Pointing at a line names it and a click opens it. This is a shortcut for the mouse; the table below
+ * is the keyboard and screen-reader route.
+ */
+function benchmarkWave(items, intro, onPick) {
+  const rank = (x) => (x.kind === "gold_pr" ? 1 : x.kind.startsWith("ctrl_") ? 2 : 0);
+  const order = [...items].sort((a, b) => rank(a) - rank(b) || a.kind.localeCompare(b.kind) || a.id.localeCompare(b.id));
+  const wave = createWave({ count: order.length, data: true });
+  const regressions = order.flatMap((x, i) => (x.category ? [i] : []));
+  wave.set({ strong: regressions });
+  const idle = `${window.matchMedia("(hover: none)").matches ? "Tap" : "Point at"} a line to see which example it is`;
+  const name = h("p", { class: "pointed", text: idle });
+  const el = opening({
+    wave: wave.el,
+    cls: "bench-opening",
+    left: [h("p", { class: "stage-kicker" }, h("strong", { text: "Benchmark" }), h("span", { text: "Bright lines contain a regression; faint lines must stay clean" })), risingLines("h1", "stage-title", [`${items.length} pull requests,`, h("em", { text: "each with a known answer" })])],
+    right: [name, h("p", { class: "muted", text: intro })],
+  });
+  let selected = -1;
+  let hovered = -1;
+  el.addEventListener("pointermove", (e) => {
+    hovered = wave.nearest(e);
+    el.classList.toggle("pointing", hovered >= 0);
+    wave.set({ picked: hovered >= 0 ? hovered : selected });
+    const ex = order[hovered >= 0 ? hovered : selected];
+    name.textContent = ex ? `${ex.id}, ${categoryLabel(ex.kind).replace(/^Control: /, "control, ")}` : idle;
+  });
+  el.addEventListener("pointerleave", () => wave.set({ picked: selected }));
+  el.addEventListener("click", (e) => {
+    hovered = wave.nearest(e);
+    if (hovered >= 0) onPick(order[hovered].id);
+  });
+  return {
+    el,
+    mark(id) {
+      selected = order.findIndex((x) => x.id === id);
+      wave.set({ picked: selected });
+    },
+  };
 }
 
 /** Outcome of one example in one evaluation run, from that run's error dump. */
@@ -39,20 +76,8 @@ function outcome(example, detail) {
 }
 
 export function render(root, params) {
-  const body = h("div", {}, h("p", { class: "muted", text: "Loading the manifest…" }));
-  root.append(
-    h(
-      "div",
-      { class: "page-head" },
-      h(
-        "div",
-        {},
-        h("h1", { text: "Benchmark" }),
-        h("p", { text: "The frozen benchmark manifest. Each label says how the example was created, so it does not depend on our detectors." }),
-      ),
-    ),
-    body,
-  );
+  const body = h("div", {}, h("p", { class: "muted page-message", text: "Loading the manifest…" }));
+  root.append(body);
 
   Promise.all([apiGetCached("/eval/manifest?page_size=100"), apiGetCached("/scenarios").catch(() => ({ manifest: [] }))])
     .then(([manifest, scenarios]) => draw(manifest, scenarios))
@@ -63,15 +88,11 @@ export function render(root, params) {
     const avail = new Map((scenarios.manifest || []).map((x) => [x.id, x.available]));
     clear(body);
     const bySplit = countBy(items, (x) => x.split).map(([k, n]) => `${n} ${k.toUpperCase()}`).join(" and ");
-    body.append(
-      h("p", { class: "lede", text: `${items.length} examples: ${bySplit}, split with seed ${manifest.seed}.` }),
-      h(
-        "div",
-        { class: "facet-bars" },
-        facetBars("By type", countBy(items, (x) => x.kind), (k) => (k === "gold_pr" ? categoryLabel(k) : `${categoryCode(k)} · ${categoryLabel(k).replace(/^Control: /, "")}`)),
-        facetBars("By host repository", countBy(items, (x) => x.host_repo), (k) => k),
-      ),
-    );
+    const hosts = countBy(items, (x) => x.host_repo).map(([k, n]) => `${k} ${n}`).join(", ");
+    const map = benchmarkWave(items, `${bySplit}, split with seed ${manifest.seed}. Hosts: ${hosts}. Each label says how the example was created, so it does not depend on our detectors.`, (id) => {
+      select(id);
+      detail.scrollIntoView({ behavior: scrollMode(), block: "center" });
+    });
 
     const search = h("input", { type: "search", placeholder: "Search id or file", "aria-label": "Search examples" });
     const mk = (label, values, labelOf) => h("select", { "aria-label": label }, h("option", { value: "", text: `All ${label.toLowerCase()}` }), ...values.map((v) => h("option", { value: v, text: labelOf(v) })));
@@ -80,7 +101,7 @@ export function render(root, params) {
     const hostSel = mk("Hosts", manifest.facets?.hosts || [], (v) => v);
     const count = h("span", { class: "small muted" });
     const tbody = h("tbody");
-    const detail = h("aside", { class: "detail panel", "aria-label": "Example detail" }, h("div", { class: "empty" }, h("strong", { text: "No example selected" }), "Choose a row to see its label and how each configuration did."));
+    const detail = h("aside", { class: "detail", "aria-label": "Example detail" }, h("div", { class: "empty" }, h("strong", { text: "No example selected" }), "Choose a row to see its label and how each configuration did."));
     let selectedId = null;
 
     function fillTable() {
@@ -119,6 +140,7 @@ export function render(root, params) {
 
     function select(id) {
       selectedId = id;
+      map.mark(id);
       for (const tr of tbody.querySelectorAll("tr[data-id]")) tr.setAttribute("aria-selected", String(tr.dataset.id === id));
       const ex = items.find((x) => x.id === id);
       if (ex) showDetail(ex);
@@ -136,7 +158,7 @@ export function render(root, params) {
         runBtn.title = "The host clone or the injected branch is missing on this machine";
       }
       clear(detail).append(
-        h("div", { class: "panel-head" }, h("h2", { class: "mono", text: ex.id })),
+        h("div", { class: "detail-head" }, h("h2", { class: "mono", text: ex.id })),
         h(
           "dl",
           { class: "kv" },
@@ -155,7 +177,7 @@ export function render(root, params) {
         ),
         h(
           "div",
-          { class: "panel-body flush" },
+          { class: "detail-table" },
           h(
             "table",
             { class: "data" },
@@ -166,12 +188,12 @@ export function render(root, params) {
         ),
         h(
           "div",
-          { class: "panel-body" },
+          { class: "detail-run" },
           h("div", { class: "btn-row" }, runBtn, h("span", { class: "small muted", text: available ? "Opens Review with this example selected." : "Not available on this machine." })),
         ),
       );
       for (const c of CONFIGS) {
-        const cell = h("td", { class: "outcome clean", text: "…" });
+        const cell = h("td", { class: "outcome clean", text: "loading" });
         outcomes.append(h("tr", {}, h("td", { text: `${c.short} · ${c.label}` }), cell));
         apiGetCached(`/eval/runs/${c.key}_${ex.split}`)
           .then((d) => {
@@ -187,6 +209,7 @@ export function render(root, params) {
 
     for (const el of [search, kindSel, splitSel, hostSel]) el.addEventListener("input", fillTable);
     body.append(
+      map.el,
       h(
         "div",
         { class: "explorer-layout" },

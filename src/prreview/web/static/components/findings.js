@@ -2,6 +2,8 @@
 // Each finding expands to explanation, suggestion, a readable evidence view and the raw JSON.
 
 import { h } from "./dom.js";
+import { icon } from "./icons.js";
+import { reveal, stagger } from "./motion.js";
 import { categoryLabel, categoryCode, SEVERITY_ORDER, fmtNum } from "./format.js";
 
 const EVIDENCE_TITLES = {
@@ -108,24 +110,29 @@ function evidenceOf(f, kind) {
   return (f.evidence || []).find((e) => e.kind === kind);
 }
 
+/** Quiet line of text with a small icon: what a later step said about the finding. */
+function mark(name, cls, text) {
+  return h("span", { class: ["mark", cls] }, icon(name), h("span", { text }));
+}
+
 function badges(f) {
   const out = [];
   const verify = evidenceOf(f, "recheck");
   if (verify) {
     const st = verify.data?.status;
     const text = st === "confirmed" ? "verifier: confirmed" : st === "inconclusive" ? "verifier: downgraded" : `verifier: ${st}`;
-    out.push(h("span", { class: ["tag", st === "confirmed" ? "ok" : "warn"], text }));
+    out.push(mark(st === "confirmed" ? "check" : "warning", st === "confirmed" ? "ok" : "warn", text));
   }
   const triage = evidenceOf(f, "triage_verdict");
   if (triage) {
     const v = triage.data?.verdict;
-    out.push(h("span", { class: ["tag", v === "false_positive" ? "warn" : ""], text: `LLM triage: ${v}` }));
+    out.push(mark("comment", v === "false_positive" ? "warn" : "", `LLM triage: ${v}`));
   }
   const cluster = evidenceOf(f, "cluster");
   if (cluster && Array.isArray(cluster.data?.members)) {
-    out.push(h("span", { class: "tag", text: `cluster of ${cluster.data.members.length}` }));
+    out.push(mark("dash", "", `cluster of ${cluster.data.members.length}`));
   }
-  if (f.introduced_by_pr === false) out.push(h("span", { class: "tag solid", text: "pre-existing (not scored)" }));
+  if (f.introduced_by_pr === false) out.push(mark("clock", "", "pre-existing, not scored"));
   return out;
 }
 
@@ -165,6 +172,7 @@ function findingItem(f, rank, opts) {
       h(
         "summary",
         {},
+        h("span", { class: "f-open", "aria-hidden": "true" }, icon("chevron")),
         h("span", { class: "rank", text: String(rank).padStart(2, "0") }),
         h("span", { class: ["sev", f.severity], text: f.severity }),
         h("span", { class: "f-title", text: f.title }),
@@ -198,6 +206,9 @@ export function findingsList(findings, opts) {
   const catSel = select("Categories", categories, (v) => `${categoryCode(v)} · ${categoryLabel(v)}`);
   const shown = h("span", { class: "label" });
   const list = h("ol", { class: "findings" }, ...findings.map((f, i) => findingItem(f, i + 1, opts)));
+
+  stagger(list.children);
+  reveal(list);
 
   function applyFilter() {
     let n = 0;

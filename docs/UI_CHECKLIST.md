@@ -21,8 +21,8 @@ Open that exact URL.
 
 ## 1. Header
 
-- Left: "PR Review Orchestrator", with "architectural regression review" below it.
-- Navigation: Review, Evaluation, Benchmark, About; the current page is underlined.
+- Left: "PR Review Orchestrator".
+- Navigation: Review, Evaluation, Benchmark, About; the current page is bright, the others are grey.
 - Status pill: a coloured dot and the text "System ready", "Check system" or "System problem".
   Click it: the popover lists Docker, the sandbox image, Ollama (with the loaded model) and memory.
   Press Escape: it closes and the focus returns to the pill.
@@ -30,21 +30,23 @@ Open that exact URL.
 
 ## 2. Review: a tools-only run on `regress/ar1-cycle` [shot light] [shot dark]
 
-1. Left, tab "Scenarios", group "Regressions": click "New import cycle"
+1. Click "Choose a pull request", tab "Scenarios", group "Regressions": click "New import cycle"
    (branch `regress/ar1-cycle`, chip "expects Comment").
-   Below the tabs: "Selected: regress/ar1-cycle  7dff276fa..bf9b74ff2".
-2. Options: click "Tools only (fast)". Expected: "Verifier" on; "Use the local LLM" off; Explain,
+   The row turns white. Bottom bar: "Selected: regress/ar1-cycle  7dff276fa..bf9b74ff2".
+2. Bottom bar, "Options": click "Tools only". Expected: "Verifier" on; "Use the LLM" off; Explain,
    Security triage and Write the summary greyed out.
 3. Sandbox: choose "None (host)" (or "Docker sandbox" if the status pill is green and the image is
    present). With Docker selected and the image missing, an amber "Docker is not ready" box explains why.
 4. Click "Run review".
-   - The pipeline boxes turn from dashed "waiting" to "running" (blue outline) and then "done" with a
-     duration, shown with a small check icon under the name. The three analysts run side by side.
-     The page scrolls to the pipeline. The timer counts up.
+   - The page goes back to the top and the wave takes the shape of the pipeline: one trunk, three bundles
+     for the three analysts, one trunk again. Each stage goes from "waiting" to "running" to a duration
+     with a small check; the light moves along the lines. The timer counts up.
    - With a screen reader, each finished stage is announced.
 5. After 5 to 15 seconds:
-   - A verdict banner "Comment" with a speech-bubble icon, an amber left edge and the text "Mergeable,
-     but the findings below deserve a look first." The gauge shows 27 out of 100.
+   - The word "Comment" very large on the wave, the text "Mergeable, but the findings below deserve a
+     look first." and the score 27, "impact out of 100". One line of the wave is red (one finding of
+     medium severity or above). "Block" and "Request changes" are written in red. "Read the 2 findings"
+     goes to the details.
    - "Read before trusting this report" (amber) lists "NOT SANDBOXED: ..." first when the sandbox
      is None, then the Verifier line.
    - Findings: 1 is "medium · New dependency cycle involving myapp.services.orders ->
@@ -53,11 +55,11 @@ Open that exact URL.
    - Click finding 1: explanation, the evidence "Dependency cycle" with the cycle
      `notifications → orders → notifications`, the verifier re-check, and "Raw evidence JSON" (closed).
    - Dependency graph: two module boxes side by side; the red curved arrow on top orders → notifications is the import added by
-     the PR; the dashed blue arrow below is the existing import. Hover a box: the full module name.
+     the PR; the thin white arrow below is the existing import. Hover a box: the full module name.
    - Cost: elapsed time, 0 LLM calls, 0 tokens, a bar per stage (security is the longest).
 6. Buttons: "Download JSON" and "Download Markdown" save files; "Copy as PR comment" shows "Copied"
-   (paste it in a text editor to check); "Print / PDF" opens the print dialog with no header or left
-   column and every finding expanded. [shot of the print preview]
+   (paste it in a text editor to check); "Print / PDF" opens the print dialog on white paper, with no
+   header and no list, and every finding expanded. [shot of the print preview]
 7. Filters: choose severity "medium": "1 of 2 shown".
 
 ## 3. Review: other sources
@@ -67,20 +69,21 @@ Open that exact URL.
 - "Scenarios" tab: a "Demo" group comes first with the seven `demo/*` scenarios once
   `prreview demo prepare` has run (otherwise only the toy groups).
 - "Replays" tab: ten recorded runs after `prreview demo prepare` ("No recorded runs yet" before). Choose
-  one, choose 1x / 4x / Instant above the pipeline, click "Play replay". The banner says "REPLAY of a recorded
+  one, choose 1x / 4x / Instant in the bottom bar, click "Play replay". The line above the verdict says "Replay of a recorded
   run". "Download Markdown" is disabled (not recorded).
 - "Custom" tab: type `abc` as base, then click "Use this PR": a red message under the field. A
   relative path is refused the same way.
 - Cancel: start a run with the LLM on, then click "Cancel" during the run: the state says
-  "Cancelled" and the running boxes show "cancelled".
+  "Cancelled" and the running stages show "cancelled".
 
 ## 4. Evaluation [shot light] [shot dark]
 
 - The switch "TEST (reported)" / "DEV (used for tuning)", with one sentence explaining the split.
-- TEST headline: micro F1 0.966, 95% CI [0.880, 1.000]; precision 0.933, recall 1.000; next to it
-  macro F1 1.000, false positives per clean PR 0.10, verdict accuracy 1.000, AUC 0.993.
+- First screen: micro F1 0.966, 95% CI [0.880, 1.000]; precision 0.933, recall 1.000. Behind it, 24 lines,
+  one per example; one is red (the example with a false alarm). Below:
+   macro F1 1.000, false positives per clean PR 0.10, verdict accuracy 1.000, AUC 0.993.
 - Configuration table: B1, A1, A2 and B3 identical; B0 micro F1 0.229.
-- "How to read this page" box: statements (a) to (g), including the cache note for B3.
+- "How to read this page": statements (a) to (g), including the cache note for B3.
 - Per-type table: six types at F1 1.000, plus the "Other" row: "false positives: AR4 ×1".
 - Paired differences: three intervals at 0, and B3 − B0 at +0.737 with its interval right of zero.
 - Verifier stress test: 30 tampered, 30 dropped, 0 wrongly confirmed, 30 kept without the Verifier.
@@ -89,7 +92,8 @@ Open that exact URL.
 
 ## 5. Benchmark [shot]
 
-- Line "48 examples: 24 DEV and 24 TEST"; bars by type and by host.
+- First screen: 48 lines, one per example ("24 DEV and 24 TEST"). Point at a line: its name appears. Click
+  it: the page goes to that example.
 - Type in the search box `seaborn`: the table filters.
 - Click a row: on the right, its label (file, edge, layers, expected minimum verdict) and its outcome in
   each configuration (TP, FN, FP or clean). "Run live" opens Review with this example selected.
@@ -100,7 +104,7 @@ Open that exact URL.
 
 ## 6. About [shot]
 
-- The pipeline drawing, with the Docker sandbox and LLM steps marked; the 7 invariants; the container
+- The wave with the nine stages; the text says which run in the Docker sandbox and which may call the LLM; the 7 invariants; the container
   flags; what stays on the host; the web protections; the data used; the deferred list; version, commit
   and tags.
 
@@ -110,7 +114,7 @@ Open that exact URL.
 - Tabs on Review: the left and right arrow keys move between Scenarios, Benchmark, Replays and Custom.
 - Make the window 360 px wide (DevTools device toolbar): there is no horizontal page scroll; the
   columns stack. [shot mobile]
-- Windows setting "Show animations" off (reduced motion): the running box does not pulse.
+- Windows setting "Show animations" off (reduced motion): the wave stands still and nothing slides.
 
 ## 8. Security spot checks
 

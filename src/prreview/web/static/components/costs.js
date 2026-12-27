@@ -1,6 +1,7 @@
 // Cost strip: totals from final.cost plus seconds per pipeline stage (from the trace).
 
 import { h } from "./dom.js";
+import { reveal, stagger } from "./motion.js";
 import { fmtInt, fmtSeconds } from "./format.js";
 
 export function bar(fraction, extraClass = "") {
@@ -30,12 +31,14 @@ export function costStrip(cost, stages) {
       h("span", { class: "h-val", text: fmtSeconds(st.seconds) }),
     );
   }
+  stagger(rows.querySelectorAll(".bar-fill"), 9);
+  reveal(rows);
   const anyTokens = timed.some((st) => st.tokensIn || st.tokensOut);
   return h(
     "div",
     {},
     totals,
     rows,
-    anyTokens ? h("p", { class: "small muted", text: "Blue bars are stages that called the LLM." }) : null,
+    anyTokens ? h("p", { class: "small muted", text: "Bright bars are stages that called the LLM." }) : null,
   );
 }

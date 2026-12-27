@@ -1,14 +1,18 @@
-// Review page: choose a PR, choose options, run the pipeline live (SSE) or play a recorded replay.
+// Review page. One stage fills the first screen and has three states: the question, the running pipeline,
+// the verdict. The wave behind it stays the same drawing throughout. Results and the PR list follow below.
 
 import { apiGet, apiPost, apiText, streamRunEvents } from "../api.js";
 import { h, clear, announce } from "../components/dom.js";
 import { icon } from "../components/icons.js";
 import { createPipeline } from "../components/pipeline.js";
 import { resultPanel } from "../components/result.js";
-import { verdictChip } from "../components/verdict.js";
+import { verdictBanner, verdictChip } from "../components/verdict.js";
+import { createWave, STAGE_X } from "../components/wave.js";
+import { risingLines } from "../components/page.js";
+import { reveal, scrollMode, stagger } from "../components/motion.js";
 import { scenarioText } from "../components/scenario-text.js";
 import { getStatus, onStatus } from "../components/status.js";
-import { categoryLabel, fmtClock, shortSha, fmtSeconds } from "../components/format.js";
+import { categoryLabel, fmtClock, shortSha, fmtSeconds, plural } from "../components/format.js";
 
 const SHA_RE = /^[0-9a-fA-F]{7,40}$/;
 const SPEEDS = [
@@ -16,6 +20,12 @@ const SPEEDS = [
   { key: "4", label: "4x", factor: 4 },
   { key: "instant", label: "Instant", factor: Infinity },
 ];
+
+/** Day a replay was recorded, e.g. "12 Dec 2026", or "" when it was not stored. */
+function recordedOn(meta) {
+  const d = new Date(meta?.recorded_on || meta?.recorded_at || meta?.created_at || NaN);
+  return Number.isNaN(d.getTime()) ? "" : d.toLocaleDateString("en-GB", { dateStyle: "medium" });
+}
 
 export function render(root, params) {
   const state = {
@@ -34,54 +44,63 @@ export function render(root, params) {
   };
   const disposers = [];
 
-  // ---------- Layout ----------
-  const pipeline = createPipeline();
-  const runTitle = h("h2", { text: "Pipeline" });
-  const runState = h("span", { class: "run-state", text: "Choose a PR on the left, then run it." });
+  // ---------- Stage ----------
+  const wave = createWave({ count: 120 });
+  const pipeline = createPipeline((lit) => wave.set({ lit }));
+  const stageText = h("div", { class: "stage-text" });
+  const stage = h("section", { class: "opening stage", "aria-label": "Review" }, wave.el, pipeline.el, stageText);
+  wave.follow(stage);
+  const runState = h("span", { class: "run-state" });
   const elapsed = h("span", { class: "elapsed", "aria-label": "Elapsed time", text: "0:00" });
   const speedBox = h("div", { class: "replay-controls hidden" });
   const hint = h("p", { class: "pipeline-hint hidden" });
   const resultSlot = h("div");
   const errorSlot = h("div");
-
-  const left = h("div", { class: "review-left" });
-  const right = h(
-    "div",
-    {},
-    h(
-      "section",
-      { class: "panel", "aria-label": "Live pipeline" },
-      h("div", { class: "panel-head run-head" }, runTitle, elapsed, runState, speedBox),
-      pipeline.el,
-      hint,
-    ),
-    errorSlot,
-    resultSlot,
-  );
-  root.append(
-    h(
-      "div",
-      { class: "page-head" },
-      h(
-        "div",
-        {},
-        h("h1", { text: "Review a pull request" }),
-        h("p", { text: "The pipeline compares the base and head commits. Verdict and impact score are computed by code; the LLM only explains and triages." }),
-      ),
-    ),
-    h("div", { class: "review-layout" }, left, right),
-  );
-
-  // ---------- Selection summary + run bar ----------
-  const selSummary = h("div", { class: "selection-summary", "aria-live": "polite", text: "Nothing selected yet." });
+  const selSummary = h("div", { class: "selection-summary", "aria-live": "polite", text: "Nothing selected yet" });
   const runBtn = h("button", { class: "btn primary large", type: "button", text: "Run review", disabled: true });
   const cancelBtn = h("button", { class: "btn large", type: "button", text: "Cancel", disabled: true });
+  const goTo = (el) => el.scrollIntoView({ behavior: scrollMode(), block: "start" });
+  const chooseBtn = (text, primary) => h("button", { class: ["btn large", primary ? "primary" : ""], type: "button", text, on: { click: () => goTo(chooser) } });
+  const demoBtn = h("button", { class: "btn large", type: "button", text: "Play a recorded run", disabled: true });
 
+  function stageIdle() {
+    stage.dataset.state = "idle";
+    wave.set({ shape: "free", lit: [1, 1, 1], rough: 0, red: [47] });
+    clear(stageText).append(
+      risingLines("h1", "stage-title", ["What did this", h("span", {}, "pull request ", h("em", { text: "break?" }))]),
+      h(
+        "div",
+        { class: "stage-foot" },
+        h("div", { class: "btn-row" }, chooseBtn("Choose a pull request", true), demoBtn),
+        h("p", { class: "stage-note", text: "Three analysts compare the code before and after. When the change adds a problem, a line turns red." }),
+      ),
+    );
+  }
+
+  function stageRun(title, kicker) {
+    stage.dataset.state = "run";
+    wave.set({ shape: "pipe", dark: true, rough: 0, red: [] });
+    clear(stageText).append(
+      h("p", { class: "stage-kicker" }, h("strong", { text: kicker }), runState),
+      risingLines("h1", "run-title", [title]),
+      hint,
+      errorSlot,
+      h("div", { class: "stage-foot" }, h("div", { class: "btn-row" }, cancelBtn), elapsed),
+    );
+  }
+
+  /** After a cancelled or failed run the stage keeps the pipeline as it stopped, and offers a way on. */
+  function stageStopped() {
+    stage.dataset.state = "stopped";
+    cancelBtn.replaceWith(chooseBtn("Choose another pull request", true));
+  }
+
+  // ---------- Selection and run bar ----------
   function setSelection(sel) {
     state.selection = sel;
     clear(selSummary);
     if (!sel) {
-      selSummary.textContent = "Nothing selected yet.";
+      selSummary.textContent = "Nothing selected yet";
     } else {
       // Native append() would print a null child as the text "null", so add the SHA range only when present.
       selSummary.append(h("span", { text: "Selected: " }), h("strong", { text: sel.label }));
@@ -89,9 +108,10 @@ export function render(root, params) {
     }
     const isReplay = sel?.source === "replay";
     runBtn.textContent = isReplay ? "Play replay" : "Run review";
-    optionsPanel.classList.toggle("hidden", isReplay);
+    if (isReplay) openOptions(false);
     replayNote.classList.toggle("hidden", !isReplay);
     speedBox.classList.toggle("hidden", !isReplay);
+    optionsBtn.classList.toggle("hidden", isReplay);
     updateRunButtons();
   }
 
@@ -135,15 +155,6 @@ export function render(root, params) {
     }
   }
 
-  const choicePanel = h(
-    "section",
-    { class: "panel", "aria-label": "Choose a PR" },
-    h("div", { class: "panel-head" }, h("h2", { text: "Choose a PR" })),
-    tablist,
-    ...Object.values(tabPanels),
-    selSummary,
-  );
-
   // A group of choice buttons where exactly one can be pressed.
   const allChoices = [];
   function choiceButton({ title, story, meta, aside, disabled, disabledReason, onPick }) {
@@ -181,7 +192,7 @@ export function render(root, params) {
     ].filter((g) => g.items.length);
     const list = h("ul", { class: "choice-list" });
     for (const g of groups) {
-      list.append(h("li", { class: "list-group-label", text: g.label }));
+      list.append(h("li", { class: "list-group-label" }, h("h3", { text: g.label })));
       for (const sc of g.items) {
         const text = sc.title ? { title: sc.experimental ? `${sc.title} (experimental)` : sc.title, story: sc.story } : scenarioText(sc.id);
         const btn = choiceButton({
@@ -191,13 +202,14 @@ export function render(root, params) {
           aside: verdictChip(sc.expected_verdict, "expects "),
           disabled: !sc.available,
           disabledReason: "Branch not found in the demo repository",
-          onPick: () => setSelection({ source: "scenario", id: sc.id, label: sc.branch, repo: sc.repo, base: sc.base_sha, head: sc.head_sha, config: sc.arch_config }),
+          onPick: () => setSelection({ source: "scenario", id: sc.id, label: sc.branch, repo: sc.repo, base: sc.base_sha, head: sc.head_sha, config: sc.arch_config, title: text.title }),
         });
         btn.dataset.scenario = sc.id;
         list.append(h("li", {}, btn));
       }
     }
-    panel.append(list);
+    panel.append(reveal(list));
+    stagger(list.children, 8);
   }
 
   // ----- Benchmark -----
@@ -217,7 +229,7 @@ export function render(root, params) {
           aside: ex.label_summary?.expected_min_verdict ? verdictChip(ex.label_summary.expected_min_verdict, ex.label_summary.expected_min_verdict === "approve_or_comment" ? "" : "≥ ") : null,
           disabled: !ex.available,
           disabledReason: "The host clone or the injected branch is missing on this machine",
-          onPick: () => setSelection({ source: "benchmark", id: ex.id, label: ex.id, repo: ex.repo, base: ex.base_sha, head: ex.head_sha, config: ex.arch_config }),
+          onPick: () => setSelection({ source: "benchmark", id: ex.id, label: ex.id, repo: ex.repo, base: ex.base_sha, head: ex.head_sha, config: ex.arch_config, title: ex.id }),
         });
         btn.dataset.bench = ex.id;
         list.append(h("li", {}, btn));
@@ -235,7 +247,7 @@ export function render(root, params) {
       const btn = list.querySelector(`[data-bench="${CSS.escape(id)}"]`);
       if (btn && !btn.disabled) {
         btn.click();
-        btn.scrollIntoView({ block: "nearest" });
+        requestAnimationFrame(() => btn.scrollIntoView({ block: "center" }));
       }
     } };
   }
@@ -256,22 +268,27 @@ export function render(root, params) {
       );
       return;
     }
+    // The opening button plays the richest recording: the one with the most findings.
+    const best = [...items].sort((a, b) => (b.findings_count || 0) - (a.findings_count || 0))[0];
+    demoBtn.disabled = false;
+    demoBtn.addEventListener("click", () => {
+      selectTab("replays");
+      panel.querySelector(`[data-replay="${CSS.escape(best.name)}"]`)?.click();
+      speedButtons["4"].click();
+      runBtn.click();
+    });
     const list = h("ul", { class: "choice-list" });
     for (const rp of items) {
       const title = rp.meta?.title || rp.meta?.scenario || rp.name;
-      list.append(
-        h(
-          "li",
-          {},
-          choiceButton({
-            title,
-            story: `${rp.meta?.story ? `${rp.meta.story} ` : ""}${rp.findings_count} finding(s), impact ${rp.impact_score ?? "—"}${rp.has_trace ? "" : " · no trace recorded"}`,
-            meta: rp.name,
-            aside: rp.verdict ? verdictChip(rp.verdict) : null,
-            onPick: () => setSelection({ source: "replay", id: rp.name, label: `replay ${rp.name}` }),
-          }),
-        ),
-      );
+      const btn = choiceButton({
+        title,
+        story: `${rp.meta?.story ? `${rp.meta.story} ` : ""}${plural(rp.findings_count, "finding")}, impact ${rp.impact_score ?? "—"}${rp.has_trace ? "" : " · no trace recorded"}`,
+        meta: rp.name,
+        aside: rp.verdict ? verdictChip(rp.verdict) : null,
+        onPick: () => setSelection({ source: "replay", id: rp.name, label: `replay ${rp.name}`, title }),
+      });
+      btn.dataset.replay = rp.name;
+      list.append(h("li", {}, btn));
     }
     panel.append(list);
   }
@@ -305,12 +322,13 @@ export function render(root, params) {
       check(cfg, !c || c.startsWith("/"), "Enter an absolute path, or leave it empty.");
       if (!ok) return;
       for (const b of allChoices) b.setAttribute("aria-pressed", "false");
-      setSelection({ source: "custom", id: "custom", label: r.split("/").filter(Boolean).pop() || r, repo: r, base: base.input.value.trim(), head: head.input.value.trim(), config: c || null });
+      const name = r.split("/").filter(Boolean).pop() || r;
+      setSelection({ source: "custom", id: "custom", label: name, title: name, repo: r, base: base.input.value.trim(), head: head.input.value.trim(), config: c || null });
     });
     panel.append(
       h(
         "div",
-        { class: "panel-body" },
+        { class: "custom-form" },
         repo.el,
         h("div", { class: "options-grid" }, base.el, head.el),
         cfg.el,
@@ -348,7 +366,7 @@ export function render(root, params) {
   const optTriage = checkbox("triage", "Security triage", "can only downgrade a finding, never add one");
   const optSynth = checkbox("synthesize", "Write the summary", "rephrases the verified findings");
   const optVerify = checkbox("verify", "Verifier", "re-checks each finding with a different tool; no LLM");
-  const presetBtn = h("button", { class: "btn", type: "button", text: "Tools only (fast)" });
+  const presetBtn = h("button", { class: "btn", type: "button", text: "Tools only" });
   presetBtn.addEventListener("click", () => {
     Object.assign(state.options, { llm: false, explain: false, triage: false, synthesize: false, verify: true });
     syncOptions();
@@ -377,6 +395,8 @@ export function render(root, params) {
   }
 
   function syncWarnings() {
+    const o = state.options;
+    optionsSummary.textContent = `${o.mode === "docker" ? "Docker sandbox" : "no sandbox"}, ${o.llm ? "with LLM" : "tools only"}`;
     const st = state.status;
     const d = st?.docker;
     const dockerBad = state.options.mode === "docker" && d && (d.status !== "green" || !d.image_present);
@@ -399,34 +419,33 @@ export function render(root, params) {
     }
   }
 
-  const replayNote = h("div", { class: "panel-body hidden" }, h("p", { class: "small muted", text: "A replay plays back a recorded run with its recorded timings. Options do not apply; choose the speed above the pipeline." }));
+  const replayNote = h("p", { class: "small muted hidden", text: "A replay plays back a recorded run with its recorded timings, so options do not apply" });
   const optionsPanel = h(
     "div",
-    { class: "panel-body" },
-    h("div", { class: "option-group" }, h("span", { class: "label", text: "Sandbox" }), modeSeg, modeNote, dockerWarn),
-    h(
-      "div",
-      { class: "option-group" },
-      h("span", { class: "label", text: "Steps" }),
-      optVerify.el,
-      optLlm.el,
-      h("div", { class: "options-grid" }, optExplain.el, optTriage.el),
-      optSynth.el,
-      h("div", { class: "btn-row" }, presetBtn, h("span", { class: "small muted", text: "No LLM, verifier on: about 5 to 15 s per PR." })),
-    ),
-    memoryWarn,
+    { class: "options pop hidden", id: "options-panel", role: "group", "aria-label": "Options" },
+    h("div", { class: "option-group" }, h("span", { class: "label", text: "Sandbox" }), modeSeg, modeNote, h("div", { class: "btn-row" }, presetBtn, h("span", { class: "small muted", text: "No LLM, verifier on: about 5 to 15 s per PR." }))),
+    h("div", { class: "option-group" }, h("span", { class: "label", text: "Steps" }), optVerify.el, optLlm.el),
+    h("div", { class: "option-group" }, h("span", { class: "label", text: "What the LLM may do" }), optExplain.el, optTriage.el, optSynth.el),
   );
-  left.append(
-    choicePanel,
-    h(
-      "section",
-      { class: "panel", "aria-label": "Options" },
-      h("div", { class: "panel-head" }, h("h2", { text: "Options" })),
-      optionsPanel,
-      replayNote,
-      h("div", { class: "run-bar" }, runBtn, cancelBtn),
-    ),
+  const optionsSummary = h("span", { class: "muted" });
+  const optionsBtn = h("button", { class: "btn large", type: "button", "aria-expanded": "false", "aria-controls": "options-panel" }, "Options", optionsSummary);
+  function openOptions(open) {
+    optionsPanel.classList.toggle("hidden", !open);
+    optionsBtn.setAttribute("aria-expanded", String(open));
+  }
+  optionsBtn.addEventListener("click", () => openOptions(optionsPanel.classList.contains("hidden")));
+
+  // The dock stays at the bottom of the screen while the list scrolls: the run button is never far.
+  const dock = h("div", { class: "dock" }, dockerWarn, memoryWarn, optionsPanel, h("div", { class: "run-bar" }, h("div", { class: "dock-pick" }, selSummary, replayNote), speedBox, optionsBtn, runBtn));
+  const chooser = h(
+    "section",
+    { class: "chooser", "aria-label": "Choose a PR" },
+    h("div", { class: "chooser-head" }, h("h2", { text: "Choose a pull request" }), tablist),
+    ...Object.values(tabPanels),
+    dock,
   );
+  root.append(stage, resultSlot, chooser);
+  stageIdle();
 
   // ---------- Replay speed control ----------
   const speedButtons = {};
@@ -461,15 +480,16 @@ export function render(root, params) {
     state.running = true;
     state.kind = kind;
     updateRunButtons();
+    openOptions(false);
     clear(resultSlot);
     clear(errorSlot);
-    runTitle.textContent = title;
+    hint.classList.add("hidden");
+    stageRun(title, kind === "replay" ? "Replay of a recorded run" : "Live run");
     pipeline.start();
-    const reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-    right.firstElementChild.scrollIntoView({ behavior: reduce ? "auto" : "smooth", block: "start" });
+    window.scrollTo({ top: 0, behavior: scrollMode() });
   }
 
-  function endRun(text) {
+  function endRun(text, stopped = true) {
     state.running = false;
     state.abort = null;
     state.timers = [];
@@ -477,6 +497,26 @@ export function render(root, params) {
     stopClock();
     runState.textContent = text;
     updateRunButtons();
+    if (stopped) stageStopped();
+  }
+
+  /** The verdict takes the stage; one line per serious finding turns red in the bundle that found it. */
+  function showResult({ replay = null, title, ...args }) {
+    const findings = args.final.findings || [];
+    const bundles = ["dependency", "debt", "security"];
+    const seen = [0, 0, 0];
+    const red = new Map();
+    for (const f of findings) {
+      if (!["critical", "high", "medium"].includes(f.severity)) continue;
+      const g = Math.max(0, bundles.indexOf(f.agent));
+      red.set(wave.lineOf(g, seen[g]), STAGE_X[bundles[g]]);
+      seen[g] += 1;
+    }
+    wave.set({ lit: [1, 1, 1], red, rough: Math.min(1, (Number(args.final.impact_score) || 0) / 100) });
+    resultSlot.append(resultPanel(args));
+    const read = h("button", { class: "btn primary large", type: "button", text: findings.length ? `Read ${findings.length === 1 ? "the finding" : `the ${findings.length} findings`}` : "Read the report", on: { click: () => goTo(resultSlot) } });
+    stage.dataset.state = "result";
+    clear(stageText).append(verdictBanner(args.final, { title, replay, actions: h("div", { class: "btn-row" }, read, chooseBtn("Review another")) }));
   }
 
   function showError(title, detail) {
@@ -507,8 +547,8 @@ export function render(root, params) {
         config: sel.config || null,
       },
     };
-    beginRun(`Pipeline · ${sel.label}`, "live");
-    runState.textContent = "Submitting…";
+    beginRun(sel.title, "live");
+    runState.textContent = "Submitting";
     const modelCold = opts.llm && state.status?.gemini?.status !== "green" && !(state.status?.ollama?.loaded_models || []).length;
     hint.textContent = "The first LLM call loads the model into memory; this can take about 2 minutes on this laptop.";
     hint.classList.toggle("hidden", !modelCold);
@@ -518,13 +558,13 @@ export function render(root, params) {
     } catch (err) {
       pipeline.finish("cancelled");
       showError("The server refused the run", err.message);
-      endRun("Not started.");
+      endRun("Not started");
       return;
     }
     state.runId = meta.run_id;
     state.abort = new AbortController();
     startClock();
-    runState.textContent = "Running…";
+    runState.textContent = "Running";
     announce("Review started.");
     let finalStatus = null;
     try {
@@ -533,8 +573,8 @@ export function render(root, params) {
         (name, data) => {
           if (name === "stage") onStage(data);
           else if (name === "status") {
-            runState.textContent = data.status === "queued" ? "Queued…" : data.status === "running" ? "Running…" : data.status;
-            if (data.error) showError("Run error", data.error);
+            runState.textContent = data.status === "queued" ? "Queued" : data.status === "running" ? "Running" : data.status;
+            if (data.error && data.status !== "cancelled") showError("Run error", data.error);
           } else if (name === "done") finalStatus = data.status;
         },
         state.abort.signal,
@@ -544,40 +584,39 @@ export function render(root, params) {
       if (err.name === "AbortError" && state.left) return;
       if (err.name !== "AbortError") showError("Lost the live stream", `${err.message}. The run may still finish; reload the page to see it.`);
     }
-    await finishLive(meta.run_id, finalStatus, body);
+    await finishLive(meta.run_id, finalStatus, body, sel);
   }
 
-  async function finishLive(runId, streamedStatus, body) {
+  async function finishLive(runId, streamedStatus, body, sel) {
     let run;
     try {
       run = await apiGet(`/runs/${encodeURIComponent(runId)}`);
     } catch (err) {
       pipeline.finish("failed");
       showError("Could not read the run result", err.message);
-      endRun("Unknown state.");
+      endRun("Unknown state");
       return;
     }
     const status = run.status || streamedStatus;
     pipeline.finish(status);
     hint.classList.add("hidden");
     if (status === "done" && run.final) {
-      endRun(`Done in ${fmtSeconds(run.final.cost?.seconds)}.`);
-      resultSlot.append(
-        resultPanel({
-          final: run.final,
-          stages: pipeline.stageCosts(),
-          params: run.params || body,
-          fileStem: `review-${runId}`,
-          loadMarkdown: () => apiText(`/runs/${encodeURIComponent(runId)}/report.md`),
-        }),
-      );
+      endRun(`Done in ${fmtSeconds(run.final.cost?.seconds)}`, false);
+      showResult({
+        title: sel.title,
+        final: run.final,
+        stages: pipeline.stageCosts(),
+        params: run.params || body,
+        fileStem: `review-${runId}`,
+        loadMarkdown: () => apiText(`/runs/${encodeURIComponent(runId)}/report.md`),
+      });
       announce(`Review done. Verdict ${run.final.verdict}, impact ${run.final.impact_score}.`);
     } else if (status === "cancelled") {
-      endRun("Cancelled.");
+      endRun("Cancelled");
       announce("Review cancelled.");
     } else {
       showError("The review failed", run.error || "No final report was written. See reports/ui/<run id>/ for the logs.");
-      endRun("Failed.");
+      endRun("Failed");
       announce("Review failed.");
     }
   }
@@ -588,13 +627,15 @@ export function render(root, params) {
     try {
       detail = await apiGet(`/replays/${encodeURIComponent(sel.id)}`);
     } catch (err) {
+      beginRun(sel.title, "replay");
+      pipeline.finish("cancelled");
       showError("Could not load the replay", err.message);
+      endRun("Not started");
       return;
     }
     const speed = SPEEDS.find((sp) => sp.key === state.speed) || SPEEDS[0];
-    beginRun(`Replay · ${detail.meta?.title || detail.name}`, "replay");
-    hint.classList.add("hidden");
-    runState.textContent = `Playing at ${speed.label}…`;
+    beginRun(sel.title, "replay");
+    runState.textContent = `Playing at ${speed.label}`;
     announce(`Replay started at ${speed.label}.`);
     const trace = [...(detail.trace || [])].filter((t) => t.node).sort((a, b) => String(a.ts).localeCompare(String(b.ts)));
     const times = trace.map((t) => Date.parse(t.ts));
@@ -604,20 +645,19 @@ export function render(root, params) {
       const final = detail.final;
       if (!final) {
         showError("The replay has no final report", "Only the trace was recorded.");
-        endRun("Replay finished.");
+        endRun("Replay finished");
         return;
       }
-      endRun("Replay finished.");
-      resultSlot.append(
-        resultPanel({
-          final,
-          stages: pipeline.stageCosts(),
-          params: detail.meta?.params || null,
-          fileStem: `replay-${detail.name}`,
-          loadMarkdown: null,
-          replay: { name: detail.name, recordedAt: detail.meta?.recorded_at || detail.meta?.created_at },
-        }),
-      );
+      endRun("Replay finished", false);
+      showResult({
+        title: sel.title,
+        final,
+        stages: pipeline.stageCosts(),
+        params: detail.meta?.params || null,
+        fileStem: `replay-${detail.name}`,
+        loadMarkdown: null,
+        replay: { name: detail.name, recordedAt: recordedOn(detail.meta) },
+      });
       announce(`Replay done. Verdict ${final.verdict}.`);
     };
     if (!Number.isFinite(speed.factor) || !trace.length) {
@@ -649,12 +689,12 @@ export function render(root, params) {
     if (state.kind === "replay") {
       stopReplay();
       pipeline.finish("cancelled");
-      endRun("Replay stopped.");
+      endRun("Replay stopped");
       return;
     }
     if (!state.runId) return;
     cancelBtn.disabled = true;
-    runState.textContent = "Cancelling…";
+    runState.textContent = "Cancelling";
     try {
       await apiPost(`/runs/${encodeURIComponent(state.runId)}/cancel`, {});
     } catch (err) {
@@ -689,6 +729,7 @@ export function render(root, params) {
       if (wanted) bench.reveal(wanted);
       const sc = params.get("scenario");
       if (sc) tabPanels.scenarios.querySelector(`[data-scenario="${CSS.escape(sc)}"]`)?.click();
+      if (sc) requestAnimationFrame(() => goTo(chooser));
     })
     .catch((err) => {
       for (const k of ["scenarios", "benchmark"]) clear(tabPanels[k]).append(h("p", { class: "empty", text: `Could not load: ${err.message}` }));
@@ -703,6 +744,7 @@ export function render(root, params) {
     stopReplay();
     stopClock();
     state.abort?.abort();
+    wave.destroy();
     for (const d of disposers) d();
   };
 }

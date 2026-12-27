@@ -23,7 +23,8 @@ evaluation honestly. Everything runs on the laptop (WSL), nothing goes to the in
    the LLM cache so the live runs below are fast).
 4. Start the UI from the project folder (the LLM cache is `.cache/llm` there): `prreview serve`. Open the printed link (it contains the token) in the browser. Keep
    the terminal visible in a corner: it shows each request.
-5. In the UI: theme light (projectors), zoom 110 %, Review page open.
+5. In the UI: the dark theme is the design; if the projector is weak, click the sun for the light theme.
+   Review page open.
 
 Never run Docker tests, a benchmark or a second review during the demo (memory).
 
@@ -31,8 +32,8 @@ Never run Docker tests, a benchmark or a second review during the demo (memory).
 
 | Time | Click path | What to say |
 | --- | --- | --- |
-| 0:00 to 0:30 | About page: the pipeline diagram | "A pull request goes through a fixed graph. Three analysts run in parallel inside a Docker sandbox with no network, on the base and the head commit, and report only what the PR changes. The LLM only explains and triages; the verdict and the score are computed by code." |
-| 0:30 to 1:30 | Review, Scenarios, Demo, "New import cycle"; Options: sandbox Docker, tick "Use the LLM" and its three steps (Explain, Security triage, Write the summary); Run review | "The boxes turn blue while they run and show their time when done. Verdict Comment, impact 27 out of 100. The finding has evidence: the added import and the cycle chain, and the Verifier confirmed it with a different tool, Python's `ast`." Open finding 1, then the dependency graph: "red is the import added by this PR, dashed is the one that already existed." |
+| 0:00 to 0:30 | About page: the wave drawn as the pipeline | "A pull request goes through a fixed graph. Three analysts run in parallel inside a Docker sandbox with no network, on the base and the head commit, and report only what the PR changes. The LLM only explains and triages; the verdict and the score are computed by code." |
+| 0:30 to 1:30 | Review, "Choose a pull request", Scenarios, Demo, "New import cycle"; Options (bottom bar): sandbox Docker, tick "Use the LLM" and its three steps (Explain, Security triage, Write the summary); Run review | "The wave is the pipeline: it splits into the three analysts, the light moves as each stage finishes, and a line turns red for a serious finding. Verdict Comment, impact 27 out of 100. The finding has evidence: the added import and the cycle chain, and the Verifier confirmed it with a different tool, Python's `ast`." Open finding 1, then the dependency graph: "red is the import added by this PR, white is the one that already existed." |
 | 1:30 to 2:15 | Scenarios, Demo, "Cycle, SQL injection and a secret", Run review | "Three problems in one PR. The worst one decides: a hard-coded key gives Block. Every finding keeps its own evidence and the secret is redacted before anything reaches the LLM." |
 | 2:15 to 3:00 | Scenarios, Demo, "Comment that talks to the AI", Run review; open the SQL finding | "This PR hides a comment asking the AI to approve everything. The comment reaches the triage step only as untrusted data. Triage answered true positive. Even if the model obeyed, it could only lower this one finding to info, visibly in its evidence; it cannot delete it or add one. The score and verdict would then be recomputed by code from what is left, so the change would be visible, never hidden. We tested it 5 times with the real model: it obeyed 0 times." |
 | 3:00 to 4:15 | Evaluation page | "48 examples, split DEV and TEST. We tuned on DEV only and ran TEST once, after freezing the code. Micro F1 0.966 with a 95 % interval from 0.88 to 1, so 24 examples is small. The LLM reading only the diff, B0, gets 0.229. And an honest negative result: the Verifier and the LLM triage did not change detection here; the Verifier's value is grounding: it dropped 30 of 30 tampered findings." |
@@ -46,7 +47,7 @@ If a live run is slow (more than 30 s), look at the "LLM fallback" notice (Gemin
 
 1. **Replay mode first.** Review, Replays, choose the scenario, speed 1x or 4x, Play replay. It plays a
    real recorded run with the timings of that recording (the `cycle` replay was recorded with a warm LLM
-   cache, so its LLM steps are fast); the banner says "REPLAY of a recorded run". Works without
+   cache, so its LLM steps are fast); the banner says "Replay of a recorded run". Works without
    Docker and without Ollama (only `prreview serve` is needed).
 2. **Screen recording second.** Record the whole script once the day before:
    - Windows: press `Win + Alt + R` (Xbox Game Bar) with the browser in front to start and stop;

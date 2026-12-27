@@ -85,7 +85,7 @@ function popoverRows(st) {
 }
 
 export function mountStatusPill(slot) {
-  const label = h("span", { text: "Checking…" });
+  const label = h("span", { text: "Checking" });
   const dot = h("span", { class: "dot" });
   const pill = h("button", { class: "status-pill", type: "button", "aria-expanded": "false", "aria-controls": "status-popover" }, dot, label);
   const body = h("div");
@@ -93,7 +93,7 @@ export function mountStatusPill(slot) {
   const checked = h("span");
   const pop = h(
     "div",
-    { class: "status-popover hidden", id: "status-popover", role: "dialog", "aria-label": "System status" },
+    { class: "status-popover pop hidden", id: "status-popover", role: "dialog", "aria-label": "System status" },
     body,
     h("div", { class: "status-foot" }, checked, refreshBtn),
   );

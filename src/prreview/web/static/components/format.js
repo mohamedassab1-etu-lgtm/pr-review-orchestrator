@@ -59,6 +59,11 @@ export function fmtInt(value) {
   return Math.round(Number(value)).toLocaleString("en-US");
 }
 
+/** plural(1, "finding") -> "1 finding", plural(4, "finding") -> "4 findings". */
+export function plural(n, word) {
+  return `${fmtInt(n)} ${word}${Number(n) === 1 ? "" : "s"}`;
+}
+
 export function fmtSeconds(value) {
   if (value === null || value === undefined) return "—";
   const v = Number(value);

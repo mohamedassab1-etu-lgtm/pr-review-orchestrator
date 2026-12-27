@@ -3,6 +3,7 @@
 import { initToken, onAuthFailed } from "./api.js";
 import { h, clear } from "./components/dom.js";
 import { icon } from "./components/icons.js";
+import { crossFade } from "./components/motion.js";
 import { mountStatusPill } from "./components/status.js";
 import * as review from "./views/review.js";
 import * as evaluation from "./views/evaluation.js";
@@ -11,7 +12,7 @@ import * as about from "./views/about.js";
 
 const ROUTES = { review, evaluation, explorer, about };
 const TITLES = { review: "Review", evaluation: "Evaluation", explorer: "Benchmark", about: "About" };
-const THEME_KEY = "prreview.theme";
+const THEME_KEY = "prreview.look";
 
 const main = document.getElementById("main");
 let cleanup = null;
@@ -56,12 +57,10 @@ function showAuthPage() {
   );
 }
 
-// ---------- Theme: prefers-color-scheme by default, manual override kept in localStorage ----------
+// ---------- Theme: dark is the design; light (for projectors) is one click away and is remembered ----------
 
 function currentTheme() {
-  const stored = localStorage.getItem(THEME_KEY);
-  if (stored === "light" || stored === "dark") return stored;
-  return window.matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light";
+  return localStorage.getItem(THEME_KEY) === "light" ? "light" : "dark";
 }
 
 function applyTheme(theme) {
@@ -78,7 +77,7 @@ function initTheme() {
   document.getElementById("theme-toggle").addEventListener("click", () => {
     const next = currentTheme() === "dark" ? "light" : "dark";
     localStorage.setItem(THEME_KEY, next);
-    applyTheme(next);
+    crossFade(() => applyTheme(next));
   });
 }
 
@@ -104,6 +103,16 @@ if (!initToken()) {
   showAuthPage();
 } else {
   mountStatusPill(document.getElementById("status-slot"));
-  window.addEventListener("hashchange", render);
+  // The header is part of the opening screen; it only gets a background once text can pass under it.
+  const topbar = document.querySelector(".topbar");
+  const onScroll = () => topbar.classList.toggle("solid", window.scrollY > 24);
+  window.addEventListener("scroll", onScroll, { passive: true });
+  onScroll();
+  window.addEventListener("hashchange", () =>
+    crossFade(() => {
+      render();
+      window.scrollTo(0, 0);
+    }),
+  );
   render();
 }

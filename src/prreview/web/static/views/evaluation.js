@@ -1,14 +1,29 @@
 // Evaluation page: committed DEV and TEST results (eval/results/), read-only.
 
 import { apiGetCached } from "../api.js";
-import { h, s, clear } from "../components/dom.js";
-import { bar } from "../components/costs.js";
-import { CONFIGS, categoryLabel, categoryCode, fmtNum, fmtInt, fmtInterval, fmtSeconds } from "../components/format.js";
+import { h, clear } from "../components/dom.js";
+import { countUp } from "../components/motion.js";
+import { block, opening } from "../components/page.js";
+import { createWave } from "../components/wave.js";
+import { dotPlot, units } from "../components/plots.js";
+import { CONFIGS, categoryLabel, categoryCode, fmtNum, fmtInt, fmtInterval, fmtSeconds, plural } from "../components/format.js";
 
 const SPLIT_TEXT = {
   test: "TEST is the held-out half of the benchmark. Each configuration ran on it once, after the code was frozen at tag dev-freeze. These are the numbers to quote.",
   dev: "DEV is the half used to find bugs and tune the single AR4 threshold. It is shown for comparison only; do not quote it as a result.",
 };
+
+/** One square per regression: found, missed, or reported by mistake. */
+function foundUnits(m) {
+  return units(
+    [
+      { n: m.tp, cls: "hit", label: "found" },
+      { n: m.fn, cls: "miss", label: "missed" },
+      { n: m.fp, cls: "false", label: "false alarm" },
+    ],
+    `${fmtInt(m.tp)} found, ${fmtInt(m.fn)} missed, ${fmtInt(m.fp)} false alarms`,
+  );
+}
 
 function runId(config, split) {
   return `${config}_${split}`;
@@ -19,63 +34,71 @@ function intervalText(triple) {
 }
 
 /**
- * Headline: micro F1 is THE number of this project, so it leads; the other four sit in a plain list.
- * Design note: no row of equal metric tiles (it reads as a template, and hides which number matters).
+ * Opening: micro F1 is THE number of this project, so it stands alone at full size.
+ * The wave has one line per example of the split; the examples B3 got wrong are red.
  */
-function keyFigures(sum) {
+function headline(sum, split, wrong) {
+  const n = sum.n_examples || 0;
+  const wave = createWave({ count: Math.max(1, n), data: true });
+  wave.set({ red: wrong.map((_, i) => Math.round(((i + 1) * n) / (wrong.length + 1))) });
+  const ci = sum.bootstrap_95ci || {};
+  const el = opening({
+    wave: wave.el,
+    cls: "eval-opening",
+    left: [
+      h("p", { class: "stage-kicker" }, h("strong", { text: "Micro F1" }), h("span", { text: `Full pipeline (B3) on ${n} ${split === "test" ? "held-out " : ""}pull requests, ${intervalText(ci.micro_f1)}` })),
+      countUp(h("div", { class: "giant" }), sum.micro?.f1, (v) => fmtNum(v), 1300),
+    ],
+    right: [
+      h("p", { text: `${plural(sum.micro?.tp, "regression")} found, ${fmtInt(sum.micro?.fn)} missed, ${plural(sum.micro?.fp, "false alarm")}. Precision ${fmtNum(sum.micro?.precision)}, recall ${fmtNum(sum.micro?.recall)}.` }),
+      h("p", { class: "muted", text: `Behind: one line per pull request. ${wrong.length ? `Red: ${wrong.length === 1 ? "the one" : `the ${wrong.length}`} with an error.` : "None had an error."}` }),
+    ],
+  });
+  wave.follow(el);
+  return el;
+}
+
+/** The other four headline metrics, in one plain list. */
+function otherFigures(sum) {
   const ci = sum.bootstrap_95ci || {};
   const row = (label, value, note) => [h("dt", { text: label }), h("dd", {}, h("span", { class: "hl-value", text: value }), h("span", { class: "hl-note", text: note }))];
   return h(
-    "div",
-    { class: "headline" },
-    h(
-      "div",
-      { class: "hl-lead" },
-      h("div", { class: "hl-label", text: "Micro F1" }),
-      h("div", { class: "hl-big", text: fmtNum(sum.micro?.f1) }),
-      h("div", { class: "hl-note", text: intervalText(ci.micro_f1) }),
-      h("p", { class: "hl-sentence", text: `Precision ${fmtNum(sum.micro?.precision)}, recall ${fmtNum(sum.micro?.recall)}: ${fmtInt(sum.micro?.tp)} regressions found, ${fmtInt(sum.micro?.fn)} missed, ${fmtInt(sum.micro?.fp)} false alarm(s).` }),
-    ),
-    h(
-      "dl",
-      { class: "hl-list" },
-      ...row("Macro F1", fmtNum(sum.macro?.f1), "mean over the 6 labeled types"),
-      ...row("False positives per clean PR", fmtNum(sum.fp_per_negative, 2), intervalText(ci.fp_per_negative)),
-      ...row("Verdict accuracy", fmtNum(sum.verdict_accuracy), intervalText(ci.verdict_accuracy)),
-      ...row("Impact-score ROC-AUC", fmtNum(sum.impact_score_auc), "no interval stored"),
-    ),
+    "dl",
+    { class: "hl-list" },
+    ...row("Macro F1", fmtNum(sum.macro?.f1), "mean over the 6 labeled types"),
+    ...row("False positives per clean PR", fmtNum(sum.fp_per_negative, 2), intervalText(ci.fp_per_negative)),
+    ...row("Verdict accuracy", fmtNum(sum.verdict_accuracy), intervalText(ci.verdict_accuracy)),
+    ...row("Impact-score ROC-AUC", fmtNum(sum.impact_score_auc), "no interval stored"),
   );
 }
 
-function barCell(value) {
-  return h("td", {}, h("div", { class: "cell-bar" }, bar(Number(value) || 0), h("span", { class: "v", text: fmtNum(value) })));
-}
-
-function configTable(summaries, split) {
-  const rows = CONFIGS.filter((c) => summaries[runId(c.key, split)]).map((c) => {
-    const sm = summaries[runId(c.key, split)];
-    return h(
-      "tr",
-      { class: c.short === "B3" ? "emph" : "" },
-      h("td", {}, `${c.short} · ${c.label}`, h("span", { class: "sub", text: c.desc })),
-      h("td", {}, h("div", { class: "cell-bar" }, bar(sm.micro?.f1 || 0), h("span", { class: "v", text: fmtNum(sm.micro?.f1) })), h("span", { class: "ci", text: fmtInterval(sm.bootstrap_95ci?.micro_f1) })),
-      h("td", { class: "num", text: fmtNum(sm.macro?.f1) }),
-      h("td", { class: "num" }, fmtNum(sm.fp_per_negative, 2), h("span", { class: "sub", text: fmtInterval(sm.bootstrap_95ci?.fp_per_negative, 2) })),
-      h("td", { class: "num" }, fmtNum(sm.verdict_accuracy), h("span", { class: "sub", text: fmtInterval(sm.bootstrap_95ci?.verdict_accuracy) })),
-      h("td", { class: "num", text: fmtNum(sm.impact_score_auc) }),
-    );
-  });
-  return h(
-    "div",
-    { class: "table-wrap" },
-    h(
-      "table",
-      { class: "data" },
-      h("caption", { class: "visually-hidden", text: "Configuration comparison" }),
-      h("thead", {}, h("tr", {}, ...["Configuration", "Micro F1 (95% CI)", "Macro F1", "FP / clean PR", "Verdict acc.", "AUC"].map((t, i) => h("th", { class: i > 1 ? "num" : "", scope: "col", text: t })))),
-      h("tbody", {}, ...rows),
-    ),
+/** Micro F1 as points with intervals, the other metrics as a table: every number has one place. */
+function configComparison(summaries, split) {
+  const rows = CONFIGS.filter((c) => summaries[runId(c.key, split)]).map((c) => ({ c, sm: summaries[runId(c.key, split)] }));
+  const withCi = (text, ci) => h("td", { class: "num" }, text, h("span", { class: "sub", text: ci }));
+  const table = simpleTable(
+    "Configuration comparison",
+    ["Configuration", "Macro F1", "FP / clean PR", "Verdict accuracy", "ROC-AUC"],
+    rows.map(({ c, sm }) => [
+      `${c.short} · ${c.label}`,
+      fmtNum(sm.macro?.f1),
+      withCi(fmtNum(sm.fp_per_negative, 2), fmtInterval(sm.bootstrap_95ci?.fp_per_negative, 2)),
+      withCi(fmtNum(sm.verdict_accuracy), fmtInterval(sm.bootstrap_95ci?.verdict_accuracy)),
+      fmtNum(sm.impact_score_auc),
+    ]),
   );
+  table.querySelectorAll("tbody tr").forEach((tr, i) => tr.classList.toggle("emph", rows[i].c.short === "B3"));
+  return [
+    h("h3", { class: "fig-title", text: "Micro F1 with its 95% interval" }),
+    dotPlot(
+      rows.map(({ c, sm }) => {
+        const ci = sm.bootstrap_95ci?.micro_f1 || [];
+        return { label: `${c.short} · ${c.label}`, sub: c.desc, value: sm.micro?.f1 || 0, low: ci[1], high: ci[2], text: fmtNum(sm.micro?.f1), note: fmtInterval(ci), lead: c.short === "B3" };
+      }),
+      { min: 0, max: 1, ticks: [0, 0.25, 0.5, 0.75, 1], label: "Micro F1 per configuration, 95% intervals" },
+    ),
+    table,
+  ];
 }
 
 function perTypeTable(sum) {
@@ -89,7 +112,7 @@ function perTypeTable(sum) {
       "table",
       { class: "data" },
       h("caption", { class: "visually-hidden", text: "Per-type results for B3" }),
-      h("thead", {}, h("tr", {}, ...["Type", "TP", "FP", "FN", "Precision", "Recall", "F1"].map((t, i) => h("th", { class: i ? "num" : "", scope: "col", text: t })))),
+      h("thead", {}, h("tr", {}, ...["Type", "Regressions", "TP", "FP", "FN", "Precision", "Recall", "F1"].map((t, i) => h("th", { class: i > 1 ? "num" : "", scope: "col", text: t })))),
       h(
         "tbody",
         {},
@@ -98,18 +121,20 @@ function perTypeTable(sum) {
             "tr",
             {},
             h("td", {}, `${categoryCode(cat)} · ${categoryLabel(cat)}`),
+            h("td", {}, foundUnits(m)),
             h("td", { class: "num", text: fmtInt(m.tp) }),
             h("td", { class: "num", text: fmtInt(m.fp) }),
             h("td", { class: "num", text: fmtInt(m.fn) }),
             h("td", { class: "num", text: fmtNum(m.precision) }),
             h("td", { class: "num", text: fmtNum(m.recall) }),
-            barCell(m.f1),
+            h("td", { class: "num", text: fmtNum(m.f1) }),
           ),
         ),
         h(
           "tr",
           { class: "sep" },
           h("td", {}, "Other (unlabeled types)", h("span", { class: "sub", text: otherCats ? `false positives: ${otherCats}` : "no false positive outside the labeled types" })),
+          h("td", {}, foundUnits(other)),
           h("td", { class: "num", text: fmtInt(other.tp) }),
           h("td", { class: "num", text: fmtInt(other.fp) }),
           h("td", { class: "num", text: fmtInt(other.fn) }),
@@ -122,38 +147,19 @@ function perTypeTable(sum) {
   );
 }
 
-/** Paired bootstrap differences B3 minus each other configuration, drawn as interval whiskers. */
-function whiskers(paired) {
+/** Paired bootstrap differences B3 minus each other configuration. */
+function pairedPlot(paired) {
   const rows = CONFIGS.filter((c) => c.short !== "B3")
     .map((c) => ({ c, d: paired[`b3_full_test_minus_${c.key}_test`]?.micro_f1_diff }))
     .filter((r) => Array.isArray(r.d));
   if (!rows.length) return h("p", { class: "muted", text: "No paired comparison stored." });
-  const W = 640;
-  const L = 170;
-  const R = 70;
-  const rowH = 34;
-  const H = rows.length * rowH + 34;
-  const lo = Math.min(-0.25, ...rows.map((r) => r.d[1]));
-  const hi = Math.max(1, ...rows.map((r) => r.d[2]));
-  const x = (v) => L + ((v - lo) / (hi - lo)) * (W - L - R);
-  const svg = s("svg", { viewBox: `0 0 ${W} ${H}`, role: "img", "aria-label": "Paired differences in micro F1, B3 minus each configuration, with 95% intervals" });
-  svg.append(s("line", { x1: L, x2: W - R, y1: H - 22, y2: H - 22, class: "wk-axis" }));
-  for (let t = Math.ceil(lo * 4) / 4; t <= hi + 1e-9; t += 0.25) {
-    svg.append(s("text", { x: x(t), y: H - 6, "text-anchor": "middle", class: "wk-tick", text: t.toFixed(2) }));
-  }
-  svg.append(s("line", { x1: x(0), x2: x(0), y1: 6, y2: H - 22, class: "wk-zero" }));
-  rows.forEach(({ c, d }, i) => {
-    const y = 20 + i * rowH;
-    svg.append(
-      s("text", { x: 0, y: y + 4, class: "wk-label", text: `B3 − ${c.short} (${c.label})` }),
-      s("line", { x1: x(d[1]), x2: x(d[2]), y1: y, y2: y, class: "wk-line" }),
-      s("line", { x1: x(d[1]), x2: x(d[1]), y1: y - 5, y2: y + 5, class: "wk-line" }),
-      s("line", { x1: x(d[2]), x2: x(d[2]), y1: y - 5, y2: y + 5, class: "wk-line" }),
-      s("circle", { cx: x(d[0]), cy: y, r: 4, class: "wk-dot" }),
-      s("text", { x: W - R + 8, y: y + 4, class: "wk-val", text: `${d[0] >= 0 ? "+" : ""}${fmtNum(d[0])}` }),
-    );
-  });
-  return h("div", { class: "whiskers" }, svg);
+  const min = Math.floor(Math.min(-0.25, ...rows.map((r) => r.d[1])) * 4) / 4;
+  const max = Math.ceil(Math.max(1, ...rows.map((r) => r.d[2])) * 4) / 4;
+  const ticks = Array.from({ length: Math.round((max - min) * 4) + 1 }, (_, i) => min + i / 4);
+  return dotPlot(
+    rows.map(({ c, d }) => ({ label: `B3 − ${c.short}`, sub: c.label, value: d[0], low: d[1], high: d[2], text: `${d[0] >= 0 ? "+" : ""}${fmtNum(d[0])}`, note: fmtInterval(d) })),
+    { min, max, ticks, zero: 0, label: "Paired differences in micro F1, B3 minus each configuration, with 95% intervals" },
+  );
 }
 
 function simpleTable(caption, headers, rows) {
@@ -232,19 +238,16 @@ function errorDump(details) {
   return wrap;
 }
 
-function howToRead(sum, stressOverall, manifestInfo) {
+function howToRead(sum, stressOverall) {
   const so = stressOverall || {};
-  return h(
-    "div",
-    { class: "section two-col" },
-    h(
-      "section",
-      { class: "reading", "aria-label": "How to read this page" },
-      h("h2", { text: "How to read this page" }),
+  return [
+    block(
+      "How to read this page",
+      null,
       h(
         "ol",
         { type: "a" },
-        h("li", { text: "B1, A1, A2 and B3 are IDENTICAL on every detection metric on this benchmark: the Verifier and the LLM triage did not change detection." }),
+        h("li", { text: "B1, A1, A2 and B3 are identical on every detection metric on this benchmark: the Verifier and the LLM triage did not change detection." }),
         h("li", { text: `The Verifier's value is grounding, shown by the stress test (${fmtInt(so.contradicted_dropped)} of ${fmtInt(so.total)} tampered findings dropped, ${fmtInt(so.wrongly_confirmed)} wrongly confirmed), and the LLM steps' value is readability.` }),
         h("li", {}, "B3's LLM call count reads 0 because its LLM answers came from the cache filled by A1: ", h("span", { class: "muted", text: sum?.cache_note || "(no cache note stored for this split)" })),
         h("li", { text: 'TEST has 24 examples, so the intervals are wide and "no gap between DEV and TEST" means no sign of overfitting, not perfection.' }),
@@ -252,12 +255,10 @@ function howToRead(sum, stressOverall, manifestInfo) {
         h("li", { text: "AR4 has no labeled positives and remains the main source of false positives (1 on TEST)." }),
         h("li", { text: "The evaluation uses SWE-bench only; CodeReviewer and GitHub mining, baseline B2 and ablations A3 to A5 were not run." }),
       ),
-      manifestInfo ? h("p", { class: "small muted", text: manifestInfo }) : null,
     ),
-    h(
-      "section",
-      { class: "reading", "aria-label": "Definitions" },
-      h("h2", { text: "Words used" }),
+    block(
+      "Words used",
+      null,
       h(
         "dl",
         {},
@@ -279,7 +280,7 @@ function howToRead(sum, stressOverall, manifestInfo) {
         h("dd", { text: "Bootstrap interval over examples (1,000 resamples)." }),
       ),
     ),
-  );
+  ];
 }
 
 const LIMITATIONS = [
@@ -304,10 +305,11 @@ export function render(root) {
     switchBtns[key] = b;
     seg.append(b);
   }
-  const splitNote = h("p", { class: "split-note" });
-  const intro = h("p", { text: "How well the pipeline finds regressions in a benchmark built for this project." });
+  const splitNote = h("p");
+  const intro = h("p", { class: "muted", text: "How well the pipeline finds regressions in a benchmark built for this project." });
+  const openingSlot = h("div", { class: "opening-slot" });
   const body = h("div", {}, h("p", { class: "muted", text: "Loading results…" }));
-  root.append(h("div", { class: "page-head" }, h("div", {}, h("h1", { text: "Evaluation" }), intro), h("span", { class: "spacer" }), seg), splitNote, body);
+  root.append(h("h1", { class: "visually-hidden", text: "Evaluation" }), openingSlot, h("div", { class: "split-bar" }, seg, h("div", {}, splitNote, intro)), body);
 
   let data = null;
   Promise.all([apiGetCached("/eval/summary"), apiGetCached("/eval/stress"), apiGetCached("/eval/manifest?page_size=100")])
@@ -335,10 +337,19 @@ export function render(root) {
     const summaries = split === "test" ? summary.test_summaries || {} : summary.dev_summaries || {};
     const b3 = summaries[runId("b3_full", split)];
     clear(body);
+    clear(openingSlot);
     if (!b3) {
       body.append(h("p", { class: "muted", text: `No ${split.toUpperCase()} results are stored.` }));
       return;
     }
+    // The lines need to know which examples went wrong: read them from the run's own error list.
+    const shown = split;
+    apiGetCached(`/eval/runs/${runId("b3_full", split)}`)
+      .then((d) => [...new Set(["false_negatives", "false_positives", "verdict_errors"].flatMap((k) => (d.errors?.[k] || []).map((e) => e.example_id)))])
+      .then((wrong) => {
+        if (shown === split) clear(openingSlot).append(headline(b3, split, wrong));
+      })
+      .catch((err) => clear(openingSlot).append(h("p", { class: "notice error", text: `Could not load the run: ${err.message}` })));
     const errSlot = h("div", {}, h("p", { class: "muted", text: "Loading…" }));
     const errCfg = h("select", { "aria-label": "Configuration for the error list" }, ...CONFIGS.filter((c) => summaries[runId(c.key, split)]).map((c) => h("option", { value: c.key, text: `${c.short} · ${c.label}` })));
     errCfg.value = "b3_full";
@@ -350,46 +361,23 @@ export function render(root) {
     loadErrors();
 
     body.append(
-      h("section", { class: "section" }, h("h2", { text: "B3, the full pipeline" }), h("p", { class: "lede", text: `${b3.n_examples} examples, ${b3.n_errors} run errors.` }), keyFigures(b3)),
-      h(
-        "section",
-        { class: "section" },
-        h("h2", { text: "Configurations compared" }),
-        h("p", { class: "lede", text: "Same examples, same code; only the enabled steps differ." }),
-        configTable(summaries, split),
-      ),
-      howToRead(b3, summary.stress_overall, null),
-      h(
-        "section",
-        { class: "section" },
-        h("h2", { text: "Per regression type (B3)" }),
-        h("p", { class: "lede", text: "Strict matching: a finding is a true positive when its type and file match the label and, for import types, the labeled edge is in its evidence." }),
+      block("The other figures", `B3, the full pipeline: ${b3.n_examples} examples, ${plural(b3.n_errors, "run error")}`, otherFigures(b3)),
+      block("Configurations compared", "Same examples, same code; only the enabled steps differ", ...configComparison(summaries, split)),
+      ...howToRead(b3, summary.stress_overall),
+      block(
+        "Per regression type",
+        "B3, strict matching: a finding is a true positive when its type and file match the label and, for import types, the labeled edge is in its evidence.",
+        h("p", { class: "key" }, h("i", { class: "unit hit" }), "found", h("i", { class: "unit miss" }), "missed", h("i", { class: "unit false" }), "false alarm"),
         perTypeTable(b3),
       ),
-      h(
-        "section",
-        { class: "section" },
-        h("h2", { text: "Paired differences in micro F1" }),
-        split === "test"
-          ? [h("p", { class: "lede", text: "B3 minus each configuration on the same TEST examples (paired bootstrap, 95% interval). An interval that touches zero means no measurable difference." }), whiskers(summary.paired || {})]
-          : h("p", { class: "lede", text: "Paired comparisons were computed for TEST only." }),
-      ),
-      h("section", { class: "section" }, h("h2", { text: "DEV versus TEST" }), h("p", { class: "lede", text: "DEV was used for tuning; similar TEST numbers mean no sign of overfitting." }), devTestTable(summary.dev_vs_test || [])),
-      h("section", { class: "section" }, h("h2", { text: "Latency and cost" }), h("p", { class: "lede", text: "Per PR, on a laptop CPU. LLM calls and tokens are totals over the split." }), costTable(summaries, split), b3.cache_note ? h("p", { class: "small muted", text: b3.cache_note }) : null),
-      h(
-        "section",
-        { class: "section" },
-        h("h2", { text: "Verifier stress test" }),
-        h("p", { class: "lede", text: "Real DEV findings were tampered on purpose. The Verifier re-checks each claim with a different tool; without it (A1) every tampered claim stays in the report." }),
-        stressTable(stress),
-      ),
-      h(
-        "section",
-        { class: "section" },
-        h("div", { class: "page-head" }, h("div", {}, h("h2", { text: "Errors" }), h("p", { text: "Every example the configuration got wrong. Each id opens the benchmark explorer." })), h("span", { class: "spacer" }), errCfg),
-        errSlot,
-      ),
-      h("section", { class: "section reading" }, h("h2", { text: "Limitations" }), h("ul", {}, ...LIMITATIONS.map((t) => h("li", { text: t })))),
+      split === "test"
+        ? block("Paired differences in micro F1", "B3 minus each configuration on the same TEST examples (paired bootstrap, 95% interval). An interval that touches zero means no measurable difference.", pairedPlot(summary.paired || {}))
+        : block("Paired differences in micro F1", null, h("p", { text: "Paired comparisons were computed for TEST only." })),
+      block("DEV versus TEST", "DEV was used for tuning; similar TEST numbers mean no sign of overfitting.", devTestTable(summary.dev_vs_test || [])),
+      block("Latency and cost", "Per PR, on a laptop CPU. LLM calls and tokens are totals over the split.", costTable(summaries, split), b3.cache_note ? h("p", { class: "small muted", text: b3.cache_note }) : null),
+      block("Verifier stress test", "Real DEV findings were tampered on purpose. The Verifier re-checks each claim with a different tool; without it (A1) every tampered claim stays in the report.", stressTable(stress)),
+      block("Errors", "Every example the configuration got wrong. Each id opens the benchmark explorer.", errCfg, errSlot),
+      block("Limitations", null, h("ul", { class: "plain" }, ...LIMITATIONS.map((x) => h("li", { text: x })))),
     );
   }
 }

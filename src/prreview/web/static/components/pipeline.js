@@ -5,6 +5,7 @@
 import { h } from "./dom.js";
 import { icon } from "./icons.js";
 import { fmtSeconds } from "./format.js";
+import { BUNDLE_GAP, STAGE_X, TRUNK_Y } from "./wave.js";
 
 export const NODES = [
   { name: "ingest", label: "Ingest", deps: [] },
@@ -31,41 +32,37 @@ function stateFromEvent(ev) {
   return "failed";
 }
 
-export function createPipeline() {
+const ANALYSTS = ["dependency", "debt", "security"];
+
+/** Put a stage label at its place on the wave: above the trunk, or above its own bundle. */
+export function placeOnWave(el, name) {
+  const lane = ANALYSTS.indexOf(name);
+  el.style.setProperty("--x", String(STAGE_X[name]));
+  el.style.setProperty("--y", String(lane < 0 ? TRUNK_Y : TRUNK_Y + (lane - 1) * BUNDLE_GAP));
+  return el;
+}
+
+/** @param {(lit: number[]) => void} onLight how far the work got along each of the three bundles */
+export function createPipeline(onLight = () => {}) {
   const nodes = new Map();
   for (const def of NODES) {
     const glyph = h("span", { class: "pl-glyph" });
     const metaText = h("span");
     const meta = h("span", { class: "pl-meta" }, glyph, metaText);
-    const el = h("div", { class: "pl-node pending", role: "listitem" }, h("span", { class: "pl-name", text: def.label }), meta);
+    const el = placeOnWave(h("li", { class: "pl-node pending" }, h("span", { class: "pl-name", text: def.label }), meta), def.name);
     nodes.set(def.name, { def, el, glyph, meta: metaText, state: "pending", seconds: null, tokensIn: 0, tokensOut: 0 });
   }
-  const n = (name) => nodes.get(name).el;
-  const link = () => h("span", { class: "pl-link", "aria-hidden": "true" });
-  const el = h(
-    "div",
-    { class: "pipeline", role: "list", "aria-label": "Review pipeline" },
-    h("div", { class: "pl-col" }, n("ingest")),
-    link(),
-    h("div", { class: "pl-col" }, n("plan")),
-    link(),
-    h(
-      "div",
-      { class: "pl-col pl-lanes" },
-      h("span", { class: "pl-group-label", text: "parallel analysts" }),
-      n("dependency"),
-      n("debt"),
-      n("security"),
-    ),
-    link(),
-    h("div", { class: "pl-col" }, n("join")),
-    link(),
-    h("div", { class: "pl-col" }, n("enrich")),
-    link(),
-    h("div", { class: "pl-col" }, n("verify")),
-    link(),
-    h("div", { class: "pl-col" }, n("synthesize")),
-  );
+  const el = h("ol", { class: "pipeline", "aria-label": "Review pipeline" }, ...[...nodes.values()].map((x) => x.el));
+
+  /** The light stops at the first stage of each path that has not finished. */
+  function shine() {
+    onLight(
+      ANALYSTS.map((analyst) => {
+        for (const name of ["ingest", "plan", analyst, "join", "enrich", "verify", "synthesize"]) if (!FINISHED.has(nodes.get(name).state)) return STAGE_X[name];
+        return 1;
+      }),
+    );
+  }
 
   let active = false;
 
@@ -75,6 +72,7 @@ export function createPipeline() {
     node.glyph.replaceChildren(...(node.state === "pending" ? [] : [icon(STATE_ICON[node.state])]));
     const text = node.seconds !== null && FINISHED.has(node.state) ? fmtSeconds(node.seconds) : STATE_TEXT[node.state];
     node.meta.textContent = extra || text;
+    shine();
     node.el.setAttribute("aria-label", `${node.def.label}: ${STATE_TEXT[node.state]}${node.seconds !== null ? `, ${fmtSeconds(node.seconds)}` : ""}`);
   }
 

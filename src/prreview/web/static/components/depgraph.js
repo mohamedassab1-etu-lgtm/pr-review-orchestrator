@@ -3,12 +3,12 @@
 // Edge u -> v means "u imports v" (graph convention of the project).
 
 import { h, s, clear, truncateMiddle } from "./dom.js";
-import { categoryCode, categoryLabel } from "./format.js";
+import { reveal, scrollMode } from "./motion.js";
+import { categoryCode, categoryLabel, plural } from "./format.js";
 
 const W = 640;
 const NODE_W = 178;
 const NODE_H = 28;
-let markerSeq = 0;
 
 function shortName(mod) {
   const parts = String(mod).split(".");
@@ -47,7 +47,7 @@ export function graphModel(f) {
       const caption =
         ev.kind === "layer_violation"
           ? `${u} (layer "${lu ?? "?"}") now imports ${v} (layer "${lv ?? "?"}"). Imports must point downward; this one points up${d.forbidden_reasons ? ` and breaks: ${d.forbidden_reasons.join("; ")}` : ""}.`
-          : `${u} imports ${v} directly and skips ${(d.skipped_layers || []).length} layer(s) in between: ${(d.skipped_layers || []).join(", ") || "?"}.`;
+          : `${u} imports ${v} directly and skips ${plural((d.skipped_layers || []).length, "layer")} in between: ${(d.skipped_layers || []).join(", ") || "?"}.`;
       return { layout: "layers", nodes: [u, v], edges: [{ u, v, cls: "added" }], rows, place: { [u]: lu, [v]: lv }, changed: new Set([u]), caption };
     }
   }
@@ -100,33 +100,28 @@ function boxExit(a, b) {
   return { x: a.x + dx * Math.min(t, 1), y: a.y + dy * Math.min(t, 1) };
 }
 
+/** Arrow head with its tip at p, pointing along angle a (radians). A shape and not an SVG marker, so it
+ *  can appear after its line has been drawn. */
+export function arrowHead(p, a, cls) {
+  const at = (len, side) => `${(p.x - len * Math.cos(a) - side * Math.sin(a)).toFixed(1)} ${(p.y - len * Math.sin(a) + side * Math.cos(a)).toFixed(1)}`;
+  return s("path", { d: `M${at(0, 0)}L${at(10, 4.5)}L${at(10, -4.5)}Z`, class: cls });
+}
+
+/** {d, tip, angle}: the line stops just before the tip, which the arrow head covers. */
 function edgePath(pa, pb, bend) {
   const p1 = boxExit(pa, pb);
   const p2 = boxExit(pb, pa);
-  if (!bend) return `M${p1.x.toFixed(1)} ${p1.y.toFixed(1)} L${p2.x.toFixed(1)} ${p2.y.toFixed(1)}`;
-  const mx = (p1.x + p2.x) / 2;
-  const my = (p1.y + p2.y) / 2;
-  const nx = -(p2.y - p1.y) * bend;
-  const ny = (p2.x - p1.x) * bend;
-  return `M${p1.x.toFixed(1)} ${p1.y.toFixed(1)} Q${(mx + nx).toFixed(1)} ${(my + ny).toFixed(1)} ${p2.x.toFixed(1)} ${p2.y.toFixed(1)}`;
+  const mid = { x: (p1.x + p2.x) / 2 - (p2.y - p1.y) * bend, y: (p1.y + p2.y) / 2 + (p2.x - p1.x) * bend };
+  const angle = Math.atan2(p2.y - mid.y, p2.x - mid.x);
+  const end = { x: p2.x - 8 * Math.cos(angle), y: p2.y - 8 * Math.sin(angle) };
+  const xy = (p) => `${p.x.toFixed(1)} ${p.y.toFixed(1)}`;
+  return { d: `M${xy(p1)} Q${xy(mid)} ${xy(end)}`, tip: p2, angle };
 }
 
 function drawSvg(model) {
-  const id = `m${(markerSeq += 1)}`;
   const isCircle = model.layout === "circle";
   const geo = isCircle ? circlePositions(model.nodes) : layerPositions(model);
   const svg = s("svg", { viewBox: `0 0 ${W} ${geo.height}`, role: "img", "aria-label": model.caption });
-  const defs = s("defs");
-  for (const cls of ["plain", "cycle", "added"]) {
-    defs.append(
-      s(
-        "marker",
-        { id: `${id}-${cls}`, viewBox: "0 0 10 10", refX: "9", refY: "5", markerWidth: "7", markerHeight: "7", orient: "auto-start-reverse" },
-        s("path", { d: "M0 0L10 5L0 10z", class: ["ah", cls] }),
-      ),
-    );
-  }
-  svg.append(defs);
 
   if (!isCircle && model.rows.length) {
     for (const name of geo.rows) {
@@ -135,19 +130,22 @@ function drawSvg(model) {
         s(
           "g",
           { class: "gl" },
-          s("rect", { x: 0, y, width: W, height: geo.rowH - 8, rx: 4 }),
-          s("text", { x: 10, y: y + 16, text: `layer: ${name}` }),
+          s("rect", { x: 0, y, width: W, height: geo.rowH - 8, rx: 8 }),
+          s("text", { x: 10, y: y + 16, text: String(name) }),
         ),
       );
     }
   }
   for (const e of model.edges) {
     const bend = isCircle ? (model.nodes.length === 2 ? 0.22 : 0.18) : 0;
+    const path = edgePath(geo.pos[e.u], geo.pos[e.v], bend);
     svg.append(
       s(
-        "path",
-        { d: edgePath(geo.pos[e.u], geo.pos[e.v], bend), class: ["ge", e.cls], "marker-end": `url(#${id}-${e.cls})` },
+        "g",
+        { class: ["ge", e.cls] },
         s("title", { text: `${e.u} imports ${e.v}${e.cls === "added" ? " (added by this PR)" : ""}` }),
+        s("path", { d: path.d, class: "line", pathLength: e.cls === "added" ? "1" : null }),
+        arrowHead(path.tip, path.angle, "head"),
       ),
     );
   }
@@ -158,7 +156,7 @@ function drawSvg(model) {
         "g",
         { class: ["gn", model.changed.has(n) ? "changed" : ""] },
         s("title", { text: n }),
-        s("rect", { x: p.x - NODE_W / 2, y: p.y - NODE_H / 2, width: NODE_W, height: NODE_H, rx: 4 }),
+        s("rect", { x: p.x - NODE_W / 2, y: p.y - NODE_H / 2, width: NODE_W, height: NODE_H, rx: 6 }),
         s("text", { x: p.x, y: p.y + 4, "text-anchor": "middle", text: shortName(n) }),
       ),
     );
@@ -172,7 +170,7 @@ function legend(model) {
     { class: "graph-legend" },
     h("span", {}, h("i", { class: "added" }), "import added by the PR"),
     model.layout === "circle" ? h("span", {}, h("i", { class: "cycle" }), "existing import on the cycle") : null,
-    h("span", {}, "bold box: module changed by the PR"),
+    h("span", {}, "strong outline: module changed by the PR"),
     h("span", {}, "hover a box for the full module name"),
   );
 }
@@ -208,6 +206,7 @@ export function dependencyGraph(findings) {
     sel.value = f.id;
     const model = graphModel(f);
     clear(canvas).append(drawSvg(model));
+    reveal(canvas);
     caption.textContent = model.caption;
     clear(legendSlot).append(legend(model));
   }
@@ -218,7 +217,7 @@ export function dependencyGraph(findings) {
     el,
     show(id) {
       show(id);
-      el.scrollIntoView({ behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth", block: "nearest" });
+      el.scrollIntoView({ behavior: scrollMode(), block: "nearest" });
     },
   };
 }

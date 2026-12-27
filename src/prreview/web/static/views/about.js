@@ -1,7 +1,10 @@
 // About page: how the system is built and protected, what data was used, what was cut.
 
 import { apiGetCached } from "../api.js";
-import { h, s, clear } from "../components/dom.js";
+import { h, clear } from "../components/dom.js";
+import { block, opening, risingLines } from "../components/page.js";
+import { NODES, placeOnWave } from "../components/pipeline.js";
+import { createWave } from "../components/wave.js";
 import { getStatus } from "../components/status.js";
 
 const CONTAINER_FLAGS = [
@@ -34,108 +37,53 @@ const WEB_PROTECTIONS = [
   "One review at a time, in a separate child process that never receives the UI token; request bodies are capped.",
 ];
 
-function box(x, y, w, label, sub, cls = "") {
-  return s(
-    "g",
-    {},
-    s("rect", { x, y, width: w, height: 40, rx: 4, class: ["ad-box", cls] }),
-    s("text", { x: x + w / 2, y: y + (sub ? 17 : 24), "text-anchor": "middle", class: "ad-text", text: label }),
-    sub ? s("text", { x: x + w / 2, y: y + 31, "text-anchor": "middle", class: "ad-sub", text: sub }) : null,
-  );
-}
+const STAGE_NOTE = {
+  ingest: "git worktrees",
+  plan: "fixed graph",
+  dependency: "imports, layers",
+  debt: "complexity, tests",
+  security: "Semgrep, secrets",
+  join: "merge findings",
+  enrich: "LLM explains",
+  verify: "re-check",
+  synthesize: "verdict by code",
+};
 
-function arrow(x1, y1, x2, y2) {
-  return s("path", { d: `M${x1} ${y1} L${x2} ${y2}`, class: "ad-link", "marker-end": "url(#about-ah)" });
-}
-
-/** Static drawing of the fixed graph in graph.py. */
-function pipelineDiagram() {
-  const svg = s("svg", { viewBox: "0 0 900 230", role: "img", "aria-label": "Pipeline: ingest, plan, three analysts in parallel, join, enrich, verify, synthesize" });
-  svg.append(
-    s("defs", {}, s("marker", { id: "about-ah", viewBox: "0 0 10 10", refX: "9", refY: "5", markerWidth: "7", markerHeight: "7", orient: "auto" }, s("path", { d: "M0 0L10 5L0 10z", class: "ad-ah" }))),
-    s("rect", { x: 196, y: 14, width: 148, height: 176, rx: 6, class: "ad-zone" }),
-    s("text", { x: 270, y: 206, "text-anchor": "middle", class: "ad-zone-label", text: "Docker sandbox" }),
-    s("rect", { x: 616, y: 70, width: 108, height: 64, rx: 6, class: "ad-zone" }),
-    s("text", { x: 670, y: 150, "text-anchor": "middle", class: "ad-zone-label", text: "re-check in sandbox" }),
-    box(10, 82, 80, "Ingest", "git worktrees"),
-    box(110, 82, 70, "Plan"),
-    box(206, 24, 128, "Dependency", "imports, layers"),
-    box(206, 82, 128, "Debt", "complexity, tests"),
-    box(206, 140, 128, "Security", "Semgrep, secrets"),
-    box(364, 82, 70, "Join"),
-    box(454, 82, 140, "Enrich", "LLM explain, triage", "llm"),
-    box(624, 82, 92, "Verify", "ast, Semgrep"),
-    box(736, 82, 154, "Synthesize", "score + verdict by code", "llm"),
-    arrow(90, 102, 108, 102),
-    arrow(180, 102, 204, 44),
-    arrow(180, 102, 204, 102),
-    arrow(180, 102, 204, 160),
-    arrow(334, 44, 362, 102),
-    arrow(334, 102, 362, 102),
-    arrow(334, 160, 362, 102),
-    arrow(434, 102, 452, 102),
-    arrow(594, 102, 622, 102),
-    arrow(716, 102, 734, 102),
-  );
-  return h(
-    "div",
-    { class: "about-diagram" },
-    svg,
-    h("p", { class: "small muted", text: "Dashed boxes may call the LLM; it only writes text and can only downgrade a security finding. Everything else is deterministic code." }),
-  );
+/** The fixed graph of graph.py, drawn with the same wave and the same stage places as a live run. */
+function pipelineOpening() {
+  const wave = createWave({ count: 120, shape: "pipe" });
+  const stages = h("ol", { class: "pipeline", "aria-label": "Pipeline stages" }, ...NODES.map((n) => placeOnWave(h("li", { class: "pl-node done" }, h("span", { class: "pl-name", text: n.label }), h("span", { class: "pl-meta", text: STAGE_NOTE[n.name] })), n.name)));
+  const el = opening({
+    wave: [wave.el, stages],
+    cls: "stage about-opening",
+    left: risingLines("h1", "stage-title", ["Code finds the problem.", h("em", { text: "The LLM only explains it." })]),
+    right: h("p", { text: "An agent orchestrator that reviews a pull request and reports the architectural regressions it introduces, with machine-checkable evidence for every finding." }),
+  });
+  wave.follow(el);
+  el.dataset.state = "result";
+  return el;
 }
 
 export function render(root) {
   const versionSlot = h("dl", { class: "kv" }, h("dt", { text: "Loading" }), h("dd", { text: "…" }));
-  const invariantsSlot = h("ol", {}, h("li", { class: "muted", text: "Loading…" }));
-  const deferredSlot = h("ul", {}, h("li", { class: "muted", text: "Loading…" }));
+  const invariantsSlot = h("ol", { class: "numbered" }, h("li", { class: "muted", text: "Loading…" }));
+  const deferredSlot = h("ul", { class: "plain two" }, h("li", { class: "muted", text: "Loading…" }));
   const scopeSlot = h("p", { class: "muted" });
 
   root.append(
-    h(
-      "div",
-      { class: "page-head" },
-      h(
-        "div",
-        {},
-        h("h1", { text: "About" }),
-        h("p", { text: "An agent orchestrator that reviews a pull request and reports the architectural regressions it introduces, with machine-checkable evidence for every finding." }),
-      ),
-    ),
-    h("section", { class: "section" }, h("h2", { text: "Pipeline" }), h("p", { class: "lede", text: "A fixed graph written by us (low autonomy). The three analysts run in parallel on the base and the head commit and report only the difference." }), pipelineDiagram()),
-    h(
-      "div",
-      { class: "section about-grid" },
-      h("section", { class: "prose" }, h("h2", { text: "Design invariants" }), invariantsSlot, scopeSlot),
-      h(
-        "section",
-        { class: "prose" },
-        h("h2", { text: "Data actually used" }),
-        h(
-          "ul",
-          {},
-          h("li", { text: "A toy layered repository with 13 branches, built by a deterministic generator, for the demo and the tests." }),
-          h("li", { text: "A 48-example benchmark on SWE-bench host repositories (flask, requests, seaborn) plus the toy repository: injected regressions, harmless controls and real gold PRs." }),
-          h("li", { text: "Ground truth comes from how each example was created, never from our own detectors." }),
-        ),
-        h("h2", { class: "section", text: "Not built (deferred or cut)" }),
-        deferredSlot,
-      ),
-    ),
-    h(
-      "section",
-      { class: "section" },
-      h("h2", { text: "Security model" }),
-      h("p", { class: "lede", text: "The analysed repository is treated as hostile: its code is parsed, never run." }),
-      h(
-        "div",
-        { class: "about-cols" },
-        h("div", { class: "prose" }, h("h3", { text: "Analysers run in a throw-away container" }), h("ul", { class: "flag-list" }, ...CONTAINER_FLAGS.map((f) => h("li", { text: f })))),
-        h("div", { class: "prose" }, h("h3", { text: "Stays on the host" }), h("ul", {}, ...HOST_SIDE.map((x) => h("li", { text: x })))),
-        h("div", { class: "prose" }, h("h3", { text: "This web interface" }), h("ul", {}, ...WEB_PROTECTIONS.map((x) => h("li", { text: x })))),
-      ),
-    ),
-    h("section", { class: "section prose" }, h("h2", { text: "Version" }), versionSlot),
+    pipelineOpening(),
+    block("Pipeline", null, h("p", { class: "big", text: "A fixed graph written by us (low autonomy). The three analysts run in parallel on the base and the head commit and report only the difference." }), h("p", { text: "The analysts and the re-check run inside the Docker sandbox by default. Only Enrich and Synthesize may call the LLM; it writes text and can only downgrade a security finding. Everything else is deterministic code." })),
+    block("Design invariants", null, invariantsSlot, scopeSlot),
+    block("Data actually used", null, h("ul", { class: "plain" },
+      h("li", { text: "A toy layered repository with 13 branches, built by a deterministic generator, for the demo and the tests." }),
+      h("li", { text: "A 48-example benchmark on SWE-bench host repositories (flask, requests, seaborn) plus the toy repository: injected regressions, harmless controls and real gold PRs." }),
+      h("li", { text: "Ground truth comes from how each example was created, never from our own detectors." }),
+    )),
+    block("Not built", "Deferred or cut", deferredSlot),
+    block("Analysers run in a throw-away container", "The analysed repository is treated as hostile: its code is parsed, never run.", h("ul", { class: "flag-list" }, ...CONTAINER_FLAGS.map((f) => h("li", { text: f })))),
+    block("Stays on the host", null, h("ul", { class: "plain" }, ...HOST_SIDE.map((x) => h("li", { text: x })))),
+    block("This web interface", null, h("ul", { class: "plain" }, ...WEB_PROTECTIONS.map((x) => h("li", { text: x })))),
+    block("Version", null, versionSlot),
   );
 
   apiGetCached("/about")

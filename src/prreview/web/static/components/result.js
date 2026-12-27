@@ -1,9 +1,9 @@
-// Result panel of a finished review: verdict, notices, findings, dependency graph, cost, exports.
+// Result panel of a finished review, under the verdict: summary, notices, findings, dependency graph, cost, exports.
 // The same function renders a live run and a replay, so the demo looks identical in both modes.
 
 import { h, downloadText } from "./dom.js";
+import { block } from "./page.js";
 import { icon } from "./icons.js";
-import { verdictBanner } from "./verdict.js";
 import { findingsList } from "./findings.js";
 import { dependencyGraph, hasGraphEvidence } from "./depgraph.js";
 import { costStrip } from "./costs.js";
@@ -26,21 +26,24 @@ function analystLine(analysts) {
 /** Plain information, not a warning: shown next to the run options, not in the notice box. */
 const LLM_USED = "LLM used: ";
 
+/** 0: changes how to read the report, 1: something did not work, 2: plain information. */
+const noticeWeight = (n) => (/^NOT SANDBOXED/i.test(n) ? 0 : /fail|budget|error|partial/i.test(n) ? 1 : 2);
+
 /** Order notices so the ones that change how to read the report come first. */
 function sortNotices(notices) {
-  const weight = (n) => (/^NOT SANDBOXED/i.test(n) ? 0 : /fail|budget|error|partial/i.test(n) ? 1 : 2);
-  return [...notices].sort((a, b) => weight(a) - weight(b));
+  return [...notices].sort((a, b) => noticeWeight(a) - noticeWeight(b));
 }
 
 function noticesBox(notices) {
   notices = (notices || []).filter((n) => !n.startsWith(LLM_USED));
   if (!notices.length) return null;
+  const calm = notices.every((n) => noticeWeight(n) === 2);
   return h(
     "div",
-    { class: "result-block" },
+    {},
     h(
       "div",
-      { class: "notice", role: "note" },
+      { class: ["notice", calm ? "plain" : ""], role: "note" },
       h("h3", {}, icon("warning"), h("span", { text: "Read before trusting this report" })),
       h(
         "ul",
@@ -74,9 +77,8 @@ async function copyText(text, button) {
  * @param {object} [args.params] run params (base, head, options)
  * @param {string} [args.fileStem] name for downloads
  * @param {Function} [args.loadMarkdown] async () => markdown text, or null when unavailable
- * @param {object} [args.replay] {name, recordedAt}
  */
-export function resultPanel({ final, stages, params, fileStem = "review", loadMarkdown = null, replay = null }) {
+export function resultPanel({ final, stages, params, fileStem = "review", loadMarkdown = null }) {
   const findings = final.findings || [];
   const graph = dependencyGraph(findings);
   const opt = params?.options || {};
@@ -85,7 +87,6 @@ export function resultPanel({ final, stages, params, fileStem = "review", loadMa
     "div",
     { class: "result-meta" },
     analystLine(final.analysts),
-    h("span", {}, h("span", { class: "label", text: "Findings" }), String(findings.length)),
     params?.base ? h("span", {}, h("span", { class: "label", text: "Range" }), h("span", { class: "mono", text: `${shortSha(params.base)}..${shortSha(params.head)}` })) : null,
     params?.options
       ? h("span", {}, h("span", { class: "label", text: "Options" }), `sandbox ${opt.mode || "default"} · LLM ${opt.llm ? "on" : "off"} · verify ${opt.verify ? "on" : "off"}`)
@@ -127,28 +128,17 @@ export function resultPanel({ final, stages, params, fileStem = "review", loadMa
     mdButton,
     copyButton,
     h("button", { class: "btn", type: "button", text: "Print / PDF", on: { click: () => window.print() } }),
-    h("span", { class: "note", text: "Nothing is ever posted to GitHub; copying only fills your clipboard." }),
   );
 
+  const count = `${findings.length} ${findings.length === 1 ? "finding" : "findings"}`;
+  const pull = h("div", { class: "result-lead" }, final.summary ? h("p", { class: "verdict-summary", text: final.summary }) : null, meta, noticesBox(final.notices));
   return h(
-    "section",
-    { class: "panel", "aria-label": "Review result" },
-    verdictBanner(final, { replay }),
-    meta,
-    noticesBox(final.notices),
-    h(
-      "div",
-      { class: "result-block" },
-      h("h3", {}, h("span", { text: "Findings" }), h("span", { class: "aside", text: "ranked by risk, as in the Markdown report" })),
-      findingsList(findings, { hasGraph: hasGraphEvidence, onShowGraph: (id) => graph.show(id) }),
-    ),
-    h(
-      "div",
-      { class: "result-block" },
-      h("h3", {}, h("span", { text: "Dependency graph" }), h("span", { class: "aside", text: "drawn from the findings' evidence only" })),
-      graph.el,
-    ),
-    h("div", { class: "result-block" }, h("h3", { text: "Cost" }), costStrip(final.cost, stages)),
-    actions,
+    "div",
+    { class: "result", id: "result", "aria-label": "Review result" },
+    pull,
+    block(count, "Ranked by risk, as in the Markdown report", findingsList(findings, { hasGraph: hasGraphEvidence, onShowGraph: (id) => graph.show(id) })),
+    block("Dependency graph", "Drawn from the findings' evidence only", graph.el),
+    block("Cost", "Time and tokens this review used", costStrip(final.cost, stages)),
+    h("section", { class: "part export" }, h("div", { class: "part-head" }, h("h2", { text: "Take it with you" }), h("p", { text: "Nothing is posted to GitHub; copying only fills your clipboard" })), actions),
   );
 }
